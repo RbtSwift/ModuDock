@@ -1,4 +1,4 @@
-export const RESOURCE_PATH = 'resource:///org/gnome/shell/extensions/pad2ps-dock-beta/icons/scalable';
+export const RESOURCE_PATH = 'resource:///org/gnome/shell/extensions/pad2ps-dock-beta-zorin/icons/scalable';
 
 // No-op marker so xgettext extracts strings into the .pot file. The text domain isn't bound
 // yet at import time, so nothing is translated here. Translate with the real
@@ -306,7 +306,7 @@ export const ShortcutCommands = {
     MUSIC: 'ArcMenu_Music',
     PICTURES: 'ArcMenu_Pictures',
     VIDEOS: 'ArcMenu_Videos',
-    ARCMENU_SETTINGS: 'gnome-extensions prefs pad2ps-dock-beta@rbtswift',
+    ARCMENU_SETTINGS: 'gnome-extensions prefs pad2ps-dock-beta-zorin@rbtswift',
     FOLDER: 'ArcMenu_Folder',
     OVERVIEW: 'ArcMenu_ActivitiesOverview',
     SHOW_APPS: 'ArcMenu_ShowAllApplications',

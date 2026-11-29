@@ -1,17 +1,17 @@
 {
-  "name": "pad2ps-dock-beta",
-  "version": "4.0.0",
-  "description": "Pad2PS Dock 4.0.0 — fork unificado do Dash to Panel (barra de tarefas) e do ArcMenu (menu de aplicativos), as duas extensões que compõem o desktop do Zorin OS, para o GNOME Shell 46–51 em GJS puro.",
+  "name": "pad2ps-dock-beta-zorin",
+  "version": "4.2.0-zorin.1",
+  "description": "Pad2PS Dock Beta Zorin 4.2.0 — fork unificado do Dash to Panel (barra de tarefas) e do ArcMenu (menu de aplicativos), as duas extensões que compõem o desktop do Zorin OS, para o GNOME Shell 46–51 em GJS puro.",
   "private": true,
   "type": "module",
   "license": "GPL-3.0-or-later",
   "homepage": "https://pad2ps.com.br/dock",
   "repository": {
     "type": "git",
-    "url": "https://github.com/RbtSwift/Pad2PS-Dock.git"
+    "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin.git"
   },
   "bugs": {
-    "url": "https://github.com/RbtSwift/Pad2PS-Dock/issues"
+    "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin/issues"
   },
   "scripts": {
     "build": "bash scripts/build-packages.sh",

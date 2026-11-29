@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — player de música (MPRIS/D-Bus).
+ * Pad2PS Dock (Beta Zorin) — player de música (MPRIS/D-Bus).
  *
  * Portado do Dhruva GNOME Extension (https://github.com/NarkAgni/dhruva),
  * arquivo src/ui/modules/music/MusicPlayerService.js, Copyright (C) 2026

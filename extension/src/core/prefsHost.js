@@ -77,7 +77,7 @@ export class PreferencesHost {
       vexpand: true,
     })
 
-    this._title = new Adw.WindowTitle({ title: 'Pad2PS Dock (Beta)' })
+    this._title = new Adw.WindowTitle({ title: 'Pad2PS Dock (Beta Zorin)' })
 
     const contentView = new Adw.ToolbarView({ content: this._stack })
     contentView.add_top_bar(new Adw.HeaderBar({ title_widget: this._title }))
@@ -97,7 +97,7 @@ export class PreferencesHost {
     sidebarView.add_top_bar(
       new Adw.HeaderBar({
         title_widget: new Adw.WindowTitle({
-          title: 'Pad2PS Dock (Beta)',
+          title: 'Pad2PS Dock (Beta Zorin)',
           subtitle: _('Preferências'),
         }),
       }),
@@ -117,7 +117,7 @@ export class PreferencesHost {
     // ("Extension did not provide any UI"). The real pages live in our own
     // stack, so an empty anchor page keeps that contract without being shown.
     this._anchor = new Adw.PreferencesPage({
-      name: 'pad2ps-dock-beta-preferences',
+      name: 'pad2ps-dock-beta-zorin-preferences',
       title: 'Pad2PS Dock',
     })
     this._window.add(this._anchor)

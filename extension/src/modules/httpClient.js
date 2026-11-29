@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulos Extras: cliente HTTP compartilhado.
+ * Pad2PS Dock (Beta Zorin) — Módulos Extras: cliente HTTP compartilhado.
  *
  * Uma única Soup.Session para todos os módulos: conexões reaproveitadas, um
  * timeout curto e um cache em memória com validade por TTL. Nada aqui bloqueia
@@ -11,7 +11,7 @@ import Soup from 'gi://Soup?version=3.0'
 
 const TIMEOUT_SECONDS = 15
 const DEFAULT_TTL_SECONDS = 300
-const USER_AGENT = 'Pad2PS-Dock-Beta/4.2.0 (+https://github.com/RbtSwift/Pad2PS-Dock-Beta)'
+const USER_AGENT = 'Pad2PS-Dock-Beta-Zorin/4.2.0 (+https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin)'
 
 /** Host da URL para a mensagem de erro (GLib, não `URL`, que não existe em todo gjs). */
 function hostOf(url) {

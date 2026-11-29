@@ -14,13 +14,13 @@ O botão do menu passa a ter o mesmo tamanho dos ícones dos apps abertos.
 - `make check`: 3 schemas, 85 módulos ESM, imports resolvidos, `glib-compile-schemas --strict`.
 - Sessão aninhada GNOME Shell 51 com o padrão novo: `iconSize=40`, área do ícone `40x48`,
   sem padding no pai, botão de `64x48` dentro da barra de 48 px.
-- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta.mo`.
+- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta-zorin.mo`.
 
 # Pad2PS Dock 4.0.5
 
 Sincroniza a arte da logo com a identidade final do ecossistema (sem margem transparente).
 
-- `extension/assets/pad2ps-dock-beta.svg` e `extension/data/icons/pad2ps-dock-beta.svg` recebem o
+- `extension/assets/pad2ps-dock-beta-zorin.svg` e `extension/data/icons/pad2ps-dock-beta-zorin.svg` recebem o
   arquivo novo, com `viewBox="32 32 448 448"`: a arte ocupa 100% do quadro do ícone em vez
   de 87,5%, então a mesma `menu-button-icon-size` desenha uma logo ~14% maior.
 - Mesma arte aplicada aos ícones do site, do Launcher, do Controller e do Connect, com
@@ -30,13 +30,13 @@ Sincroniza a arte da logo com a identidade final do ecossistema (sem margem tran
 
 - `make check`: 3 schemas, 85 módulos ESM, imports resolvidos, `glib-compile-schemas --strict`.
 - Sessão aninhada GNOME Shell 51: botão desenhado com 36 px dentro da barra de 48 px.
-- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta.mo`.
+- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta-zorin.mo`.
 
 # Pad2PS Dock 4.0.4
 
 A logo do botão do menu fica maior e passa a ocupar todo o espaço do ícone.
 
-- `assets/pad2ps-dock-beta.svg` e `data/icons/pad2ps-dock-beta.svg`: o `viewBox` foi recortado de
+- `assets/pad2ps-dock-beta-zorin.svg` e `data/icons/pad2ps-dock-beta-zorin.svg`: o `viewBox` foi recortado de
   `0 0 512 512` para `32 32 448 448`, removendo a margem transparente de 12,5% que o
   desenho tinha em volta do quadrado arredondado. O traço da borda e o brilho continuam
   inteiros.
@@ -52,7 +52,7 @@ A logo do botão do menu fica maior e passa a ocupar todo o espaço do ícone.
   sobrava margem transparente em toda a volta).
 - Sessão aninhada GNOME Shell 51: o ícone do botão é desenhado com 36 px de largura dentro
   da barra de 48 px, e o botão continua centrado (x=526 de 1400 px).
-- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta.mo`.
+- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta-zorin.mo`.
 
 # Pad2PS Dock 4.0.3
 
@@ -88,7 +88,7 @@ explicam o que cada uma faz.
 - Sessão aninhada GNOME Shell 51 com **dois monitores virtuais** (1400x900 e 1024x768),
   lendo os padrões do schema: 2 painéis, 2 controladores de menu, um botão visível por
   monitor, com o botão e a barra de tarefas no centro do painel.
-- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta.mo`.
+- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta-zorin.mo`.
 
 # Pad2PS Dock 4.0.2
 
@@ -109,7 +109,7 @@ Configurações do GNOME, sem mudar nenhuma categoria.
 - `make check`: 3 schemas, 85 módulos ESM, imports resolvidos, `glib-compile-schemas --strict`.
 - Sessão aninhada GNOME Shell 51 em `pt_BR.UTF-8`: a janela abre com a barra lateral e as
   nove entradas em português, com a página "Geral" ativa, sem erro JS no journal.
-- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta.mo`.
+- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta-zorin.mo`.
 
 # Pad2PS Dock 4.0.1
 
@@ -118,13 +118,13 @@ preferências navegáveis por uma **barra lateral de categorias**.
 
 ## Tradução completa para pt-BR
 
-- Novo catálogo Gettext `po/pt_BR.po` com **1322 mensagens** no domínio `pad2ps-dock-beta`
+- Novo catálogo Gettext `po/pt_BR.po` com **1322 mensagens** no domínio `pad2ps-dock-beta-zorin`
   (menu de aplicativos, menus de contexto da barra, páginas de preferências, páginas
   `.ui` herdadas do Dash to Panel, resumos/descrições dos schemas e a página Sobre).
 - Domínio inicializado explicitamente em `extension.js` e `prefs.js`
-  (`this.initTranslations('pad2ps-dock-beta')`), então todo módulo que importa `gettext`
+  (`this.initTranslations('pad2ps-dock-beta-zorin')`), então todo módulo que importa `gettext`
   — inclusive o código portado dos dois projetos — é traduzido.
-- `pad2ps-dock-beta.mo` é compilado por `make locale`, por `scripts/install-local.sh` e por
+- `pad2ps-dock-beta-zorin.mo` é compilado por `make locale`, por `scripts/install-local.sh` e por
   `scripts/build-packages.sh` para `locale/pt_BR/LC_MESSAGES/` e empacotado no `.zip`,
   no `.rpm` e no `.deb`.
 - Termos revisados para o Brasil: *Todos os Programas*, *Mostrar Área de Trabalho*,
@@ -153,7 +153,7 @@ preferências navegáveis por uma **barra lateral de categorias**.
   *Todos os Programas*, *Mostrar Área de Trabalho* e *Barra de Tarefas — Posição*.
 - Preferências abrindo com a barra lateral, categorias em pt-BR e a página real de
   tarefas do Dash to Panel renderizada (sem erro JS no journal).
-- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta.mo`.
+- `make packages` gerando `.zip`, `.rpm` e `.deb` com `locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta-zorin.mo`.
 
 # Pad2PS Dock 4.0.0
 
@@ -176,7 +176,7 @@ apenas `.git/`, `metadata.json`, `LICENSE` e os scripts de build/release/CI.
 - `extension.js` cria o `PanelManager` do Dash to Panel e publica `global.pad2psDock`.
 - `src/menu/menuSubsystem.js` (antigo `extension.js` do ArcMenu) pega esses painéis e
   insere o botão do menu **dentro da barra**, via `addToStatusArea`, sem segundo painel.
-- Schemas unificados: `org.gnome.shell.extensions.pad2ps-dock-beta`,
+- Schemas unificados: `org.gnome.shell.extensions.pad2ps-dock-beta-zorin`,
   `.panel` (247 chaves) e `.menu` (148 chaves), compilados em `schemas/gschemas.compiled`.
 
 ## Padrões Zorin OS
@@ -186,7 +186,7 @@ apenas `.git/`, `metadata.json`, `LICENSE` e os scripts de build/release/CI.
 - Menu no preset `Redmond` (duas colunas), alternável para `Eleven`, `Windows` ou qualquer
   outro layout nativo nas preferências.
 - Logo oficial do Pad2PS Dock como ícone do botão Iniciar
-  (`resource:///org/gnome/shell/extensions/pad2ps-dock-beta/icons/pad2ps-dock-beta.svg`).
+  (`resource:///org/gnome/shell/extensions/pad2ps-dock-beta-zorin/icons/pad2ps-dock-beta-zorin.svg`).
 
 ## Preferências unificadas
 
@@ -199,7 +199,7 @@ reais do Dash to Panel (Taskbar · Position/Style/Behavior/Actions/Fine Tuning) 
 - `make check`: 3 schemas, 84 módulos ESM, imports resolvidos, `glib-compile-schemas --strict`.
 - Sessão aninhada GNOME Shell 51: barra em `y=752` com 48px, bandeja, relógio, Mostrar Área
   de Trabalho, botão do menu em `x=64` com a logo Pad2PS, menu Redmond abrindo (646×614).
-- `gnome-extensions prefs pad2ps-dock-beta@rbtswift`: janela "Pad2PS Dock" aberta sem erros JS.
+- `gnome-extensions prefs pad2ps-dock-beta-zorin@rbtswift`: janela "Pad2PS Dock" aberta sem erros JS.
 # Pad2PS Dock 3.0.0
 
 Reconstrução completa: porta fiel do Deepin Desktop Environment para o GNOME Shell 51.
@@ -270,7 +270,7 @@ nativo e schema compilado.
 
 - `node --check` em todos os `.js`; `glib-compile-schemas --strict` no schema.
 - `make check`: 31 chaves, tipos conferidos e 100% de cobertura nas preferências.
-- `gnome-extensions prefs pad2ps-dock-beta@rbtswift` abre sem erros.
+- `gnome-extensions prefs pad2ps-dock-beta-zorin@rbtswift` abre sem erros.
 - Sessão aninhada (`dbus-run-session -- gnome-shell --nested --wayland`) usada para
   comprovar a ancoragem inferior da dock; o log do Shell não registra exceções no
   `enable()`.

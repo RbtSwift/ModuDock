@@ -1,9 +1,9 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 3: seletor rápido de emojis.
+ * Pad2PS Dock (Beta Zorin) — Módulo 3: seletor rápido de emojis.
  *
  * Catálogo em pt-BR vindo do Emojibase (emojibase-data, arquivo compact.json).
  * O download é assíncrono (Soup 3.0, pela sessão compartilhada de httpClient.js)
- * e o resultado fica em ~/.cache/pad2ps-dock-beta/emojis-pt.json: o popover abre
+ * e o resultado fica em ~/.cache/pad2ps-dock-beta-zorin/emojis-pt.json: o popover abre
  * na hora com o cache e um download em segundo plano renova a lista quando ela
  * tem mais de sete dias (ou quando o botão de atualizar é clicado).
  *
@@ -28,7 +28,7 @@ import { BaseModule, makeTextLabel,
 import { http, formatError } from './httpClient.js'
 
 const SOURCE_URL = 'https://cdn.jsdelivr.net/npm/emojibase-data@latest/pt/compact.json'
-const CACHE_DIR = GLib.build_filenamev([GLib.get_user_cache_dir(), 'pad2ps-dock-beta'])
+const CACHE_DIR = GLib.build_filenamev([GLib.get_user_cache_dir(), 'pad2ps-dock-beta-zorin'])
 const CACHE_PATH = GLib.build_filenamev([CACHE_DIR, 'emojis-pt.json'])
 
 const MAX_CACHE_AGE_SECONDS = 7 * 24 * 60 * 60

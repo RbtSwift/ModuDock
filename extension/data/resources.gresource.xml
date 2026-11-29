@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='UTF-8'?>
 <gresources>
-  <gresource prefix='/org/gnome/shell/extensions/pad2ps-dock-beta'>
+  <gresource prefix='/org/gnome/shell/extensions/pad2ps-dock-beta-zorin'>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/distro-arch-symbolic.svg</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/distro-arch.svg</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/distro-athena.svg</file>
@@ -173,7 +173,7 @@
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/emblems/settings-paypal-logo.svg</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/emblems/settings-settings-symbolic.svg</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/emblems/settings-theme-symbolic.svg</file>
-    <file compressed="true" preprocess="xml-stripblanks">icons/pad2ps-dock-beta.svg</file>
-    <file compressed="true" preprocess="xml-stripblanks">icons/pad2ps-dock-beta-symbolic.svg</file>
+    <file compressed="true" preprocess="xml-stripblanks">icons/pad2ps-dock-beta-zorin.svg</file>
+    <file compressed="true" preprocess="xml-stripblanks">icons/pad2ps-dock-beta-zorin-symbolic.svg</file>
   </gresource>
 </gresources>

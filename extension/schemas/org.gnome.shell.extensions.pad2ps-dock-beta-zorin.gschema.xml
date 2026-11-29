@@ -1,13 +1,13 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- Pad2PS Dock: unified schemas. .panel is the Dash to Panel taskbar,
      .menu is the ArcMenu application menu, root holds Pad2PS identity keys. -->
-<schemalist gettext-domain="pad2ps-dock-beta">
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.appiconStyle'>
+<schemalist gettext-domain="pad2ps-dock-beta-zorin">
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.appiconStyle'>
     <value value='0' nick='NORMAL'/>
     <value value='1' nick='SYMBOLIC'/>
     <value value='2' nick='GRAYSCALE'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.dotStyle'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.dotStyle'>
     <value value='0' nick='DOTS'/>
     <value value='1' nick='SQUARES'/>
     <value value='2' nick='DASHES'/>
@@ -16,7 +16,7 @@
     <value value='5' nick='CILIORA'/>
     <value value='6' nick='METRO'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.clickAction'>
     <value value='0' nick='RAISE'/>
     <value value='1' nick='MINIMIZE'/>
     <value value='2' nick='LAUNCH'/>
@@ -27,52 +27,52 @@
     <value value='7' nick='TOGGLE-CYCLE'/>
     <value value='8' nick='TOGGLE-SPREAD'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.scrollAction'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.scrollAction'>
     <value value='0' nick='NOTHING'/>
     <value value='1' nick='SWITCH_WORKSPACE'/>
     <value value='2' nick='CYCLE_WINDOWS'/>
     <value value='3' nick='PASS_THROUGH'/>
     <value value='4' nick='CHANGE_VOLUME'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyPrefix'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.hotkeyPrefix'>
     <value value='0' nick='Super'/>
     <value value='1' nick='SuperAlt'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyOverlay'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.hotkeyOverlay'>
     <value value='0' nick='NEVER'/>
     <value value='1' nick='TEMPORARILY'/>
     <value value='2' nick='ALWAYS'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.position'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.position'>
     <value value='0' nick='BOTTOM'/>
     <value value='1' nick='TOP'/>
     <value value='2' nick='LEFT'/>
     <value value='3' nick='RIGHT'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.proximityBehavior'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.proximityBehavior'>
     <value value='0' nick='ALL_WINDOWS'/>
     <value value='1' nick='FOCUSED_WINDOWS'/>
     <value value='2' nick='MAXIMIZED_WINDOWS'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.fontWeight'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.fontWeight'>
     <value value='0' nick='inherit'/>
     <value value='1' nick='normal'/>
     <value value='2' nick='lighter'/>
     <value value='3' nick='bold'/>
     <value value='4' nick='bolder'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyNumberKeys'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.hotkeyNumberKeys'>
     <value value='0' nick='NUM_ROW'/>
     <value value='1' nick='NUM_KEYPAD'/>
     <value value='2' nick='BOTH'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.appIconHoverAnimationType'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.appIconHoverAnimationType'>
     <value value='0' nick='SIMPLE'/>
     <value value='1' nick='RIPPLE'/>
     <value value='2' nick='PLANK'/>
   </enum>
-  <schema path="/org/gnome/shell/extensions/pad2ps-dock-beta/panel/" id="org.gnome.shell.extensions.pad2ps-dock-beta.panel">
-    <key name="panel-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.position">
+  <schema path="/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/panel/" id="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel">
+    <key name="panel-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.position">
       <default>'BOTTOM'</default>
       <summary>Panel position (Deprecated)</summary>
       <description>Panel is shown on the Bottom or Top of the screen.</description>
@@ -122,22 +122,22 @@
       <summary>Custom Show Desktop line color</summary>
       <description>Custom Show Desktop button line color</description>
     </key>
-    <key name="dot-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.position">
+    <key name="dot-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.position">
       <default>'BOTTOM'</default>
       <summary>Dot position</summary>
       <description>Running indicators are shown on the Bottom or Top of the screen.</description>
     </key>
-    <key name="appicon-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.appiconStyle">
+    <key name="appicon-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.appiconStyle">
       <default>'NORMAL'</default>
       <summary>Style of Appicons</summary>
       <description>Style of Appicons</description>
     </key>
-    <key name="dot-style-focused" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.dotStyle">
+    <key name="dot-style-focused" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.dotStyle">
       <default>'METRO'</default>
       <summary>Style of the running indicator (focused)</summary>
       <description>Style of the running indicator for the icon for the currently focused application</description>
     </key>
-    <key name="dot-style-unfocused" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.dotStyle">
+    <key name="dot-style-unfocused" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.dotStyle">
       <default>'METRO'</default>
       <summary>Style of the running indicator (unfocused)</summary>
       <description>Style of the running indicator for the icon for applications which are not currently focused</description>
@@ -288,7 +288,7 @@
       <summary>Panel opacity</summary>
       <description>Custom opacity for the panel</description>
     </key>
-    <key name="trans-dynamic-behavior" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.proximityBehavior">
+    <key name="trans-dynamic-behavior" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.proximityBehavior">
       <default>'ALL_WINDOWS'</default>
       <summary>Dynamic opacity behavior</summary>
       <description>Dictates which window type affects the panel opacity</description>
@@ -367,7 +367,7 @@
       <default>false</default>
       <summary>Only hide from windows on monitor</summary>
     </key>
-    <key name="intellihide-behaviour" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.proximityBehavior">
+    <key name="intellihide-behaviour" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.proximityBehavior">
       <default>'FOCUSED_WINDOWS'</default>
       <summary>Intellihide behaviour</summary>
       <description>Dictates how to intelligently hide the panel</description>
@@ -552,7 +552,7 @@
       <summary>Window previews manual styling</summary>
       <description>This defines if the default window previews styling should be applied</description>
     </key>
-    <key name="window-preview-title-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.position">
+    <key name="window-preview-title-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.position">
       <default>'TOP'</default>
       <summary>Title position</summary>
       <description>Position of the window title, close button and icon in preview.</description>
@@ -582,7 +582,7 @@
       <summary>Window previews animation time</summary>
       <description>This defines the window previews animation time.</description>
     </key>
-    <key name="window-preview-title-font-weight" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.fontWeight">
+    <key name="window-preview-title-font-weight" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.fontWeight">
       <default>'inherit'</default>
       <summary>Font weight of window preview titles</summary>
       <description>This defines the font weight of window preview titles. Supported values: inherit (from theme), normal, lighter, bold and bolder.</description>
@@ -647,7 +647,7 @@
       <summary>Application title font size</summary>
       <description>When the applications are ungrouped, this defines the application titles font size.</description>
     </key>
-    <key name="group-apps-label-font-weight" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.fontWeight">
+    <key name="group-apps-label-font-weight" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.fontWeight">
       <default>'inherit'</default>
       <summary>Font weight of application titles</summary>
       <description>When the applications are ungrouped, this defines font weight of application titles. Supported values: inherit (from theme), normal, lighter, bold and bolder.</description>
@@ -719,27 +719,27 @@
       <default>true</default>
       <summary>Activate only one window</summary>
     </key>
-    <key name="click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction">
+    <key name="click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.clickAction">
       <default>'CYCLE-MIN'</default>
       <summary>Action when clicking on a running app</summary>
       <description>Set the action that is executed when clicking on the icon of a running application</description>
     </key>
-    <key name="shift-click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction">
+    <key name="shift-click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.clickAction">
       <default>'MINIMIZE'</default>
       <summary>Action when shift+clicking on a running app</summary>
       <description>Set the action that is executed when shift+clicking on the icon of a running application</description>
     </key>
-    <key name="middle-click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction">
+    <key name="middle-click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.clickAction">
       <default>'LAUNCH'</default>
       <summary>Action when clicking on a running app</summary>
       <description>Set the action that is executed when middle-clicking on the icon of a running application</description>
     </key>
-    <key name="shift-middle-click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction">
+    <key name="shift-middle-click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.clickAction">
       <default>'LAUNCH'</default>
       <summary>Action when clicking on a running app</summary>
       <description>Set the action that is executed when shift+middle-clicking on the icon of a running application</description>
     </key>
-    <key name="scroll-panel-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.scrollAction">
+    <key name="scroll-panel-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.scrollAction">
       <default>'SWITCH_WORKSPACE'</default>
       <summary>Action when scrolling over the panel</summary>
       <description>Set the action that is executed when scrolling over the panel</description>
@@ -776,7 +776,7 @@
       <default>true</default>
       <summary>Show the workspace switch head-up when workspace is changed by scrolling on the panel</summary>
     </key>
-    <key name="scroll-icon-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.scrollAction">
+    <key name="scroll-icon-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.scrollAction">
       <default>'CYCLE_WINDOWS'</default>
       <summary>Action when scrolling over a running app</summary>
       <description>Set the action that is executed when scrolling over a running application</description>
@@ -867,7 +867,7 @@
       <default>false</default>
       <summary>Animate app icon on hover</summary>
     </key>
-    <key name="animate-appicon-hover-animation-type" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.appIconHoverAnimationType">
+    <key name="animate-appicon-hover-animation-type" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.appIconHoverAnimationType">
       <default>'SIMPLE'</default>
       <summary>App icon hover animation type</summary>
     </key>
@@ -938,7 +938,7 @@
       <summary>Timeout to hide the dock, in seconds</summary>
       <description>Sets the time duration before the dock is hidden again.</description>
     </key>
-    <key name="hotkeys-overlay-combo" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyOverlay">
+    <key name="hotkeys-overlay-combo" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.hotkeyOverlay">
       <default>'TEMPORARILY'</default>
       <summary>Transitivity of the number overlay</summary>
       <description>You can choose between NEVER, TEMPORARILY and ALWAYS.</description>
@@ -948,7 +948,7 @@
       <summary>Super Hot-Keys</summary>
       <description>Launch and switch between dash items using Super+(0-9)</description>
     </key>
-    <key name="hotkey-prefix-text" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyPrefix">
+    <key name="hotkey-prefix-text" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.hotkeyPrefix">
       <default>'Super'</default>
       <summary>Prefix to use for hotkeys</summary>
       <description>You can choose between Super or SuperAlt as the prefix for hotkeys.</description>
@@ -962,7 +962,7 @@
       <summary>Show window previews</summary>
       <description>When multiple instances of the application are available, show their window previews</description>
     </key>
-    <key name="shortcut-num-keys" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyNumberKeys">
+    <key name="shortcut-num-keys" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.hotkeyNumberKeys">
       <default>'BOTH'</default>
       <summary>Hotkeys number keys</summary>
       <description>Which number keys are used for the hotkeys</description>
@@ -1411,7 +1411,7 @@
     </key>
   </schema>
 
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.forcemenulocation'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.forcemenulocation'>
       <value value='0' nick='Off'/>
       <value value='1' nick='TopCentered'/>
       <value value='2' nick='TopLeft'/>
@@ -1423,93 +1423,93 @@
       <value value='8' nick='RightCentered'/>
       <value value='9' nick='MonitorCentered'/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-position'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-position'>
       <value value="0" nick="Left"/>
       <value value="1" nick="Center"/>
       <value value="2" nick="Right"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-click-action'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-button-click-action'>
       <value value="0" nick="ArcMenu"/>
       <value value="1" nick="ContextMenu"/>
       <value value="2" nick="None"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.raven-position'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.raven-position'>
       <value value="0" nick="Left"/>
       <value value="1" nick="Right"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-appearance'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-button-appearance'>
       <value value="0" nick="Icon"/>
       <value value="1" nick="Text"/>
       <value value="2" nick="Icon_Text"/>
       <value value="3" nick="Text_Icon"/>
       <value value="4" nick="None"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.avatar-style'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.avatar-style'>
       <value value="0" nick="Round"/>
       <value value="1" nick="Square"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view'>
       <value value="0" nick="Pinned_Apps"/>
       <value value="1" nick="Categories_List"/>
       <value value="2" nick="Frequent_Apps"/>
       <value value="3" nick="All_Programs"/>
       <value value="4" nick="Pinned_And_Frequent_Apps"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.all-apps-button-action'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.all-apps-button-action'>
       <value value="0" nick="Categories_List"/>
       <value value="1" nick="All_Programs"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-tognee'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view-tognee'>
       <value value="0" nick="Categories_List"/>
       <value value="1" nick="All_Programs"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-redmond'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view-redmond'>
       <value value="0" nick="All_Programs"/>
       <value value="1" nick="Pinned_Apps"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-az'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view-az'>
       <value value="0" nick="Pinned_Apps"/>
       <value value="1" nick="Frequent Apps"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-runner'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view-runner'>
       <value value="0" nick="Default"/>
       <value value="1" nick="Pinned_Apps"/>
       <value value="2" nick="Frequent Apps"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.runner-position'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.runner-position'>
       <value value="0" nick="Top"/>
       <value value="1" nick="Centered"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.search-display-style'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.search-display-style'>
       <value value="0" nick="List"/>
       <value value="1" nick="Grid"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.searchbar-location'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.searchbar-location'>
       <value value="0" nick="Bottom"/>
       <value value="1" nick="Top"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menuitem-location'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menuitem-location'>
       <value value="0" nick="Bottom"/>
       <value value="1" nick="Top"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.power-display-style'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.power-display-style'>
       <value value="0" nick="Default"/>
       <value value="1" nick="In_Line"/>
       <value value="2" nick="Menu"/>
   </enum>
-  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-item-icon-style'>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-item-icon-style'>
       <value value="0" nick="Full_Color"/>
       <value value="1" nick="Symbolic"/>
   </enum>
 
-  <schema id="org.gnome.shell.extensions.pad2ps-dock-beta.menu.pinned-apps-folders">
+  <schema id="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.pinned-apps-folders">
     <key name="pinned-apps" type="aa{ss}">
       <default>[]</default>
       <summary>Pinned Apps in the folder</summary>
     </key>
   </schema>
 
-  <schema path="/org/gnome/shell/extensions/pad2ps-dock-beta/menu/" id="org.gnome.shell.extensions.pad2ps-dock-beta.menu">
+  <schema path="/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/menu/" id="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu">
     <key type="i" name="update-notifier-project-version">
       <default>0</default>
       <summary>The project version of when an update notification was shown</summary>
@@ -1657,7 +1657,7 @@
       <default>(false, 6)</default>
       <summary>ArcMenu distance from panel and screen edge.</summary>
     </key>
-    <key name="force-menu-location" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.forcemenulocation">
+    <key name="force-menu-location" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.forcemenulocation">
       <default>'Off'</default>
       <summary>Force the menu to a specific location</summary>
     </key>
@@ -1669,11 +1669,11 @@
       <default>800</default>
       <summary>ArcMenu Settings Height</summary>
     </key>
-    <key name="raven-search-display-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.search-display-style">
+    <key name="raven-search-display-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.search-display-style">
       <default>'Grid'</default>
       <summary>Raven Layout Search Display Style</summary>
     </key>
-    <key name="raven-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.raven-position">
+    <key name="raven-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.raven-position">
       <default>'Left'</default>
       <summary>Raven layout position. 'Left' or 'Right' side of screen</summary>
     </key>
@@ -1693,15 +1693,15 @@
       <default>false</default>
       <summary>Enable Clocks Widget Unity layout</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-item-icon-style" name="icon-style-categories">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-item-icon-style" name="icon-style-categories">
       <default>'Symbolic'</default>
       <summary>Categories icon style. Full_Color or Symbolic</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-item-icon-style" name="icon-style-shortcuts">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-item-icon-style" name="icon-style-shortcuts">
       <default>'Symbolic'</default>
       <summary>Shortcuts icon style. Full_Color or Symbolic</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-item-icon-style" name="icon-style-buttons">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-item-icon-style" name="icon-style-buttons">
       <default>'Symbolic'</default>
       <summary>Buttons icon style. Full_Color or Symbolic</summary>
     </key>
@@ -1786,27 +1786,27 @@
       <default>true</default>
       <summary>Multi-lined labels for large icon application grid layouts</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view" name="default-menu-view">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view" name="default-menu-view">
       <default>'Pinned_Apps'</default>
       <summary>Set ArcMenu Layout Default View</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-click-action" name="menu-button-left-click-action">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-button-click-action" name="menu-button-left-click-action">
       <default>'ArcMenu'</default>
       <summary>Left Click Action on the Menu Button</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-click-action" name="menu-button-right-click-action">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-button-click-action" name="menu-button-right-click-action">
       <default>'ContextMenu'</default>
       <summary>Right Click Action on the Menu Button</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-click-action" name="menu-button-middle-click-action">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-button-click-action" name="menu-button-middle-click-action">
       <default>'ArcMenu'</default>
       <summary>Middle Click Action on the Menu Button</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-tognee" name="default-menu-view-tognee">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view-tognee" name="default-menu-view-tognee">
       <default>'Categories_List'</default>
       <summary>Set Tognee Layout Default View</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-redmond" name="default-menu-view-redmond">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view-redmond" name="default-menu-view-redmond">
       <default>'All_Programs'</default>
       <summary>Set Redmond Layout Default View</summary>
     </key>
@@ -1822,11 +1822,11 @@
       <default>false</default>
       <summary>Enable an Activitities Overview Shortcut</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.searchbar-location" name="searchbar-default-bottom-location">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.searchbar-location" name="searchbar-default-bottom-location">
       <default>'Bottom'</default>
       <summary>Searchbar location for layouts with default searchbar on bottom</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.searchbar-location" name="searchbar-default-top-location">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.searchbar-location" name="searchbar-default-top-location">
       <default>'Top'</default>
       <summary>Searchbar location for layouts with default searchbar on top</summary>
     </key>
@@ -1834,7 +1834,7 @@
       <default>false</default>
       <summary>Flip menu horizontally</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.all-apps-button-action" name="all-apps-button-action">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.all-apps-button-action" name="all-apps-button-action">
       <default>'Categories_List'</default>
       <summary>ArcMenu layout - 'All Apps' button action</summary>
     </key>
@@ -1874,11 +1874,11 @@
       <default>0</default>
       <summary>Runner layout - font size</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.searchbar-location" name="runner-searchbar-location">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.searchbar-location" name="runner-searchbar-location">
       <default>'Top'</default>
       <summary>Searchbar location for runner layout</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-runner" name="default-menu-view-runner">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view-runner" name="default-menu-view-runner">
       <default>'Default'</default>
       <summary>Set Runner Layout Default View</summary>
     </key>
@@ -1918,7 +1918,7 @@
       <default>[(0, true), (1, true), (2, true), (3, true), (4, false), (5, false), (6, false), (7, false)]</default>
       <summary>Power Options</summary>
     </key>
-    <key name="power-display-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.power-display-style">
+    <key name="power-display-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.power-display-style">
       <default>'Default'</default>
       <summary>Display type for power options</summary>
     </key>
@@ -1954,23 +1954,23 @@
       <default>false</default>
       <summary>Show standalone Runner menu on primary monitor when using hotkey</summary>
     </key>
-    <key name="position-in-panel" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-position">
+    <key name="position-in-panel" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-position">
       <default>'Center'</default>
       <summary>The menu position in the panel</summary>
     </key>
-    <key name="runner-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.runner-position">
+    <key name="runner-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.runner-position">
       <default>'Top'</default>
       <summary>Runner Menu Position</summary>
     </key>
-    <key name="runner-search-display-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.search-display-style">
+    <key name="runner-search-display-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.search-display-style">
       <default>'List'</default>
       <summary>Runner Search Display Style</summary>
     </key>
-    <key name="menu-button-appearance" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-appearance">
+    <key name="menu-button-appearance" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-button-appearance">
       <default>'Icon'</default>
       <summary>Appearance of the menu button.</summary>
     </key>
-      <key name="avatar-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.avatar-style">
+      <key name="avatar-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.avatar-style">
       <default>'Round'</default>
       <summary>Appearance of the avatar icon.</summary>
     </key>
@@ -2031,7 +2031,7 @@
       <summary>Text of the menu button.</summary>
     </key>
     <key type="s" name="menu-button-icon">
-      <default>'resource:///org/gnome/shell/extensions/pad2ps-dock-beta/icons/pad2ps-dock-beta.svg'</default>
+      <default>'resource:///org/gnome/shell/extensions/pad2ps-dock-beta-zorin/icons/pad2ps-dock-beta-zorin.svg'</default>
       <summary>ArcMenu button icon</summary>
       <description>
         Can be a file path, a resource:/// URI (for bundled icons), or a symbolic icon name.
@@ -2062,7 +2062,7 @@
       <default>8</default>
       <summary>The max frequent apps to show when default view set to Pinned And Frequent Apps</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menuitem-location" name="arcmenu-extra-categories-links-location">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menuitem-location" name="arcmenu-extra-categories-links-location">
       <default>'Bottom'</default>
       <summary>Display extra categories quick links on ArcMenu Layout home page</summary>
     </key>
@@ -2086,11 +2086,11 @@
       <default>20</default>
       <summary>AZ Layout - max frequent apps to show when 'default-menu-view-az' set to 'Frequent_Apps'</summary>
     </key>
-    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-az" name="default-menu-view-az">
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.default-menu-view-az" name="default-menu-view-az">
       <default>'Pinned_Apps'</default>
       <summary>Set AZ Layout Default View</summary>
     </key>
-    <child name='pinned-apps-folders' schema='org.gnome.shell.extensions.pad2ps-dock-beta.menu.pinned-apps-folders'/>
+    <child name='pinned-apps-folders' schema='org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.pinned-apps-folders'/>
     <key name="pinned-apps" type="aa{ss}">
       <default> 
         [
@@ -2266,7 +2266,7 @@
     </key>
   </schema>
 
-  <schema path="/org/gnome/shell/extensions/pad2ps-dock-beta/" id="org.gnome.shell.extensions.pad2ps-dock-beta">
+  <schema path="/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/" id="org.gnome.shell.extensions.pad2ps-dock-beta-zorin">
     <key type="i" name="extension-version">
       <default>0</default>
       <summary>Installed schema version</summary>

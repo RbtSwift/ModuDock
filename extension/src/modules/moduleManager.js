@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulos Extras: gerenciador.
+ * Pad2PS Dock (Beta Zorin) — Módulos Extras: gerenciador.
  *
  * Um módulo só existe enquanto a chave `<id>-enabled` estiver ligada. Ligado, o
  * gerenciador cria a instância e insere o botão na caixa da barra escolhida em
@@ -143,7 +143,7 @@ export class ModuleManager {
       try {
         module.enable()
       } catch (error) {
-        logError(error, `Pad2PS Dock (Beta): falha ao ativar o módulo ${key}`)
+        logError(error, `Pad2PS Dock (Beta Zorin): falha ao ativar o módulo ${key}`)
         this._destroyModule(key)
       }
     })
@@ -164,7 +164,7 @@ export class ModuleManager {
     try {
       module.destroy()
     } catch (error) {
-      logError(error, `Pad2PS Dock (Beta): falha ao desativar o módulo ${key}`)
+      logError(error, `Pad2PS Dock (Beta Zorin): falha ao desativar o módulo ${key}`)
     }
     this._modules.delete(key)
   }

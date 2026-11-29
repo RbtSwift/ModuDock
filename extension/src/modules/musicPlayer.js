@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 1: player de música (MPRIS).
+ * Pad2PS Dock (Beta Zorin) — Módulo 1: player de música (MPRIS).
  *
  * A pílula segue o desenho do player do Dhruva GNOME Extension (NarkAgni,
  * GPL-3.0-or-later): fundo, borda, botão de play e progresso saem da cor da
@@ -79,7 +79,7 @@ export class MusicPlayerModule extends BaseModule {
 
     this._cacheDir = GLib.build_filenamev([
       GLib.get_user_cache_dir(),
-      'pad2ps-dock-beta',
+      'pad2ps-dock-beta-zorin',
       'music-art',
     ])
 

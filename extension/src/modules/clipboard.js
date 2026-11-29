@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 2: área de transferência estilo Deepin.
+ * Pad2PS Dock (Beta Zorin) — Módulo 2: área de transferência estilo Deepin.
  *
  * O motor vem do Clipboard Indicator (MIT, ver clipboardStore.js): o Shell
  * avisa quando o dono da seleção muda (`Meta.Selection` `owner-changed`) e a
@@ -188,7 +188,7 @@ export class ClipboardModule extends BaseModule {
       const entry = await this._readClipboard()
       if (entry && !this._destroyed) this._accept(entry)
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): falha ao ler a área de transferência — ${error}`)
+      console.error(`Pad2PS Dock (Beta Zorin): falha ao ler a área de transferência — ${error}`)
     } finally {
       this._capturing = false
     }
@@ -420,12 +420,12 @@ export class ClipboardModule extends BaseModule {
   _copyBack(item) {
     try {
       this._clipboard.set_content(St.ClipboardType.CLIPBOARD, item.mimetype(), item.asBytes())
-      this.notify('Pad2PS Dock (Beta)', item.isImage()
+      this.notify('Pad2PS Dock (Beta Zorin)', item.isImage()
         ? 'Imagem copiada de volta para a área de transferência.'
         : 'Texto copiado de volta para a área de transferência.')
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): não foi possível copiar de volta — ${error}`)
-      this.notify('Pad2PS Dock (Beta)', 'Não foi possível copiar de volta.')
+      console.error(`Pad2PS Dock (Beta Zorin): não foi possível copiar de volta — ${error}`)
+      this.notify('Pad2PS Dock (Beta Zorin)', 'Não foi possível copiar de volta.')
     }
   }
 }

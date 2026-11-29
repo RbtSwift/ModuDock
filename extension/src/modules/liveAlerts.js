@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 7: alertas de live (Twitch + YouTube).
+ * Pad2PS Dock (Beta Zorin) — Módulo 7: alertas de live (Twitch + YouTube).
  *
  * Twitch pela Helix API (Client ID + Access Token) e YouTube pelo Data API v3.
  * O ícone da barra fica neutro quando ninguém está ao vivo e acende com um

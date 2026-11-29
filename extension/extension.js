@@ -160,7 +160,7 @@ export default class Pad2PSDockExtension extends Extension {
         _('Pad2PS Dock has been updated!'),
         _('You are now running version') + ` ${this.metadata['version-name']}.`,
         'software-update-available-symbolic',
-        Gio.icon_new_for_string(`${this.path}/assets/pad2ps-dock-beta-symbolic.svg`),
+        Gio.icon_new_for_string(`${this.path}/assets/pad2ps-dock-beta-zorin-symbolic.svg`),
         {
           text: _(`See what's new`),
           func: () =>
@@ -255,7 +255,7 @@ export default class Pad2PSDockExtension extends Extension {
    */
   _warnConflict() {
     Main.notify(
-      _('Pad2PS Dock (Beta) não iniciou'),
+      _('Pad2PS Dock (Beta Zorin) não iniciou'),
       _(
         'A versão estável do Pad2PS Dock está ativa. As duas são o mesmo dock e registram as mesmas classes, então só uma pode rodar por sessão: desative a estável em Extensões e entre de novo na sessão.',
       ),

@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Player de música: progresso em volta da pílula.
+ * Pad2PS Dock (Beta Zorin) — Player de música: progresso em volta da pílula.
  *
  * St não sabe desenhar um contorno parcial, então a barra é um St.DrawingArea
  * transparente por cima da pílula. O traçado em si mora em musicProgressPath.js

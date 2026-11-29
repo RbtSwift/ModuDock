@@ -1,4 +1,14 @@
-# Pad2PS Dock
+# Pad2PS Dock Beta Zorin
+
+> Terceiro canal do Pad2PS Dock: mesma base da **Beta**, em repositório, UUID
+> (`pad2ps-dock-beta-zorin@rbtswift`) e schemas próprios, para experimentos ligados ao
+> desktop do Zorin OS sem mexer na beta principal. Nasce do código da Beta
+> `4.2.0-beta.5`; daqui em diante os dois evoluem separadamente.
+>
+> Só um dos três canais roda por sessão — `Pad2PS Dock` (`pad2ps-dock@rbtswift`),
+> `Pad2PS Dock Beta` (`pad2ps-dock-beta@rbtswift`) e este —, porque todos registram os
+> mesmos tipos GObject. O `scripts/install-local.sh` desabilita os outros dois ao
+> instalar esta versão.
 
 Fork unificado das duas extensões oficiais que compõem o desktop do **Zorin OS**, para
 **GNOME Shell 46–51** (Fedora 45 / Wayland):
@@ -19,19 +29,19 @@ extension/
 ├── extension.js              ciclo de vida único (painel + menu)
 ├── prefs.js                  janela única de preferências (barra lateral)
 ├── stylesheet.css            CSS real do Dash to Panel + ArcMenu
-├── metadata.json             UUID pad2ps-dock-beta@rbtswift, schema raiz
+├── metadata.json             UUID pad2ps-dock-beta-zorin@rbtswift, schema raiz
 ├── assets/                   logos oficiais do Pad2PS Dock
 ├── ui/                       diálogos .ui reais das preferências do Dash to Panel
 ├── data/                     ícones do ArcMenu + resources.gresource
 ├── schemas/
-│   └── org.gnome.shell.extensions.pad2ps-dock-beta.gschema.xml
-├── locale/pt_BR/             catálogo compilado (pad2ps-dock-beta.mo)
+│   └── org.gnome.shell.extensions.pad2ps-dock-beta-zorin.gschema.xml
+├── locale/pt_BR/             catálogo compilado (pad2ps-dock-beta-zorin.mo)
 └── src/
     ├── core/schemas.js       ids dos três schemas unificados
     ├── core/prefsHost.js     janela de preferências com barra lateral de categorias
     ├── panel/                Dash to Panel (panel, taskbar, appIcons, intellihide, ...)
     └── menu/                 ArcMenu (menuButton, menulayouts/, settings/, searchProviders/)
-po/                           fontes de tradução (pad2ps-dock-beta.pot, pt_BR.po)
+po/                           fontes de tradução (pad2ps-dock-beta-zorin.pot, pt_BR.po)
 ```
 
 ### Integração barra ↔ menu
@@ -51,9 +61,9 @@ po/                           fontes de tradução (pad2ps-dock-beta.pot, pt_BR.
 
 | Schema | Conteúdo |
 | --- | --- |
-| `org.gnome.shell.extensions.pad2ps-dock-beta` | identidade/versão da extensão |
-| `org.gnome.shell.extensions.pad2ps-dock-beta.panel` | todas as chaves do Dash to Panel (247) |
-| `org.gnome.shell.extensions.pad2ps-dock-beta.menu` | todas as chaves do ArcMenu (148) |
+| `org.gnome.shell.extensions.pad2ps-dock-beta-zorin` | identidade/versão da extensão |
+| `org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel` | todas as chaves do Dash to Panel (247) |
+| `org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu` | todas as chaves do ArcMenu (148) |
 
 ## Padrões iniciais (estilo Zorin OS)
 
@@ -68,13 +78,13 @@ po/                           fontes de tradução (pad2ps-dock-beta.pot, pt_BR.
   Configurações e energia à direita). Nas preferências é possível trocar para **Eleven**
   (Windows 11), **Windows** (Windows 10) ou qualquer outro layout nativo do ArcMenu.
 - Ícone do botão Iniciar: logo oficial do Pad2PS Dock
-  (`resource:///org/gnome/shell/extensions/pad2ps-dock-beta/icons/pad2ps-dock-beta.svg`), trocável
+  (`resource:///org/gnome/shell/extensions/pad2ps-dock-beta-zorin/icons/pad2ps-dock-beta-zorin.svg`), trocável
   na aba do botão.
 
 ## Preferências
 
 ```bash
-gnome-extensions prefs pad2ps-dock-beta@rbtswift
+gnome-extensions prefs pad2ps-dock-beta-zorin@rbtswift
 ```
 
 Uma única `Adw.PreferencesWindow` (`src/core/prefsHost.js`) com **barra lateral esquerda**
@@ -110,14 +120,14 @@ Wayland: saia e entre na sessão (o Shell não recarrega extensões em tempo de 
 Dentro da VM, sem checkout nenhum, um comando cria o clone, baixa o `main` e instala:
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/RbtSwift/Pad2PS-Dock-Beta/main/scripts/vm-update.sh | bash
+curl -fsSL https://raw.githubusercontent.com/RbtSwift/Pad2PS-Dock-Beta-Zorin/main/scripts/vm-update.sh | bash
 ```
 
-Depois disso o checkout fica em `~/Pad2PS-Dock-Beta` e as próximas rodadas são:
+Depois disso o checkout fica em `~/Pad2PS-Dock-Beta-Zorin` e as próximas rodadas são:
 
 ```bash
-~/Pad2PS-Dock-Beta/scripts/vm-update.sh          # atualiza e instala
-~/Pad2PS-Dock-Beta/scripts/vm-update.sh --check  # só relata as versões
+~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh          # atualiza e instala
+~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh --check  # só relata as versões
 ```
 
 Ele mostra o commit do código, a versão instalada e se o conteúdo do diretório
@@ -133,15 +143,15 @@ make check                     # schemas, imports ESM e sintaxe dos 85 módulos
 
 ## Tradução (pt-BR)
 
-A interface toda é traduzida pelo domínio Gettext `pad2ps-dock-beta`, inicializado em
-`extension.js` e `prefs.js` (`this.initTranslations('pad2ps-dock-beta')`). O catálogo fica em
+A interface toda é traduzida pelo domínio Gettext `pad2ps-dock-beta-zorin`, inicializado em
+`extension.js` e `prefs.js` (`this.initTranslations('pad2ps-dock-beta-zorin')`). O catálogo fica em
 `po/pt_BR.po` (1322 mensagens) e é compilado para
-`extension/locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta.mo` por `make locale`,
+`extension/locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta-zorin.mo` por `make locale`,
 `scripts/install-local.sh` e `scripts/build-packages.sh`, de modo que o `.mo` sempre vai
 para o `.zip`, o `.rpm` e o `.deb`.
 
 ```bash
-make pot                       # regenera po/pad2ps-dock-beta.pot a partir do código
+make pot                       # regenera po/pad2ps-dock-beta-zorin.pot a partir do código
 msgfmt --check -o /dev/null po/pt_BR.po
 ```
 

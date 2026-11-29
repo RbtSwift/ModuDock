@@ -39,7 +39,7 @@ export default class Pad2PSDockPreferences extends ArcMenuPrefs {
     const menuSettings = this.getSettings(MENU_SCHEMA)
     const panelSettings = this.getSettings(PANEL_SCHEMA)
 
-    window.title = 'Pad2PS Dock (Beta)'
+    window.title = 'Pad2PS Dock (Beta Zorin)'
     window.set_default_size(1120, 860)
     window.set_search_enabled(false)
 

@@ -2,7 +2,7 @@
 # Pad2PS Dock — builds the extension zip, .rpm and .deb packages
 set -euo pipefail
 
-UUID="pad2ps-dock-beta@rbtswift"
+UUID="pad2ps-dock-beta-zorin@rbtswift"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
@@ -32,10 +32,10 @@ glib-compile-resources --sourcedir=extension/data \
     --target=extension/data/resources.gresource \
     extension/data/resources.gresource.xml
 mkdir -p extension/locale/pt_BR/LC_MESSAGES
-msgfmt --check -o extension/locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta.mo po/pt_BR.po
+msgfmt --check -o extension/locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta-zorin.mo po/pt_BR.po
 gnome-extensions pack extension \
-    --schema=schemas/org.gnome.shell.extensions.pad2ps-dock-beta.gschema.xml \
-    --schema=schemas/org.gnome.shell.extensions.pad2ps-dock-beta.modules.gschema.xml \
+    --schema=schemas/org.gnome.shell.extensions.pad2ps-dock-beta-zorin.gschema.xml \
+    --schema=schemas/org.gnome.shell.extensions.pad2ps-dock-beta-zorin.modules.gschema.xml \
     --extra-source=src \
     --extra-source=ui \
     --extra-source=data \
@@ -44,8 +44,8 @@ gnome-extensions pack extension \
     --out-dir="$OUT" \
     --force
 
-mv "$OUT/$UUID.shell-extension.zip" "$OUT/pad2ps-dock-beta-$VERSION.zip"
-(cd extension && zip -q -g "$OUT/pad2ps-dock-beta-$VERSION.zip" schemas/gschemas.compiled)
+mv "$OUT/$UUID.shell-extension.zip" "$OUT/pad2ps-dock-beta-zorin-$VERSION.zip"
+(cd extension && zip -q -g "$OUT/pad2ps-dock-beta-zorin-$VERSION.zip" schemas/gschemas.compiled)
 rm -f extension/schemas/gschemas.compiled
 
 # --------------------------------------------------------------- shared payload
@@ -55,24 +55,24 @@ install_tree() {
     cp -R extension/. "$dest/usr/share/gnome-shell/extensions/$UUID/"
     rm -f "$dest/usr/share/gnome-shell/extensions/$UUID/schemas/gschemas.compiled"
     glib-compile-schemas "$dest/usr/share/gnome-shell/extensions/$UUID/schemas"
-    install -Dm644 assets/pad2ps-dock-beta.svg "$dest/usr/share/icons/hicolor/scalable/apps/pad2ps-dock-beta.svg"
-    install -Dm644 assets/pad2ps-dock-beta-symbolic.svg "$dest/usr/share/icons/hicolor/scalable/apps/pad2ps-dock-beta-symbolic.svg"
-    install -Dm644 LICENSE "$dest/usr/share/licenses/pad2ps-dock-beta/LICENSE"
+    install -Dm644 assets/pad2ps-dock-beta-zorin.svg "$dest/usr/share/icons/hicolor/scalable/apps/pad2ps-dock-beta-zorin.svg"
+    install -Dm644 assets/pad2ps-dock-beta-zorin-symbolic.svg "$dest/usr/share/icons/hicolor/scalable/apps/pad2ps-dock-beta-zorin-symbolic.svg"
+    install -Dm644 LICENSE "$dest/usr/share/licenses/pad2ps-dock-beta-zorin/LICENSE"
 }
 
 install_tree "$STAGE"
 
 # -------------------------------------------------------------------------- RPM
-TARBALL="pad2ps-dock-beta-$RPM_VERSION.tar.gz"
-SRCDIR="$BUILD/source/pad2ps-dock-beta-$RPM_VERSION"
+TARBALL="pad2ps-dock-beta-zorin-$RPM_VERSION.tar.gz"
+SRCDIR="$BUILD/source/pad2ps-dock-beta-zorin-$RPM_VERSION"
 mkdir -p "$SRCDIR"
 cp -R extension assets po scripts packaging LICENSE README.md Makefile "$SRCDIR/"
-tar -czf "$RPMTOP/SOURCES/$TARBALL" -C "$BUILD/source" "pad2ps-dock-beta-$RPM_VERSION"
+tar -czf "$RPMTOP/SOURCES/$TARBALL" -C "$BUILD/source" "pad2ps-dock-beta-zorin-$RPM_VERSION"
 
 rpmbuild --define "_topdir $RPMTOP" \
     --define "pad2ps_version $RPM_VERSION" \
     --define "pad2ps_release $RPM_RELEASE" \
-    -bb packaging/rpm/pad2ps-dock-beta.spec >/dev/null
+    -bb packaging/rpm/pad2ps-dock-beta-zorin.spec >/dev/null
 
 cp "$RPMTOP"/RPMS/noarch/*.rpm "$OUT/"
 
@@ -84,7 +84,7 @@ cp -R "$STAGE/usr" "$DEBROOT/"
 INSTALLED_SIZE="$(du -sk "$DEBROOT/usr" | cut -f1)"
 
 cat > "$DEBROOT/DEBIAN/control" <<EOF
-Package: pad2ps-dock-beta
+Package: pad2ps-dock-beta-zorin
 Version: $VERSION
 Section: gnome
 Priority: optional
@@ -105,7 +105,7 @@ cat > "$DEBROOT/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -e
 if command -v glib-compile-schemas >/dev/null 2>&1; then
-    glib-compile-schemas /usr/share/gnome-shell/extensions/pad2ps-dock-beta@rbtswift/schemas || true
+    glib-compile-schemas /usr/share/gnome-shell/extensions/pad2ps-dock-beta-zorin@rbtswift/schemas || true
 fi
 exit 0
 EOF
@@ -114,7 +114,7 @@ cat > "$DEBROOT/DEBIAN/postrm" <<'EOF'
 #!/bin/sh
 set -e
 if command -v glib-compile-schemas >/dev/null 2>&1; then
-    glib-compile-schemas /usr/share/gnome-shell/extensions/pad2ps-dock-beta@rbtswift/schemas || true
+    glib-compile-schemas /usr/share/gnome-shell/extensions/pad2ps-dock-beta-zorin@rbtswift/schemas || true
 fi
 exit 0
 EOF
@@ -126,7 +126,7 @@ chmod 755 "$DEBROOT/DEBIAN/postinst" "$DEBROOT/DEBIAN/postrm"
 (cd "$DEBROOT" && tar -czf "$BUILD/data.tar.gz" usr)
 echo "2.0" > "$BUILD/debian-binary"
 
-(cd "$BUILD" && ar rcs "$OUT/pad2ps-dock-beta_${VERSION}_all.deb" debian-binary control.tar.gz data.tar.gz)
+(cd "$BUILD" && ar rcs "$OUT/pad2ps-dock-beta-zorin_${VERSION}_all.deb" debian-binary control.tar.gz data.tar.gz)
 
 echo
 echo "Artefatos gerados em dist/:"

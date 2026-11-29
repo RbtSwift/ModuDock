@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Preferências: página "Módulos Extras".
+ * Pad2PS Dock (Beta Zorin) — Preferências: página "Módulos Extras".
  *
  * Dez Adw.ExpanderRow, cada um com o interruptor principal ligado à chave
  * `<id>-enabled` (todos desligados por padrão) e as configurações do módulo nas

@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 12: leitor de feeds RSS/Atom.
+ * Pad2PS Dock (Beta Zorin) — Módulo 12: leitor de feeds RSS/Atom.
  *
  * Reescrito sobre duas bases maduras (ambas GPL-3.0-or-later, a mesma licença
  * deste projeto):
@@ -506,12 +506,12 @@ export class RssReaderModule extends BaseModule {
 
     const url = normalizeUrl(input)
     if (!/^https?:\/\//i.test(url)) {
-      this.notify('Pad2PS Dock (Beta)', 'Endereço inválido: use http:// ou https://.')
+      this.notify('Pad2PS Dock (Beta Zorin)', 'Endereço inválido: use http:// ou https://.')
       return
     }
 
     if (this._sources.some((source) => source.url === url)) {
-      this.notify('Pad2PS Dock (Beta)', 'Esse feed já está assinado.')
+      this.notify('Pad2PS Dock (Beta Zorin)', 'Esse feed já está assinado.')
       this._addEntry.set_text('')
       return
     }
@@ -538,7 +538,7 @@ export class RssReaderModule extends BaseModule {
     if (this._destroyed) return
 
     if (!result.ok) {
-      this.notify('Pad2PS Dock (Beta)', `Não foi possível assinar: ${formatError(result.error)}`)
+      this.notify('Pad2PS Dock (Beta Zorin)', `Não foi possível assinar: ${formatError(result.error)}`)
       this._status = { text: 'Endereço não reconhecido como feed.', icon: 'dialog-warning-symbolic' }
       this._renderStatus()
       return
@@ -547,7 +547,7 @@ export class RssReaderModule extends BaseModule {
     const { url: feedUrl, discovered } = result.value
 
     if (this._sources.some((source) => source.url === feedUrl)) {
-      this.notify('Pad2PS Dock (Beta)', 'Esse feed já está assinado.')
+      this.notify('Pad2PS Dock (Beta Zorin)', 'Esse feed já está assinado.')
       this._addEntry.set_text('')
       return
     }
@@ -557,7 +557,7 @@ export class RssReaderModule extends BaseModule {
     this._sources = this._readSources()
     this._render()
 
-    if (discovered) this.notify('Pad2PS Dock (Beta)', `Feed encontrado na página: ${feedUrl}`)
+    if (discovered) this.notify('Pad2PS Dock (Beta Zorin)', `Feed encontrado na página: ${feedUrl}`)
 
     this._refresh({ force: true })
   }
@@ -580,14 +580,14 @@ export class RssReaderModule extends BaseModule {
     const text = await this.pasteFromClipboard()
 
     if (!text?.trim()) {
-      this.notify('Pad2PS Dock (Beta)', 'A área de transferência está vazia.')
+      this.notify('Pad2PS Dock (Beta Zorin)', 'A área de transferência está vazia.')
       return
     }
 
     const feeds = parseOpml(text)
 
     if (feeds.length === 0) {
-      this.notify('Pad2PS Dock (Beta)', 'Nenhum feed encontrado no OPML copiado.')
+      this.notify('Pad2PS Dock (Beta Zorin)', 'Nenhum feed encontrado no OPML copiado.')
       return
     }
 
@@ -606,20 +606,20 @@ export class RssReaderModule extends BaseModule {
     }
 
     if (added === 0) {
-      this.notify('Pad2PS Dock (Beta)', 'Todos os feeds desse OPML já estão assinados.')
+      this.notify('Pad2PS Dock (Beta Zorin)', 'Todos os feeds desse OPML já estão assinados.')
       return
     }
 
     this._settings.set_strv('rss-feeds', lines)
     this._sources = this._readSources()
-    this.notify('Pad2PS Dock (Beta)', `${added} feed(s) importado(s) do OPML.`)
+    this.notify('Pad2PS Dock (Beta Zorin)', `${added} feed(s) importado(s) do OPML.`)
     this._render()
     this._refresh({ force: true })
   }
 
   _exportOpml() {
     if (this._sources.length === 0) {
-      this.notify('Pad2PS Dock (Beta)', 'Não há assinaturas para exportar.')
+      this.notify('Pad2PS Dock (Beta Zorin)', 'Não há assinaturas para exportar.')
       return
     }
 
@@ -630,7 +630,7 @@ export class RssReaderModule extends BaseModule {
     })))
 
     if (this.copyToClipboard(opml))
-      this.notify('Pad2PS Dock (Beta)', 'OPML das assinaturas copiado.')
+      this.notify('Pad2PS Dock (Beta Zorin)', 'OPML das assinaturas copiado.')
   }
 
   /* -------------------------------------------------------------- filtros */
@@ -733,7 +733,7 @@ export class RssReaderModule extends BaseModule {
       const copyItem = new PopupMenu.PopupImageMenuItem('Copiar endereço do feed', 'edit-copy-symbolic')
       copyItem.connect('activate', () => {
         if (this.copyToClipboard(source.url))
-          this.notify('Pad2PS Dock (Beta)', 'Endereço do feed copiado.')
+          this.notify('Pad2PS Dock (Beta Zorin)', 'Endereço do feed copiado.')
       })
       submenu.menu.addMenuItem(copyItem)
 
@@ -906,8 +906,8 @@ export class RssReaderModule extends BaseModule {
       try {
         Gio.AppInfo.launch_default_for_uri(item.link, null)
       } catch (error) {
-        console.error(`Pad2PS Dock (Beta): não foi possível abrir ${item.link} — ${error}`)
-        this.notify('Pad2PS Dock (Beta)', 'Não foi possível abrir a manchete no navegador.')
+        console.error(`Pad2PS Dock (Beta Zorin): não foi possível abrir ${item.link} — ${error}`)
+        this.notify('Pad2PS Dock (Beta Zorin)', 'Não foi possível abrir a manchete no navegador.')
       }
     })
 

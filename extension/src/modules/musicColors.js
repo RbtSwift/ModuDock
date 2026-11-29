@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Player de música: cores tiradas da capa.
+ * Pad2PS Dock (Beta Zorin) — Player de música: cores tiradas da capa.
  *
  * O método (reduzir a capa, agrupar os pixels por faixa de matiz e escolher a
  * faixa com mais peso, escurecendo o tom para o fundo da pílula) vem do Dhruva

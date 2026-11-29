@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 5: clima e previsão.
+ * Pad2PS Dock (Beta Zorin) — Módulo 5: clima e previsão.
  *
  * A arquitetura segue o Weather O'Clock (Cleo Menezes Jr., GPL-3.0-or-later,
  * https://github.com/CleoMenezesJr/weather-oclock): a fonte é o GWeather do
@@ -28,7 +28,7 @@ const MODULE_NAME = 'Clima'
 
 /* O GWeather exige um application-id válido (com pontos) e um contato. */
 const APPLICATION_ID = 'io.github.rbtswift.Pad2PSDock'
-const CONTACT_INFO = 'https://github.com/RbtSwift/Pad2PS-Dock-Beta'
+const CONTACT_INFO = 'https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin'
 
 const FORECAST_DAYS = 5
 const MAX_RETRIES = 5

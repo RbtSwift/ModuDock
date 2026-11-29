@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Pad2PS Dock (Beta): schemas dos Módulos Extras. Todos os módulos nascem
+<!-- Pad2PS Dock (Beta Zorin): schemas dos Módulos Extras. Todos os módulos nascem
      desligados; as preferências escrevem aqui e o ModuleManager observa as
      chaves *-enabled para montar ou remover o botão da barra. -->
-<schemalist gettext-domain="pad2ps-dock-beta">
-  <schema id="org.gnome.shell.extensions.pad2ps-dock-beta.modules" path="/org/gnome/shell/extensions/pad2ps-dock-beta/modules/">
+<schemalist gettext-domain="pad2ps-dock-beta-zorin">
+  <schema id="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.modules" path="/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/modules/">
 
     <!-- 1. Player de música (MPRIS) -->
     <key type="b" name="music-enabled">

@@ -32,7 +32,7 @@ export default class ArcMenuPrefs extends ExtensionPreferences {
         this._startTime = Date.now();
         this._systemIconsPromise = null;
         this._cachedSystemIcons = null;
-        const resourcePath = '/org/gnome/shell/extensions/pad2ps-dock-beta/icons';
+        const resourcePath = '/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/icons';
         const iconTheme = Gtk.IconTheme.get_for_display(Gdk.Display.get_default());
         if (!iconTheme.get_resource_path().includes(resourcePath))
             iconTheme.add_resource_path(resourcePath);

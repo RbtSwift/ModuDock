@@ -47,7 +47,7 @@ const DEFAULT_PADDING_SIZES = [32, 24, 16, 12, 8, 4, 0, -1]
 const LENGTH_MARKS = [100, 90, 80, 70, 60, 50, 40, 30, 20]
 const MAX_WINDOW_INDICATOR = 4
 
-const SCHEMA_PATH = '/org/gnome/shell/extensions/pad2ps-dock-beta/panel/'
+const SCHEMA_PATH = '/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/panel/'
 
 /**
  * This function was copied from the activities-config extension
@@ -148,7 +148,7 @@ function checkHotkeyPrefix(settings) {
 
 export const Preferences = class {
   constructor(window, settings, path) {
-    // this._settings = ExtensionUtils.getSettings('org.gnome.shell.extensions.pad2ps-dock-beta.panel');
+    // this._settings = ExtensionUtils.getSettings('org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel');
     this._rtl = Gtk.Widget.get_default_direction() == Gtk.TextDirection.RTL
     this._builder = new Gtk.Builder()
     this._builder.set_scope(new BuilderScope(this))
@@ -4050,7 +4050,7 @@ export default class DashToPanelPreferences extends ExtensionPreferences {
     let closeRequestId = null
 
     window._settings = this.getSettings(
-      'org.gnome.shell.extensions.pad2ps-dock-beta.panel',
+      'org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel',
     )
 
     // use default width or window

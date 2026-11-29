@@ -2,7 +2,7 @@
 # Pad2PS Dock — local installer (unified Dash to Panel + ArcMenu extension)
 set -euo pipefail
 
-UUID="pad2ps-dock-beta@rbtswift"
+UUID="pad2ps-dock-beta-zorin@rbtswift"
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 EXTENSION_DIR="$DATA_HOME/gnome-shell/extensions/$UUID"
@@ -32,20 +32,20 @@ glib-compile-resources \
     "$RES_DIR/resources.gresource.xml"
 
 # O catálogo pt-BR precisa estar dentro da extensão: initTranslations() vincula
-# o domínio pad2ps-dock-beta ao diretório locale/ da extensão.
+# o domínio pad2ps-dock-beta-zorin ao diretório locale/ da extensão.
 echo "→ Compilando traduções pt_BR"
 mkdir -p "$ROOT/extension/locale/pt_BR/LC_MESSAGES"
-msgfmt --check -o "$ROOT/extension/locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta.mo" "$ROOT/po/pt_BR.po"
+msgfmt --check -o "$ROOT/extension/locale/pt_BR/LC_MESSAGES/pad2ps-dock-beta-zorin.mo" "$ROOT/po/pt_BR.po"
 
 echo "→ Instalando Pad2PS Dock em $EXTENSION_DIR"
 rm -rf "$EXTENSION_DIR"
 mkdir -p "$EXTENSION_DIR"
 cp -R "$ROOT/extension/." "$EXTENSION_DIR/"
 
-for schema in org.gnome.shell.extensions.pad2ps-dock-beta \
-              org.gnome.shell.extensions.pad2ps-dock-beta.panel \
-              org.gnome.shell.extensions.pad2ps-dock-beta.menu \
-              org.gnome.shell.extensions.pad2ps-dock-beta.modules; do
+for schema in org.gnome.shell.extensions.pad2ps-dock-beta-zorin \
+              org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel \
+              org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu \
+              org.gnome.shell.extensions.pad2ps-dock-beta-zorin.modules; do
     if ! gsettings --schemadir "$EXTENSION_DIR/schemas" list-keys "$schema" >/dev/null 2>&1; then
         echo "Falha: o schema $schema não foi encontrado em $EXTENSION_DIR/schemas." >&2
         exit 1
@@ -59,8 +59,8 @@ if [[ ! -f "$EXTENSION_DIR/data/resources.gresource" ]]; then
 fi
 
 echo "→ Instalando ícones em $ICON_DIR"
-install -Dm644 "$ROOT/assets/pad2ps-dock-beta.svg" "$ICON_DIR/pad2ps-dock-beta.svg"
-install -Dm644 "$ROOT/assets/pad2ps-dock-beta-symbolic.svg" "$ICON_DIR/pad2ps-dock-beta-symbolic.svg"
+install -Dm644 "$ROOT/assets/pad2ps-dock-beta-zorin.svg" "$ICON_DIR/pad2ps-dock-beta-zorin.svg"
+install -Dm644 "$ROOT/assets/pad2ps-dock-beta-zorin-symbolic.svg" "$ICON_DIR/pad2ps-dock-beta-zorin-symbolic.svg"
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f -t "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true
 fi
@@ -70,12 +70,14 @@ if command -v gnome-extensions >/dev/null 2>&1; then
 fi
 
 # The running Shell only discovers new extensions after a restart, so enable the
-# UUID through GSettings as well to make it active on the next login. A versão
-# estável sai da lista: é o mesmo dock e registra as mesmas classes GObject, e
-# com as duas habilitadas o Shell aborta a Beta com "Type name ... already
-# registered". Ela continua instalada, só não roda junto.
+# UUID through GSettings as well to make it active on the next login. As outras
+# duas versões do dock (estável e Beta) saem da lista: as três são o mesmo dock e
+# registram as mesmas classes GObject, então com duas habilitadas o Shell aborta
+# esta com "Type name ... already registered". Elas continuam instaladas, só não
+# rodam junto.
+OTHERS="pad2ps-dock@rbtswift pad2ps-dock-beta@rbtswift"
 if command -v gjs >/dev/null 2>&1; then
-    gjs -c "const Gio = imports.gi.Gio; const s = new Gio.Settings({schema_id: 'org.gnome.shell'}); const list = s.get_strv('enabled-extensions').filter(u => u !== 'pad2ps-dock@rbtswift'); if (!list.includes('$UUID')) list.push('$UUID'); s.set_strv('enabled-extensions', list);" >/dev/null 2>&1 || true
+    gjs -c "const Gio = imports.gi.Gio; const s = new Gio.Settings({schema_id: 'org.gnome.shell'}); const others = '$OTHERS'.split(' '); const list = s.get_strv('enabled-extensions').filter(u => !others.includes(u)); if (!list.includes('$UUID')) list.push('$UUID'); s.set_strv('enabled-extensions', list);" >/dev/null 2>&1 || true
 fi
 
 VERSION_NAME="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version-name'])" "$ROOT/extension/metadata.json")"
@@ -93,11 +95,12 @@ não recarrega extensões em tempo de execução.
 X11: pressione Alt+F2, digite "r" e Enter para reiniciar o Shell.
 
 Depois abra as preferências com:
-  gnome-extensions prefs pad2ps-dock-beta@rbtswift
+  gnome-extensions prefs pad2ps-dock-beta-zorin@rbtswift
 
 Se a barra não aparecer, confirme que a extensão está ativa:
-  gnome-extensions enable pad2ps-dock-beta@rbtswift
+  gnome-extensions enable pad2ps-dock-beta-zorin@rbtswift
 
-A versão estável (pad2ps-dock@rbtswift) fica desabilitada enquanto a Beta estiver
-habilitada: as duas são o mesmo dock e não podem rodar na mesma sessão.
+A versão estável (pad2ps-dock@rbtswift) e a Beta (pad2ps-dock-beta@rbtswift) ficam
+desabilitadas enquanto esta Beta Zorin estiver habilitada: as três são o mesmo dock
+e registram os mesmos tipos GObject, então não podem rodar na mesma sessão.
 EOF

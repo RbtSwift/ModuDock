@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Player de música: traçado do progresso da pílula.
+ * Pad2PS Dock (Beta Zorin) — Player de música: traçado do progresso da pílula.
  *
  * Só Cairo, sem St, para o desenho poder ser testado fora do Shell. O caminho
  * começa no topo central e segue no sentido horário (como no MusicPillSlider do

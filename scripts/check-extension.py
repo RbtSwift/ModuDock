@@ -24,10 +24,10 @@ SCHEMA_DIR = EXT / "schemas"
 SCHEMA_FILES = sorted(SCHEMA_DIR.glob("*.gschema.xml"))
 
 EXPECTED_SCHEMAS = {
-    "org.gnome.shell.extensions.pad2ps-dock-beta": "/org/gnome/shell/extensions/pad2ps-dock-beta/",
-    "org.gnome.shell.extensions.pad2ps-dock-beta.panel": "/org/gnome/shell/extensions/pad2ps-dock-beta/panel/",
-    "org.gnome.shell.extensions.pad2ps-dock-beta.menu": "/org/gnome/shell/extensions/pad2ps-dock-beta/menu/",
-    "org.gnome.shell.extensions.pad2ps-dock-beta.modules": "/org/gnome/shell/extensions/pad2ps-dock-beta/modules/",
+    "org.gnome.shell.extensions.pad2ps-dock-beta-zorin": "/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/",
+    "org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel": "/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/panel/",
+    "org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu": "/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/menu/",
+    "org.gnome.shell.extensions.pad2ps-dock-beta-zorin.modules": "/org/gnome/shell/extensions/pad2ps-dock-beta-zorin/modules/",
 }
 
 FORBIDDEN = [
@@ -63,13 +63,13 @@ def check_schema(problems):
         elif found[schema_id] != path:
             problems.append(f"{schema_id} usa path {found[schema_id]!r}, esperado {path!r}")
 
-    menu = "org.gnome.shell.extensions.pad2ps-dock-beta.menu"
-    panel = "org.gnome.shell.extensions.pad2ps-dock-beta.panel"
+    menu = "org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu"
+    panel = "org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel"
 
     if defaults.get((menu, "menu-layout")) != "'redmond'":
         problems.append("menu-layout não abre no preset Redmond (Zorin OS)")
-    if "pad2ps-dock-beta.svg" not in defaults.get((menu, "menu-button-icon"), ""):
-        problems.append("menu-button-icon não usa a logo do Pad2PS Dock (Beta)")
+    if "pad2ps-dock-beta-zorin.svg" not in defaults.get((menu, "menu-button-icon"), ""):
+        problems.append("menu-button-icon não usa a logo do Pad2PS Dock (Beta Zorin)")
     if defaults.get((panel, "panel-size")) != "48":
         problems.append("panel-size não tem 48px")
     if defaults.get((panel, "panel-position")) != "'BOTTOM'":

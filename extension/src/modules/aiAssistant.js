@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 4: assistente de IA (mini chat).
+ * Pad2PS Dock (Beta Zorin) — Módulo 4: assistente de IA (mini chat).
  *
  * Um popover nativo com balões `.message` (a mesma bolha das notificações do
  * Shell) e entrada de texto que envia com Enter ou só com a setinha, conforme
@@ -25,7 +25,7 @@ import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 import { BaseModule, escapeMarkup, layout, makeTextLabel } from './baseModule.js'
 import { AI_PRESETS, AiClient, describeAiError, presetById } from './aiProviders.js'
 
-const EXTENSION_UUID = 'pad2ps-dock-beta@rbtswift'
+const EXTENSION_UUID = 'pad2ps-dock-beta-zorin@rbtswift'
 
 /* Ações do submenu "Usar seleção": o texto selecionado ou copiado vai junto. */
 const SELECTION_ACTIONS = [
@@ -349,7 +349,7 @@ export class AiAssistantModule extends BaseModule {
 
   async _discoverModels() {
     const client = new AiClient({ timeout: 30 })
-    this.notify('Pad2PS Dock (Beta)', 'Buscando modelos no endpoint…')
+    this.notify('Pad2PS Dock (Beta Zorin)', 'Buscando modelos no endpoint…')
 
     try {
       const models = await client.listModels({
@@ -361,15 +361,15 @@ export class AiAssistantModule extends BaseModule {
       this._settings.set_strv('ai-models', models)
 
       if (!models.length) {
-        this.notify('Pad2PS Dock (Beta)', 'O endpoint respondeu, mas não listou modelos. Digite o ID nas Preferências.')
+        this.notify('Pad2PS Dock (Beta Zorin)', 'O endpoint respondeu, mas não listou modelos. Digite o ID nas Preferências.')
         return
       }
 
       if (!this._model()) this._settings.set_string('ai-model', models[0])
-      this.notify('Pad2PS Dock (Beta)', `${models.length} modelo(s) encontrados: ${models.slice(0, 4).join(', ')}${models.length > 4 ? '…' : ''}`)
+      this.notify('Pad2PS Dock (Beta Zorin)', `${models.length} modelo(s) encontrados: ${models.slice(0, 4).join(', ')}${models.length > 4 ? '…' : ''}`)
     } catch (error) {
       this.notify(
-        'Pad2PS Dock (Beta)',
+        'Pad2PS Dock (Beta Zorin)',
         describeAiError(error, { preset: this._preset(), baseUrl: this._baseUrl() }),
       )
     } finally {
@@ -382,7 +382,7 @@ export class AiAssistantModule extends BaseModule {
       const extension = Main.extensionManager.lookup(EXTENSION_UUID)?.stateObj
       extension?.openPreferences?.()
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): não foi possível abrir as Preferências — ${error}`)
+      console.error(`Pad2PS Dock (Beta Zorin): não foi possível abrir as Preferências — ${error}`)
     }
   }
 
@@ -464,7 +464,7 @@ export class AiAssistantModule extends BaseModule {
       })
       copyButton.connect('clicked', () => {
         this.copyToClipboard(message.content)
-        this.notify('Pad2PS Dock (Beta)', 'Resposta copiada.')
+        this.notify('Pad2PS Dock (Beta Zorin)', 'Resposta copiada.')
       })
       actions.add_child(copyButton)
       bubble.add_child(actions)
@@ -610,7 +610,7 @@ export class AiAssistantModule extends BaseModule {
   async _useSelection(action) {
     const text = (await this._readSelection()).trim()
     if (!text) {
-      this.notify('Pad2PS Dock (Beta)', 'Nada selecionado ou copiado.')
+      this.notify('Pad2PS Dock (Beta Zorin)', 'Nada selecionado ou copiado.')
       return
     }
 

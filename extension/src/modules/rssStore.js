@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 12: cache das manchetes e estado de leitura.
+ * Pad2PS Dock (Beta Zorin) — Módulo 12: cache das manchetes e estado de leitura.
  *
  * Segue a divisão de responsabilidades do gnome-shell-extension-rss-feed
  * (GPL-3.0-or-later, https://github.com/todevelopers/gnome-shell-extension-rss-feed):
@@ -7,7 +7,7 @@
  * que voltou do feed e o que está guardado preserva o estado do artigo (lido,
  * favorito) em vez de recomeçar a lista a cada consulta.
  *
- * O arquivo fica em ~/.cache/pad2ps-dock-beta@rbtswift/rss/state.json. Guardar
+ * O arquivo fica em ~/.cache/pad2ps-dock-beta-zorin@rbtswift/rss/state.json. Guardar
  * as manchetes ali é o que faz o popover abrir preenchido antes de a rede
  * responder — e continuar útil quando ela não responde.
  */
@@ -80,7 +80,7 @@ export class RssStore {
   constructor() {
     this._dir = GLib.build_filenamev([
       GLib.get_user_cache_dir(),
-      'pad2ps-dock-beta@rbtswift',
+      'pad2ps-dock-beta-zorin@rbtswift',
       'rss',
     ])
     this._path = GLib.build_filenamev([this._dir, 'state.json'])
@@ -105,7 +105,7 @@ export class RssStore {
         try {
           [, contents] = file.load_contents_finish(result)
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): não foi possível ler o cache do RSS — ${error}`)
+          console.error(`Pad2PS Dock (Beta Zorin): não foi possível ler o cache do RSS — ${error}`)
           resolve(empty)
           return
         }
@@ -114,7 +114,7 @@ export class RssStore {
         try {
           parsed = JSON.parse(new TextDecoder().decode(contents))
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): cache do RSS ilegível, recomeçando — ${error}`)
+          console.error(`Pad2PS Dock (Beta Zorin): cache do RSS ilegível, recomeçando — ${error}`)
           resolve(empty)
           return
         }
@@ -167,7 +167,7 @@ export class RssStore {
     try {
       GLib.file_set_contents(this._path, this._serialize(state))
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): falha ao gravar o cache do RSS — ${error}`)
+      console.error(`Pad2PS Dock (Beta Zorin): falha ao gravar o cache do RSS — ${error}`)
     }
   }
 
@@ -221,7 +221,7 @@ export class RssStore {
         try {
           file.replace_contents_finish(result)
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): falha ao gravar o cache do RSS — ${error}`)
+          console.error(`Pad2PS Dock (Beta Zorin): falha ao gravar o cache do RSS — ${error}`)
         }
 
         this.#writing = false

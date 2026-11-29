@@ -1,7 +1,7 @@
-%global uuid pad2ps-dock-beta@rbtswift
+%global uuid pad2ps-dock-beta-zorin@rbtswift
 %global debug_package %{nil}
 
-Name:           pad2ps-dock-beta
+Name:           pad2ps-dock-beta-zorin
 Version:        %{pad2ps_version}
 Release:        %{pad2ps_release}%{?dist}
 Summary:        Unified Dash to Panel + ArcMenu desktop for GNOME Shell
@@ -33,8 +33,8 @@ glib-compile-resources --sourcedir=extension/data --target=extension/data/resour
 mkdir -p %{buildroot}%{_datadir}/gnome-shell/extensions/%{uuid}
 cp -R extension/. %{buildroot}%{_datadir}/gnome-shell/extensions/%{uuid}/
 mkdir -p %{buildroot}%{_datadir}/icons/hicolor/scalable/apps
-install -m644 assets/pad2ps-dock-beta.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/pad2ps-dock-beta.svg
-install -m644 assets/pad2ps-dock-beta-symbolic.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/pad2ps-dock-beta-symbolic.svg
+install -m644 assets/pad2ps-dock-beta-zorin.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/pad2ps-dock-beta-zorin.svg
+install -m644 assets/pad2ps-dock-beta-zorin-symbolic.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/pad2ps-dock-beta-zorin-symbolic.svg
 mkdir -p %{buildroot}%{_licensedir}/%{name}
 install -m644 LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
 
@@ -48,16 +48,16 @@ glib-compile-schemas %{_datadir}/gnome-shell/extensions/%{uuid}/schemas || :
 %doc README.md
 %license LICENSE
 %{_datadir}/gnome-shell/extensions/%{uuid}
-%{_datadir}/icons/hicolor/scalable/apps/pad2ps-dock-beta.svg
-%{_datadir}/icons/hicolor/scalable/apps/pad2ps-dock-beta-symbolic.svg
+%{_datadir}/icons/hicolor/scalable/apps/pad2ps-dock-beta-zorin.svg
+%{_datadir}/icons/hicolor/scalable/apps/pad2ps-dock-beta-zorin-symbolic.svg
 
 %changelog
 * Sat Nov 28 2026 Pad2PS (Ravi Rosa) <pad2ps@eusolravi.com.br> - 4.0.0-1
 - Complete rebuild as a unified fork: the previous Deepin-derived sources were
   removed and the real Dash to Panel (src/panel/) and ArcMenu (src/menu/)
   code bases were ported under one extension.js/prefs.js lifecycle.
-- Unified GSettings namespaces: pad2ps-dock-beta, pad2ps-dock-beta.panel (247 keys) and
-  pad2ps-dock-beta.menu (148 keys), compiled into one gschemas.compiled.
+- Unified GSettings namespaces: pad2ps-dock-beta-zorin, pad2ps-dock-beta-zorin.panel (247 keys) and
+  pad2ps-dock-beta-zorin.menu (148 keys), compiled into one gschemas.compiled.
 - ArcMenu button inserted inside the Dash to Panel panel (left by default) and
   the official Pad2PS logo used as the start icon and in the preferences.
 - Zorin-style defaults: bottom 48px panel, tray/clock/show-desktop on the far

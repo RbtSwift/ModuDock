@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulos Extras: base comum.
+ * Pad2PS Dock (Beta Zorin) — Módulos Extras: base comum.
  *
  * Regra de ouro deste arquivo: nada de estilo próprio. Todo botão da barra é
  * um St.Button com a classe nativa `.panel-button` e todo ícone é symbolic com
@@ -262,7 +262,7 @@ export class BaseModule {
       St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text)
       return true
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): não foi possível copiar — ${error}`)
+      console.error(`Pad2PS Dock (Beta Zorin): não foi possível copiar — ${error}`)
       return false
     }
   }

@@ -49,7 +49,7 @@ export const AboutPage = GObject.registerClass(
 
       box.append(
         new Gtk.Picture({
-          file: Gio.File.new_for_path(`${path}/assets/pad2ps-dock-beta.svg`),
+          file: Gio.File.new_for_path(`${path}/assets/pad2ps-dock-beta-zorin.svg`),
           content_fit: Gtk.ContentFit.CONTAIN,
           width_request: 128,
           height_request: 128,
@@ -92,7 +92,7 @@ export const AboutPage = GObject.registerClass(
       box.append(
         new Gtk.Label({
           label: _('Canal Beta · schema e UUID próprios (%s)').format(
-            metadata.uuid ?? 'pad2ps-dock-beta@rbtswift',
+            metadata.uuid ?? 'pad2ps-dock-beta-zorin@rbtswift',
           ),
           css_classes: ['dim-label', 'caption'],
           halign: Gtk.Align.CENTER,
@@ -154,8 +154,8 @@ export const AboutPage = GObject.registerClass(
       project.add(
         linkRow(
           _('Projeto (canal Beta)'),
-          'https://github.com/RbtSwift/Pad2PS-Dock-Beta',
-          'https://github.com/RbtSwift/Pad2PS-Dock-Beta',
+          'https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin',
+          'https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin',
         ),
       )
 

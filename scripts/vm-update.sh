@@ -2,10 +2,10 @@
 # Pad2PS Dock — atualiza a Beta dentro da VM de testes.
 #
 # Uso (na VM):
-#   ~/Pad2PS-Dock-Beta/scripts/vm-update.sh          # puxa o main e reinstala
-#   ~/Pad2PS-Dock-Beta/scripts/vm-update.sh --check  # só relata as versões
+#   ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh          # puxa o main e reinstala
+#   ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh --check  # só relata as versões
 #
-# O primeiro uso sem checkout clona o repositório em ~/Pad2PS-Dock-Beta.
+# O primeiro uso sem checkout clona o repositório em ~/Pad2PS-Dock-Beta-Zorin.
 #
 # Por que o relogin continua necessário: o GNOME Shell carrega os módulos ES da
 # extensão uma única vez por processo (o GJS mantém o registro de módulos), e
@@ -14,8 +14,8 @@
 # próximo gnome-shell, ou seja, sair e entrar na sessão no Wayland.
 set -euo pipefail
 
-UUID="pad2ps-dock-beta@rbtswift"
-REPO_URL="${PAD2PS_REPO_URL:-https://github.com/RbtSwift/Pad2PS-Dock-Beta.git}"
+UUID="pad2ps-dock-beta-zorin@rbtswift"
+REPO_URL="${PAD2PS_REPO_URL:-https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin.git}"
 REPO_BRANCH="${PAD2PS_BRANCH:-main}"
 CHECK_ONLY=0
 TARGET=""
@@ -28,7 +28,7 @@ Atualiza o checkout, instala a Beta em ~/.local/share/gnome-shell/extensions
 e relata a versão do código, a versão instalada e se as duas coincidem.
 
   --check       não altera nada: só relata o estado atual
-  diretório     checkout a usar (padrão: o deste script ou ~/Pad2PS-Dock-Beta)
+  diretório     checkout a usar (padrão: o deste script ou ~/Pad2PS-Dock-Beta-Zorin)
 
 Variáveis: PAD2PS_REPO_URL, PAD2PS_BRANCH, PAD2PS_DIR.
 EOF
@@ -45,7 +45,7 @@ done
 
 # Chamado de dentro de um checkout, ele é o alvo — não faz sentido clonar de novo.
 # Em "curl ... | bash" não existe arquivo (BASH_SOURCE fica vazio), por isso a
-# checagem: aí o alvo é PAD2PS_DIR ou ~/Pad2PS-Dock-Beta, que o script clona.
+# checagem: aí o alvo é PAD2PS_DIR ou ~/Pad2PS-Dock-Beta-Zorin, que o script clona.
 SCRIPT_DIR=""
 if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
     SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -53,7 +53,7 @@ fi
 if [[ -z "$TARGET" && -n "$SCRIPT_DIR" && -d "$SCRIPT_DIR/../extension" ]]; then
     TARGET="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 fi
-TARGET="${TARGET:-${PAD2PS_DIR:-$HOME/Pad2PS-Dock-Beta}}"
+TARGET="${TARGET:-${PAD2PS_DIR:-$HOME/Pad2PS-Dock-Beta-Zorin}}"
 
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 EXTENSION_DIR="$DATA_HOME/gnome-shell/extensions/$UUID"
