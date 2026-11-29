@@ -3,43 +3,38 @@
  *
  * Um popover nativo com balões `.message` (a mesma bolha das notificações do
  * Shell), entrada de texto com Shift+Enter para quebrar linha e Enter para
- * enviar. Os provedores são chamados pelo httpClient compartilhado.
+ * enviar. Qualquer endpoint compatível com OpenAI atende: o preset só escolhe
+ * a URL base, e o mesmo caminho de código vale para Ollama/LM Studio locais e
+ * para OpenAI, Gemini, OpenRouter, Groq ou DeepSeek.
+ *
+ * A resposta chega em SSE (`stream: true`) e vai sendo escrita no balão
+ * enquanto o servidor gera o texto; o mesmo botão que envia vira "parar".
+ * Nada aqui bloqueia a thread do Shell: todo pedido é assíncrono e cancelável.
  */
 
 import Clutter from 'gi://Clutter'
-import GLib from 'gi://GLib'
+import Gio from 'gi://Gio'
+import Pango from 'gi://Pango'
 import St from 'gi://St'
 
+import * as Main from 'resource:///org/gnome/shell/ui/main.js'
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 
-import { BaseModule, makeTextLabel,
-  layout,
-} from './baseModule.js'
-import { formatError, http } from './httpClient.js'
+import { BaseModule, escapeMarkup, layout, makeTextLabel } from './baseModule.js'
+import { AI_PRESETS, AiClient, describeAiError, presetById } from './aiProviders.js'
 
-const PROVIDERS = {
-  gemini: {
-    label: 'Google Gemini',
-    models: ['gemini-2.5-flash', 'gemini-2.5-pro'],
-    keySetting: 'ai-api-key-gemini',
-    url: 'https://generativelanguage.googleapis.com/v1beta/models',
-  },
-  openai: {
-    label: 'OpenAI',
-    models: ['gpt-4o-mini', 'gpt-4o'],
-    keySetting: 'ai-api-key-openai',
-    url: 'https://api.openai.com/v1/chat/completions',
-  },
-  groq: {
-    label: 'Groq',
-    models: ['llama-3.3-70b-versatile'],
-    keySetting: 'ai-api-key-groq',
-    url: 'https://api.groq.com/openai/v1/chat/completions',
-  },
-}
+const EXTENSION_UUID = 'pad2ps-dock-beta@rbtswift'
 
-const QUICK_PROMPT =
-  'Analise o texto a seguir e, se não estiver em português, traduza para pt-BR. Explique em poucas linhas.'
+/* Ações do submenu "Usar seleção": o texto selecionado ou copiado vai junto. */
+const SELECTION_ACTIONS = [
+  { kind: 'summarize', label: 'Resumir', prompt: 'Resuma o texto a seguir em poucos tópicos, em pt-BR.' },
+  { kind: 'translate', label: 'Traduzir para pt-BR', prompt: 'Traduza o texto a seguir para pt-BR. Se já estiver em português, explique o conteúdo.' },
+  { kind: 'explain', label: 'Explicar', prompt: 'Explique o texto a seguir em linguagem simples, em pt-BR.' },
+  { kind: 'paste', label: 'Colar no campo', prompt: null },
+]
+
+const MAX_HISTORY = 12
+const STREAM_PAINT_MS = 50
 
 export class AiAssistantModule extends BaseModule {
   static get moduleId() {
@@ -49,58 +44,107 @@ export class AiAssistantModule extends BaseModule {
   enable() {
     this._messages = []
     this._busy = false
+    this._client = null
+    this._cancellable = null
+    this._streamingLabel = null
+    this._streamTarget = null
+    this._streamPaintId = 0
+    this._nextMessageId = 1
 
+    this._migrateLegacySettings()
     this._buildButton()
     this._buildMenu()
     this.attachButton(this._button)
 
     this._settings.connectObject(
-      'changed::ai-provider',
-      () => this._syncProvider(),
-      'changed::ai-model',
-      () => this._syncModel(),
+      'changed::ai-preset', () => this._syncSelector(),
+      'changed::ai-base-url', () => this._syncSelector(),
+      'changed::ai-api-key', () => this._syncSelector(),
+      'changed::ai-model', () => this._syncSelector(),
+      'changed::ai-models', () => this._syncSelector(),
+      'changed::ai-stream', () => this._syncSelector(),
       this,
     )
+  }
+
+  /**
+   * A versão anterior tinha um provedor (gemini/openai/groq) e uma chave por
+   * provedor. Na primeira execução isso vira preset + URL base + chave única,
+   * sem perder o que o usuário já tinha configurado; as chaves antigas ficam
+   * no schema como legado, então nada some do dconf.
+   */
+  _migrateLegacySettings() {
+    if (this._settings.get_boolean('ai-migrated')) return
+
+    this._settings.set_boolean('ai-migrated', true)
+
+    const legacyKeys = {
+      gemini: 'ai-api-key-gemini',
+      openai: 'ai-api-key-openai',
+      groq: 'ai-api-key-groq',
+    }
+
+    const provider = this._settings.get_string('ai-provider')
+    const keySetting = legacyKeys[provider]
+    if (!keySetting) return
+
+    const apiKey = this._settings.get_string(keySetting).trim()
+    if (!apiKey) return // instalação nova: fica no preset padrão (Ollama local)
+
+    const preset = presetById(provider)
+    this._settings.set_string('ai-preset', preset.id)
+    this._settings.set_string('ai-base-url', preset.baseUrl)
+    this._settings.set_string('ai-api-key', apiKey)
   }
 
   /* --------------------------------------------------------------- barra */
 
   _buildButton() {
     const box = this.makePanelBox({ spacing: 0 })
-    box.add_child(this.makeIcon('starred-symbolic'))
+    this._buttonIcon = this.makeIcon('starred-symbolic')
+    box.add_child(this._buttonIcon)
     this._button = this.makePanelButton(box)
     this._button.connect('clicked', () => this._menu.toggle())
   }
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 360 })
+    const { menu, manager } = this.makeMenu(this._button, { width: 380 })
     this._menu = menu
     this._menuManager = manager
 
-    this._providerItem = new PopupMenu.PopupSubMenuMenuItem(
-      PROVIDERS[this._provider()].label,
-      true,
-    )
-    this._providerItem.icon.icon_name = 'emblem-system-symbolic'
-    menu.addMenuItem(this._providerItem)
-    this._buildProviderMenu()
+    // Cabeçalho: preset/modelo ativos, com troca rápida sem abrir as Preferências.
+    this._selectorItem = new PopupMenu.PopupSubMenuMenuItem('Provedor · modelo', true)
+    this._selectorItem.icon.icon_name = 'network-server-symbolic'
+    menu.addMenuItem(this._selectorItem)
+
+    this._selectionItem = new PopupMenu.PopupSubMenuMenuItem('Usar seleção', true)
+    this._selectionItem.icon.icon_name = 'edit-paste-symbolic'
+    for (const action of SELECTION_ACTIONS) {
+      const item = new PopupMenu.PopupMenuItem(action.label)
+      item.connect('activate', () => this._useSelection(action))
+      this._selectionItem.menu.addMenuItem(item)
+    }
+    menu.addMenuItem(this._selectionItem)
+
+    this._clearItem = new PopupMenu.PopupImageMenuItem('Limpar conversa', 'edit-clear-all-symbolic')
+    this._clearItem.connect('activate', () => this._clearConversation())
+    menu.addMenuItem(this._clearItem)
 
     this._scroll = new St.ScrollView({
       hscrollbar_policy: St.PolicyType.NEVER,
       vscrollbar_policy: St.PolicyType.AUTOMATIC,
+      style_class: 'vfade',
     })
     this._scroll.set_style('max-height: 300px;')
 
-    this._chatBox = layout({
-      vertical: true,
-      x_expand: true,
-      spacing: 6,
-    })
+    this._chatBox = layout({ vertical: true, x_expand: true, spacing: 6 })
     this._scroll.set_child(this._chatBox)
 
     const scrollItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
     scrollItem.add_child(this._scroll)
     menu.addMenuItem(scrollItem)
+
+    menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem())
 
     const inputBox = layout({ x_expand: true, spacing: 6 })
     this._entry = new St.Entry({
@@ -111,16 +155,16 @@ export class AiAssistantModule extends BaseModule {
     })
     this._entry.clutter_text.connect('key-press-event', (_text, event) => {
       const symbol = event.get_key_symbol()
-      if (symbol !== Clutter.KEY_Return && symbol !== Clutter.KEY_KP_Enter) return false
+      if (symbol !== Clutter.KEY_Return && symbol !== Clutter.KEY_KP_Enter) return Clutter.EVENT_PROPAGATE
 
       if (event.get_state() & Clutter.ModifierType.SHIFT_MASK) {
         this._entry.set_text(`${this._entry.get_text()}\n`)
         this._entry.clutter_text.set_cursor_position(-1)
-        return true
+        return Clutter.EVENT_STOP
       }
 
-      this._send(this._entry.get_text())
-      return true
+      this._toggleSend()
+      return Clutter.EVENT_STOP
     })
     inputBox.add_child(this._entry)
 
@@ -128,137 +172,223 @@ export class AiAssistantModule extends BaseModule {
       style_class: 'icon-button',
       child: this.makeIcon('go-next-symbolic', { size: 16 }),
       can_focus: true,
+      accessible_name: 'Enviar',
     })
-    this._sendButton.connect('clicked', () => this._send(this._entry.get_text()))
+    this._sendButton.connect('clicked', () => this._toggleSend())
     inputBox.add_child(this._sendButton)
 
     const inputItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
     inputItem.add_child(inputBox)
     menu.addMenuItem(inputItem)
 
-    const actions = layout({ x_expand: true, spacing: 6 })
-    const analyzeButton = new St.Button({
-      style_class: 'button',
-      child: makeTextLabel({ text: 'Analisar o que copiei' }),
-      x_expand: true,
-      can_focus: true,
-    })
-    analyzeButton.connect('clicked', () => this._analyzeClipboard())
-    actions.add_child(analyzeButton)
-
-    const clearButton = new St.Button({
-      style_class: 'button',
-      child: makeTextLabel({ text: 'Limpar conversa' }),
-      x_expand: true,
-      can_focus: true,
-    })
-    clearButton.connect('clicked', () => {
-      this._messages = []
-      this._renderChat()
-    })
-    actions.add_child(clearButton)
-
-    const actionsItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
-    actionsItem.add_child(actions)
-    menu.addMenuItem(actionsItem)
-
+    this._syncSelector()
     this._renderChat()
   }
 
-  _buildProviderMenu() {
-    this._providerItem.menu.removeAll()
+  /* ------------------------------------------------------ preset / modelo */
 
-    for (const [id, provider] of Object.entries(PROVIDERS)) {
-      const providerItem = new PopupMenu.PopupSubMenuMenuItem(provider.label, true)
-      providerItem.icon.icon_name = 'network-server-symbolic'
-      for (const model of provider.models) {
-        const modelItem = new PopupMenu.PopupMenuItem(model)
-        if (this._provider() === id && this._model() === model)
-          modelItem.setOrnament(PopupMenu.Ornament.CHECK)
-        modelItem.connect('activate', () => {
-          this._settings.set_string('ai-provider', id)
-          this._settings.set_string('ai-model', model)
-          this._syncProvider()
-        })
-        providerItem.menu.addMenuItem(modelItem)
-      }
-      this._providerItem.menu.addMenuItem(providerItem)
-    }
+  _presetId() {
+    const id = this._settings.get_string('ai-preset')
+    return AI_PRESETS.some((preset) => preset.id === id) ? id : 'ollama'
   }
 
-  _provider() {
-    const provider = this._settings.get_string('ai-provider')
-    return PROVIDERS[provider] ? provider : 'gemini'
+  _preset() {
+    return presetById(this._presetId())
+  }
+
+  _baseUrl() {
+    return this._settings.get_string('ai-base-url') || this._preset().baseUrl
+  }
+
+  _apiKey() {
+    return this._settings.get_string('ai-api-key')
   }
 
   _model() {
-    const provider = PROVIDERS[this._provider()]
-    const model = this._settings.get_string('ai-model')
-    return provider.models.includes(model) ? model : provider.models[0]
+    return this._settings.get_string('ai-model').trim()
   }
 
-  _syncProvider() {
-    this._providerItem.label.text = `${PROVIDERS[this._provider()].label} · ${this._model()}`
-    this._buildProviderMenu()
+  _knownModels() {
+    const models = this._settings.get_strv('ai-models').filter((model) => model.trim())
+    const current = this._model()
+    if (current && !models.includes(current)) models.unshift(current)
+    return models
   }
 
-  _syncModel() {
-    this._providerItem.label.text = `${PROVIDERS[this._provider()].label} · ${this._model()}`
-    this._buildProviderMenu()
+  _syncSelector() {
+    if (!this._selectorItem) return
+
+    const preset = this._preset()
+    const model = this._model() || 'modelo não definido'
+    this._selectorItem.label.text = `${preset.label} · ${model}`
+    this._selectorItem.icon.icon_name = preset.local ? 'computer-symbolic' : 'network-server-symbolic'
+    this._buildSelectorMenu()
+  }
+
+  _buildSelectorMenu() {
+    const menu = this._selectorItem.menu
+    menu.removeAll()
+
+    const models = this._knownModels()
+    if (models.length) {
+      for (const model of models) {
+        const item = new PopupMenu.PopupMenuItem(model)
+        if (model === this._model()) item.setOrnament(PopupMenu.Ornament.CHECK)
+        item.connect('activate', () => this._settings.set_string('ai-model', model))
+        menu.addMenuItem(item)
+      }
+    } else {
+      this.addTextItem(menu, 'Nenhum modelo conhecido ainda.', { dim: true })
+    }
+
+    menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem())
+
+    const presetsItem = new PopupMenu.PopupSubMenuMenuItem('Provedor / preset', true)
+    presetsItem.icon.icon_name = 'emblem-system-symbolic'
+    for (const preset of AI_PRESETS) {
+      const item = new PopupMenu.PopupMenuItem(preset.label)
+      if (preset.id === this._presetId()) item.setOrnament(PopupMenu.Ornament.CHECK)
+      item.connect('activate', () => this._applyPreset(preset.id))
+      presetsItem.menu.addMenuItem(item)
+    }
+    menu.addMenuItem(presetsItem)
+
+    menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem())
+
+    this.addActionItem(menu, 'view-refresh-symbolic', 'Buscar modelos', () => this._discoverModels())
+    this.addActionItem(menu, 'emblem-system-symbolic', 'Abrir Preferências', () => this._openPreferences())
+  }
+
+  _applyPreset(id) {
+    const previous = this._settings.get_string('ai-preset')
+    const next = presetById(id)
+
+    this._settings.set_string('ai-preset', next.id)
+    if (next.baseUrl) this._settings.set_string('ai-base-url', next.baseUrl)
+
+    // Não sobrescreve um modelo digitado à mão; só troca o que ainda era o
+    // padrão do preset anterior (ou estava vazio).
+    const current = this._model()
+    if (!current || current === presetById(previous).defaultModel) {
+      if (next.defaultModel) this._settings.set_string('ai-model', next.defaultModel)
+      else this._settings.set_string('ai-model', '')
+    }
+  }
+
+  async _discoverModels() {
+    const client = new AiClient({ timeout: 30 })
+    this.notify('Pad2PS Dock (Beta)', 'Buscando modelos no endpoint…')
+
+    try {
+      const models = await client.listModels({
+        baseUrl: this._baseUrl(),
+        apiKey: this._apiKey(),
+        extraHeaders: this._settings.get_string('ai-extra-headers'),
+      })
+
+      this._settings.set_strv('ai-models', models)
+
+      if (!models.length) {
+        this.notify('Pad2PS Dock (Beta)', 'O endpoint respondeu, mas não listou modelos. Digite o ID nas Preferências.')
+        return
+      }
+
+      if (!this._model()) this._settings.set_string('ai-model', models[0])
+      this.notify('Pad2PS Dock (Beta)', `${models.length} modelo(s) encontrados: ${models.slice(0, 4).join(', ')}${models.length > 4 ? '…' : ''}`)
+    } catch (error) {
+      this.notify(
+        'Pad2PS Dock (Beta)',
+        describeAiError(error, { preset: this._preset(), baseUrl: this._baseUrl() }),
+      )
+    } finally {
+      client.destroy()
+    }
+  }
+
+  _openPreferences() {
+    try {
+      const extension = Main.extensionManager.lookup(EXTENSION_UUID)?.stateObj
+      extension?.openPreferences?.()
+    } catch (error) {
+      console.error(`Pad2PS Dock (Beta): não foi possível abrir as Preferências — ${error}`)
+    }
   }
 
   /* ---------------------------------------------------------------- chat */
 
   _renderChat() {
     this._chatBox.destroy_all_children()
+    this._streamingLabel = null
 
     if (this._messages.length === 0) {
-      this._chatBox.add_child(
-        makeTextLabel({
-          text: 'Pergunte algo ou use "Analisar o que copiei" para traduzir/resumir o texto da área de transferência.',
-          dim: true,
-          wrap: true,
-        }),
-      )
+      const hint = layout({ vertical: true, x_expand: true, spacing: 6 })
+      hint.add_child(makeTextLabel({
+        text: 'Pergunte algo ou use "Usar seleção" para resumir, traduzir ou explicar o que está selecionado/copiado.',
+        dim: true,
+        wrap: true,
+      }))
+      hint.add_child(makeTextLabel({
+        text: `${this._preset().label} · ${this._model() || 'escolha um modelo'}`,
+        dim: true,
+        wrap: true,
+      }))
+      this._chatBox.add_child(hint)
       return
     }
 
     for (const message of this._messages)
       this._chatBox.add_child(this._buildBubble(message))
 
-    this.runOnce(30, () => {
-      const adjustment = this._scroll.vadjustment
-      if (adjustment) adjustment.value = adjustment.upper
-    })
+    this._scrollToEnd()
   }
 
   _buildBubble(message) {
     const row = layout({
       x_expand: true,
-      x_align:
-        message.role === 'user' ? Clutter.ActorAlign.END : Clutter.ActorAlign.START,
+      x_align: message.role === 'user' ? Clutter.ActorAlign.END : Clutter.ActorAlign.START,
     })
 
     const bubble = layout({
       vertical: true,
       style_class: 'message',
       x_expand: false,
-      style: 'max-width: 260px;',
+      style: 'max-width: 290px;',
+      spacing: 4,
     })
+    row.add_child(bubble)
 
-    const label = makeTextLabel({
-      text: message.content,
-      wrap: true,
-    })
-    bubble.add_child(label)
+    if (message.streaming) {
+      const label = makeTextLabel({ text: message.content || '…', wrap: true })
+      label.x_expand = true
+      bubble.add_child(label)
+      this._streamingLabel = label
+    } else if (message.role === 'assistant' && message.content) {
+      const content = layout({ vertical: true, x_expand: true, spacing: 4 })
+      renderRichText(content, message.content)
+      bubble.add_child(content)
+    } else if (message.content) {
+      bubble.add_child(makeTextLabel({ text: message.content, wrap: true }))
+    }
 
-    if (message.role === 'assistant') {
+    if (message.error) {
+      const errorRow = layout({ x_expand: true, spacing: 6 })
+      errorRow.add_child(this.makeIcon('dialog-warning-symbolic', { size: 14 }))
+      errorRow.add_child(makeTextLabel({ text: message.error, wrap: true, dim: true }))
+      bubble.add_child(errorRow)
+    }
+
+    if (message.stopped)
+      bubble.add_child(makeTextLabel({ text: 'Geração interrompida.', dim: true, wrap: true }))
+
+    if (message.role === 'assistant' && message.content && !message.streaming) {
       const actions = layout({ x_expand: true })
       actions.x_align = Clutter.ActorAlign.END
+
       const copyButton = new St.Button({
         style_class: 'icon-button',
         child: this.makeIcon('edit-copy-symbolic', { size: 12 }),
         can_focus: true,
+        accessible_name: 'Copiar resposta',
       })
       copyButton.connect('clicked', () => {
         this.copyToClipboard(message.content)
@@ -268,101 +398,304 @@ export class AiAssistantModule extends BaseModule {
       bubble.add_child(actions)
     }
 
-    row.add_child(bubble)
     return row
   }
 
-  async _analyzeClipboard() {
-    const text = await this.pasteFromClipboard()
-    if (!text.trim()) {
-      this.notify('Pad2PS Dock (Beta)', 'A área de transferência está vazia.')
+  _scrollToEnd() {
+    this.runOnce(20, () => {
+      const adjustment = this._scroll?.vadjustment
+      if (adjustment) adjustment.set_value(adjustment.upper)
+    })
+  }
+
+  _setBusy(busy) {
+    this._busy = busy
+    if (!this._sendButton) return
+
+    this._sendButton.child.icon_name = busy ? 'process-stop-symbolic' : 'go-next-symbolic'
+    this._sendButton.set_accessible_name(busy ? 'Parar geração' : 'Enviar')
+    this._buttonIcon.icon_name = busy ? 'process-working-symbolic' : 'starred-symbolic'
+  }
+
+  _toggleSend() {
+    if (this._busy) {
+      this._stop()
       return
     }
+    this._send(this._entry.get_text())
+  }
 
-    this._send(`${QUICK_PROMPT}\n\n${text}`)
+  _stop() {
+    this._cancellable?.cancel()
+    this._client?.destroy()
+  }
+
+  _clearConversation() {
+    this._stop()
+    this._messages = []
+    this._renderChat()
+  }
+
+  _buildMessages(replyId) {
+    const messages = []
+    const systemPrompt = this._settings.get_string('ai-system-prompt').trim()
+    if (systemPrompt) messages.push({ role: 'system', content: systemPrompt })
+
+    const history = this._messages
+      .filter((message) => message.id !== replyId && message.content && !message.error)
+      .slice(-MAX_HISTORY)
+
+    for (const message of history)
+      messages.push({ role: message.role, content: message.content })
+
+    return messages
+  }
+
+  _paintStreaming(reply) {
+    this._streamTarget = reply
+    if (this._streamPaintId) return
+
+    this._streamPaintId = this.runOnce(STREAM_PAINT_MS, () => {
+      this._streamPaintId = 0
+      const target = this._streamTarget
+      if (!target || !this._streamingLabel) return
+      this._streamingLabel.set_text(`${target.content}▍`)
+      this._scrollToEnd()
+    })
   }
 
   async _send(text) {
-    const content = (text ?? '').trim()
+    const content = String(text ?? '').trim()
     if (!content || this._busy) return
 
     this._entry.set_text('')
-    this._messages.push({ role: 'user', content })
+
+    const userMessage = { id: this._nextMessageId++, role: 'user', content }
+    const reply = { id: this._nextMessageId++, role: 'assistant', content: '', streaming: true }
+    this._messages.push(userMessage, reply)
+
     this._renderChat()
+    this._setBusy(true)
 
-    this._busy = true
-    const provider = PROVIDERS[this._provider()]
-    const apiKey = this._settings.get_string(provider.keySetting)
+    const client = new AiClient()
+    const cancellable = new Gio.Cancellable()
+    this._client = client
+    this._cancellable = cancellable
 
-    if (!apiKey) {
-      this._messages.push({
-        role: 'assistant',
-        content: `Falta a chave de API do ${provider.label}. Abra Preferências → Módulos Extras → Assistente de IA e cole a chave.`,
+    try {
+      const answer = await client.streamChat({
+        baseUrl: this._baseUrl(),
+        apiKey: this._apiKey(),
+        extraHeaders: this._settings.get_string('ai-extra-headers'),
+        model: this._model(),
+        messages: this._buildMessages(reply.id),
+        temperature: 0.7,
+        stream: this._settings.get_boolean('ai-stream'),
+        cancellable,
+        onToken: (token) => {
+          reply.content += token
+          this._paintStreaming(reply)
+        },
       })
-      this._busy = false
+
+      if (!reply.content && answer) reply.content = answer
+      // Cancelar encerra a leitura sem exceção, com o texto que já chegou.
+      if (cancellable.is_cancelled()) reply.stopped = true
+      else if (!reply.content.trim()) reply.error = 'O provedor não devolveu texto.'
+    } catch (error) {
+      if (cancellable.is_cancelled()) reply.stopped = true
+      else reply.error = describeAiError(error, { preset: this._preset(), baseUrl: this._baseUrl() })
+    } finally {
+      reply.streaming = false
+      this._client = null
+      this._cancellable = null
+      this._streamTarget = null
+      this._setBusy(false)
       this._renderChat()
+      client.destroy()
+    }
+  }
+
+  /* ----------------------------------------------------- seleção/copiar */
+
+  _clipboardText(type) {
+    return new Promise((resolve) => {
+      try {
+        St.Clipboard.get_default().get_text(type, (_clipboard, text) => resolve(text ?? ''))
+      } catch {
+        resolve('')
+      }
+    })
+  }
+
+  /** A seleção do sistema vem na PRIMARY; o texto copiado, na CLIPBOARD. */
+  async _readSelection() {
+    const primary = await this._clipboardText(St.ClipboardType.PRIMARY)
+    if (primary.trim()) return primary
+    return this._clipboardText(St.ClipboardType.CLIPBOARD)
+  }
+
+  async _useSelection(action) {
+    const text = (await this._readSelection()).trim()
+    if (!text) {
+      this.notify('Pad2PS Dock (Beta)', 'Nada selecionado ou copiado.')
       return
     }
 
-    const result = await this.attempt(() => this._request(provider, apiKey, content))
-    this._busy = false
-
-    this._messages.push({
-      role: 'assistant',
-      content: result.ok ? result.value : `Erro: ${formatError(result.error)}`,
-    })
-    this._renderChat()
-  }
-
-  async _request(provider, apiKey, content) {
-    const model = this._model()
-    const systemPrompt = this._settings.get_string('ai-system-prompt')
-    const history = this._messages
-      .filter((message) => message.role !== 'system')
-      .slice(-12)
-
-    if (this._provider() === 'gemini') {
-      const url = `${provider.url}/${model}:generateContent?key=${encodeURIComponent(apiKey)}`
-      const body = {
-        contents: history.map((message) => ({
-          role: message.role === 'assistant' ? 'model' : 'user',
-          parts: [{ text: message.content }],
-        })),
-      }
-      if (systemPrompt) body.systemInstruction = { parts: [{ text: systemPrompt }] }
-
-      const data = await http.fetchJson(url, {
-        method: 'POST',
-        body: JSON.stringify(body),
-        contentType: 'application/json',
-        ttl: 0,
-      })
-
-      const parts = data?.candidates?.[0]?.content?.parts ?? []
-      const answer = parts.map((part) => part.text ?? '').join('').trim()
-      if (!answer) throw new Error('O Gemini não devolveu texto.')
-      return answer
+    if (!action.prompt) {
+      this._entry.set_text(text)
+      this._entry.clutter_text.set_cursor_position(-1)
+      return
     }
 
-    const messages = []
-    if (systemPrompt) messages.push({ role: 'system', content: systemPrompt })
-    for (const message of history) messages.push(message)
-
-    const data = await http.fetchJson(provider.url, {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({ model, messages, temperature: 0.7 }),
-      contentType: 'application/json',
-      ttl: 0,
-    })
-
-    const answer = data?.choices?.[0]?.message?.content?.trim()
-    if (!answer) throw new Error(`${provider.label} não devolveu texto.`)
-    return answer
+    this._send(`${action.prompt}\n\n${text}`)
   }
 
   onMenuOpen() {
-    this._syncProvider()
-    this._renderChat()
+    this._syncSelector()
+  }
+
+  destroy() {
+    this._stop()
+    super.destroy()
+  }
+}
+
+/* ------------------------------------------------------- texto formatado
+ *
+ * A resposta vem em Markdown. Em vez de um renderizador completo (e de uma
+ * dependência a mais), cada bloco vira um St.Label nativo: títulos em negrito
+ * e maiores por atributos Pango, listas com marcador, blocos de código em
+ * monospace e o resto com marcação inline (`code`, **negrito**, *itálico*).
+ * Nenhuma cor é fixada — tema claro/escuro continuam vindo do Shell.
+ */
+
+const HEADING_SCALE = { 1: 1.3, 2: 1.18, 3: 1.08, 4: 1.0, 5: 1.0, 6: 1.0 }
+
+function inlineMarkup(text) {
+  let out = escapeMarkup(text)
+  out = out.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1 ($2)')
+  out = out.replace(/`([^`\n]+)`/g, '<span font_family="monospace">$1</span>')
+  out = out.replace(/\*\*([^*\n]+)\*\*/g, '<b>$1</b>')
+  out = out.replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<i>$2</i>')
+  return out
+}
+
+/** Divide o Markdown em blocos simples: título, lista, citação, código, texto. */
+function parseBlocks(text) {
+  const blocks = []
+  const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n')
+  let paragraph = []
+  let code = null
+
+  const flush = () => {
+    if (!paragraph.length) return
+    blocks.push({ kind: 'paragraph', text: paragraph.join('\n') })
+    paragraph = []
+  }
+
+  for (const line of lines) {
+    if (/^\s*```/.test(line)) {
+      if (code !== null) {
+        blocks.push({ kind: 'code', text: code.join('\n') })
+        code = null
+      } else {
+        flush()
+        code = []
+      }
+      continue
+    }
+
+    if (code !== null) {
+      code.push(line)
+      continue
+    }
+
+    if (!line.trim()) {
+      flush()
+      continue
+    }
+
+    const heading = line.match(/^\s{0,3}(#{1,6})\s+(.*)$/)
+    if (heading) {
+      flush()
+      blocks.push({ kind: 'heading', level: heading[1].length, text: heading[2].trim() })
+      continue
+    }
+
+    const quote = line.match(/^\s*>\s?(.*)$/)
+    if (quote) {
+      flush()
+      blocks.push({ kind: 'quote', text: quote[1] })
+      continue
+    }
+
+    const bullet = line.match(/^\s*[-*+]\s+(.*)$/)
+    if (bullet) {
+      flush()
+      blocks.push({ kind: 'list', marker: '•', text: bullet[1] })
+      continue
+    }
+
+    const ordered = line.match(/^\s*(\d+)[.)]\s+(.*)$/)
+    if (ordered) {
+      flush()
+      blocks.push({ kind: 'list', marker: `${ordered[1]}.`, text: ordered[2] })
+      continue
+    }
+
+    paragraph.push(line)
+  }
+
+  if (code !== null) blocks.push({ kind: 'code', text: code.join('\n') })
+  flush()
+  return blocks
+}
+
+function makeBlockLabel(text, attributes = null) {
+  const label = new St.Label({ text })
+  label.x_expand = true
+  label.clutter_text.line_wrap = true
+  label.clutter_text.line_wrap_mode = Pango.WrapMode.WORD_CHAR
+  label.clutter_text.ellipsize = Pango.EllipsizeMode.NONE
+  if (attributes) label.clutter_text.attributes = attributes
+  return label
+}
+
+function renderRichText(container, text) {
+  for (const block of parseBlocks(text)) {
+    if (block.kind === 'code') {
+      const attributes = new Pango.AttrList()
+      attributes.insert(Pango.attr_family_new('monospace'))
+      container.add_child(makeBlockLabel(block.text, attributes))
+      continue
+    }
+
+    if (block.kind === 'heading') {
+      const attributes = new Pango.AttrList()
+      attributes.insert(Pango.attr_weight_new(Pango.Weight.BOLD))
+      attributes.insert(Pango.attr_scale_new(HEADING_SCALE[block.level] ?? 1))
+      container.add_child(makeBlockLabel(block.text, attributes))
+      continue
+    }
+
+    if (block.kind === 'quote') {
+      const label = makeBlockLabel('')
+      label.clutter_text.set_markup(`<i>${inlineMarkup(block.text)}</i>`)
+      label.opacity = 200
+      container.add_child(label)
+      continue
+    }
+
+    if (block.kind === 'list') {
+      const label = makeBlockLabel('')
+      label.clutter_text.set_markup(`${escapeMarkup(block.marker)}  ${inlineMarkup(block.text)}`)
+      container.add_child(label)
+      continue
+    }
+
+    const label = makeBlockLabel('')
+    label.clutter_text.set_markup(inlineMarkup(block.text))
+    container.add_child(label)
   }
 }

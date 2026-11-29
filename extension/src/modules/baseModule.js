@@ -18,8 +18,6 @@ import St from 'gi://St'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js'
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 
-const CLIPBOARD_TEXT = 'text/plain;charset=utf-8'
-
 /** Largura padrão dos popovers de módulo (o mesmo corpo dos menus do Shell). */
 export const MENU_WIDTH = 340
 
@@ -142,6 +140,9 @@ export class BaseModule {
   }
 
   attachButton(button) {
+    // Marca o botão para o painel não reorientar o conteúdo do módulo (ele
+    // percorre a árvore e força todo St.BoxLayout a horizontal).
+    button._pad2psOwnLayout = true
     this._manager.attach(button, this)
     this._button = button
   }
@@ -245,16 +246,36 @@ export class BaseModule {
     Main.notify(title, body)
   }
 
+  /**
+   * Copia texto para a área de transferência.
+   *
+   * A assinatura real do St.Clipboard é `set_text(St.ClipboardType, texto)`: o
+   * primeiro argumento é o tipo de seleção (CLIPBOARD ou PRIMARY), nunca o
+   * mimetype. Passar 'text/plain;charset=utf-8' ali vira o valor 0 do enum e,
+   * no GNOME Shell 51, 0 é PRIMARY: o texto ia para a seleção do meio (colar
+   * com o botão do meio) e o Ctrl+V não trazia nada — era esse o motivo de os
+   * emojis não copiarem. O mimetype é escolhido pelo próprio St
+   * (text/plain;charset=utf-8).
+   */
   copyToClipboard(text) {
-    const clipboard = St.Clipboard.get_default()
-    clipboard.set_text(CLIPBOARD_TEXT, text)
+    try {
+      St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text)
+      return true
+    } catch (error) {
+      console.error(`Pad2PS Dock (Beta): não foi possível copiar — ${error}`)
+      return false
+    }
   }
 
   pasteFromClipboard() {
     return new Promise((resolve) => {
-      St.Clipboard.get_default().get_text(CLIPBOARD_TEXT, (_clipboard, text) => {
-        resolve(text ?? '')
-      })
+      try {
+        St.Clipboard.get_default().get_text(St.ClipboardType.CLIPBOARD, (_clipboard, text) => {
+          resolve(text ?? '')
+        })
+      } catch {
+        resolve('')
+      }
     })
   }
 

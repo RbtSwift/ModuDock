@@ -1,45 +1,44 @@
 /*
  * Pad2PS Dock (Beta) — Módulo 2: área de transferência estilo Deepin.
  *
- * Texto pelo St.Clipboard (X11 e Wayland) e imagens pelo wl-paste no Wayland,
- * com as miniaturas em /tmp/pad2ps-clipboard-beta. Interface nativa:
- * `.panel-button` na barra, `.popup-menu-content` no popover, `.popup-menu-item`
- * na lista e `.icon-button` nas ações de cada item.
+ * O motor vem do Clipboard Indicator (MIT, ver clipboardStore.js): o Shell
+ * avisa quando o dono da seleção muda (`Meta.Selection` `owner-changed`) e a
+ * leitura é feita com `get_content` mimetype por mimetype, exatamente como a
+ * extensão de referência faz no GNOME 47–51. A versão anterior amostrava o
+ * clipboard a cada segundo com `get_text` e ficava muda justamente no caso que
+ * importa (texto e prints não entravam no histórico).
+ *
+ * Interface: `.panel-button` na barra, `.popup-menu-content` no popover,
+ * `.popup-menu-item` na lista e `.icon-button` nas ações de cada item.
  */
 
 import Gio from 'gi://Gio'
 import GLib from 'gi://GLib'
+import Meta from 'gi://Meta'
 import St from 'gi://St'
 
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 
-import { BaseModule, makeTextLabel,
-  layout,
-} from './baseModule.js'
+import { BaseModule, makeTextLabel, layout } from './baseModule.js'
+import { ClipboardEntry, ClipboardStore } from './clipboardStore.js'
 
-const CACHE_DIR = '/tmp/pad2ps-clipboard-beta'
-const CLIPBOARD_TEXT = 'text/plain;charset=utf-8'
+/* Ordem de leitura: texto primeiro (é o caso comum) e imagens por último. */
+const TEXT_MIMETYPES = [
+  'text/plain;charset=utf-8',
+  'UTF8_STRING',
+  'text/plain',
+  'STRING',
+]
+const IMAGE_MIMETYPES = [
+  'image/png',
+  'image/jpeg',
+  'image/webp',
+  'image/gif',
+]
+
 const MAX_TEXT_LENGTH = 20000
 const MAX_ROWS = 60
-
-function runCommand(argv) {
-  return new Promise((resolve) => {
-    let process
-    try {
-      process = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE)
-    } catch {
-      resolve(false)
-      return
-    }
-    process.wait_check_async(null, (_process, result) => {
-      try {
-        resolve(_process.wait_check_finish(result))
-      } catch {
-        resolve(false)
-      }
-    })
-  })
-}
+const THUMB_SIZE = 24
 
 export class ClipboardModule extends BaseModule {
   static get moduleId() {
@@ -48,40 +47,69 @@ export class ClipboardModule extends BaseModule {
 
   enable() {
     this._items = []
-    this._signature = ''
     this._query = ''
-    this._isWayland = GLib.getenv('XDG_SESSION_TYPE') === 'wayland'
-    this._imageBusy = false
+    this._capturing = false
+    this._ready = false
+    this._destroyed = false
+    this._selectionId = 0
 
-    GLib.mkdir_with_parents(CACHE_DIR, 0o700)
+    this._store = new ClipboardStore()
 
     this._buildButton()
     this._buildMenu()
     this.attachButton(this._button)
 
-    // O St.Clipboard do GNOME Shell 51 não expõe mais 'owner-changed', então a
-    // captura é por amostragem de 1s (get_text é assíncrono e barato) e as
-    // imagens entram num intervalo próprio, mais folgado, para não rodar
-    // wl-paste a cada segundo.
     this._clipboard = St.Clipboard.get_default()
-    this.runInterval(1, () => this._capture())
-    this.runInterval(4, () => this._captureImage())
+
+    // Aviso de mudança no dono da seleção: sem polling, o histórico só é
+    // tocado quando algo é realmente copiado.
+    this._selection = global.display.get_selection()
+    this._selectionId = this._selection.connect('owner-changed',
+      (_selection, selectionType) => {
+        if (selectionType === Meta.SelectionType.SELECTION_CLIPBOARD) this._capture()
+      })
 
     this._settings.connectObject(
       'changed::clipboard-history-limit',
-      () => this._trim(),
+      () => {
+        this._trim()
+        this._store.write(this._items)
+        this._render()
+      },
       'changed::clipboard-capture-images',
-      () => this._captureImage(),
+      () => this._capture(),
       this,
     )
 
-    this._capture()
+    // O histórico é lido do disco antes da primeira captura, para que a entrada
+    // atual suba ao topo em vez de virar uma duplicata.
+    this._store.read().then((entries) => {
+      if (this._destroyed) return
+      this._items = entries
+      this._ready = true
+      this._render()
+      this._capture()
+    })
   }
 
   destroy() {
-    this._clipboard?.disconnectObject(this)
+    this._destroyed = true
+    if (this._selectionId) {
+      this._selection.disconnect(this._selectionId)
+      this._selectionId = 0
+    }
     this._settings.disconnectObject(this)
     super.destroy()
+  }
+
+  /**
+   * Abrir o popover também relê o clipboard: o Shell entrega o histórico pronto
+   * (o render sozinho já não abre vazio) e uma cópia perdida entre eventos
+   * aparece na hora.
+   */
+  onMenuOpen() {
+    this._capture()
+    this._renderList()
   }
 
   /* --------------------------------------------------------------- barra */
@@ -140,10 +168,7 @@ export class ClipboardModule extends BaseModule {
       x_expand: true,
       can_focus: true,
     })
-    this._clearButton.connect('clicked', () => {
-      this._items = this._items.filter((item) => item.pinned)
-      this._render()
-    })
+    this._clearButton.connect('clicked', () => this._clearUnpinned())
     footer.add_child(this._clearButton)
 
     const footerItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
@@ -153,90 +178,123 @@ export class ClipboardModule extends BaseModule {
 
   /* ----------------------------------------------------------- captura */
 
-  _capture() {
-    this._clipboard.get_text(CLIPBOARD_TEXT, (_clipboard, text) => {
-      if (text) {
-        const value = text.slice(0, MAX_TEXT_LENGTH)
-        const signature = `text:${value}`
-        if (signature !== this._signature) {
-          this._signature = signature
-          this._prepend({
-            kind: 'text',
-            value,
-            isLink: /^https?:\/\/\S+$/i.test(value.trim()),
-            pinned: false,
-          })
+  async _capture() {
+    // Antes do histórico do disco chegar, uma captura seria sobrescrita pela
+    // carga; a leitura logo depois de `_ready` já pega o clipboard atual.
+    if (this._capturing || this._destroyed || !this._ready) return
+    this._capturing = true
+
+    try {
+      const entry = await this._readClipboard()
+      if (entry && !this._destroyed) this._accept(entry)
+    } catch (error) {
+      console.error(`Pad2PS Dock (Beta): falha ao ler a área de transferência — ${error}`)
+    } finally {
+      this._capturing = false
+    }
+  }
+
+  /**
+   * Lê a área de transferência mimetype por mimetype, como o Clipboard
+   * Indicator: `get_content` devolve os bytes do tipo pedido e `null` quando o
+   * dono da seleção não oferece aquele tipo.
+   */
+  async _readClipboard() {
+    const types = [...TEXT_MIMETYPES]
+    if (this._settings.get_boolean('clipboard-capture-images'))
+      types.push(...IMAGE_MIMETYPES)
+
+    for (const mimetype of types) {
+      const entry = await this._readMimetype(mimetype)
+      if (entry) return entry
+    }
+
+    return null
+  }
+
+  _readMimetype(mimetype) {
+    return new Promise((resolve) => {
+      let done = false
+      let timeoutId = 0
+
+      // Um mimetype que o dono da seleção não oferece pode nunca chamar o
+      // callback; sem este limite a captura ficaria presa e o módulo pararia de
+      // registrar tudo. Estourou, tenta o próximo tipo.
+      const finish = (entry) => {
+        if (done) return
+        done = true
+        if (timeoutId) {
+          const id = timeoutId
+          timeoutId = 0
+          GLib.source_remove(id)
         }
+        resolve(entry)
       }
+
+      timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+        timeoutId = 0
+        finish(null)
+        return GLib.SOURCE_REMOVE
+      })
+
+      this._clipboard.get_content(St.ClipboardType.CLIPBOARD, mimetype,
+        (_clipboard, bytes) => {
+          if (!bytes || bytes.get_size() === 0) {
+            finish(null)
+            return
+          }
+
+          // O GNOME troca o mimetype nas cópias seguintes (issue 8233 do
+          // gnome-shell): ler UTF8_STRING e guardar como texto é o mesmo ajuste
+          // que a extensão de referência faz.
+          const type = mimetype === 'UTF8_STRING' ? 'text/plain;charset=utf-8' : mimetype
+          finish(new ClipboardEntry(type, bytes.get_data(), false))
+        })
     })
   }
 
-  /** wl-paste assíncrono: nunca bloqueia o Shell, mesmo com imagens grandes. */
-  async _captureImage() {
-    if (!this._isWayland || this._imageBusy) return
-    if (!this._settings.get_boolean('clipboard-capture-images')) return
-
-    this._imageBusy = true
-    const stamp = `${GLib.get_monotonic_time()}`
-    const temp = GLib.build_filenamev([CACHE_DIR, `capture-${stamp}.png`])
-
-    const ok = await runCommand([
-      'sh',
-      '-c',
-      `wl-paste --no-newline --list-types 2>/dev/null | grep -qx image/png && wl-paste --no-newline --type image/png > '${temp}'`,
-    ])
-
-    this._imageBusy = false
-    if (!ok) return
-
-    const file = Gio.File.new_for_path(temp)
-    let bytes
-    try {
-      ;[, bytes] = file.load_contents(null)
-    } catch {
-      return
+  _accept(entry) {
+    if (entry.isText()) {
+      const value = entry.getStringValue()
+      if (value.trim().length === 0) return
+      if (value.length > MAX_TEXT_LENGTH) entry.setText(value.slice(0, MAX_TEXT_LENGTH))
     }
 
-    if (!bytes || bytes.length === 0) {
-      try {
-        file.delete(null)
-      } catch {
-        /* arquivo temporário */
-      }
-      return
+    const existing = this._items.findIndex((item) => item.equals(entry))
+    if (existing === 0) return
+
+    if (existing > 0) {
+      // Já estava no histórico: só volta para o topo, preservando o fixado.
+      const [item] = this._items.splice(existing, 1)
+      this._items.unshift(item)
+    } else {
+      this._items.unshift(entry)
+      this._trim()
     }
 
-    this._lastImageDigest ??= ''
-    const digest = GLib.compute_checksum_for_bytes(GLib.ChecksumType.MD5, bytes)
-
-    if (digest === this._lastImageDigest) {
-      try {
-        file.delete(null)
-      } catch {
-        /* arquivo temporário */
-      }
-      return
-    }
-    this._lastImageDigest = digest
-
-    const path = GLib.build_filenamev([CACHE_DIR, `image-${digest}.png`])
-    file.move(Gio.File.new_for_path(path), Gio.FileCopyFlags.OVERWRITE, null, null)
-
-    this._prepend({ kind: 'image', path, pinned: false })
+    this._store.write(this._items)
+    this._render()
   }
 
-  _prepend(item) {
-    this._items.unshift(item)
-    this._trim()
-  }
-
+  /** Mantém o limite do histórico; entradas fixadas nunca saem. */
   _trim() {
     const limit = this._settings.get_int('clipboard-history-limit')
+
     while (this._items.length > limit) {
-      const index = this._items.map((item) => item.pinned).lastIndexOf(false)
+      const index = this._items.findLastIndex((item) => !item.pinned)
       if (index < 0) break
-      this._items.splice(index, 1)
+
+      const [dropped] = this._items.splice(index, 1)
+      this._store.removeImage(dropped)
     }
+  }
+
+  _clearUnpinned() {
+    for (const item of this._items) {
+      if (!item.pinned) this._store.removeImage(item)
+    }
+    this._items = this._items.filter((item) => item.pinned)
+    this._store.write(this._items)
     this._render()
   }
 
@@ -254,7 +312,7 @@ export class ClipboardModule extends BaseModule {
 
     const items = this._items.filter((item) => {
       if (!this._query) return true
-      return (item.value ?? item.path ?? '').toLowerCase().includes(this._query)
+      return item.getStringValue().toLowerCase().includes(this._query)
     })
 
     if (items.length === 0) {
@@ -276,33 +334,18 @@ export class ClipboardModule extends BaseModule {
     const itemActor = new PopupMenu.PopupBaseMenuItem({ reactive: true })
 
     const box = layout({ x_expand: true, spacing: 8 })
-    box.style = 'max-width: 300px;'
+    box.add_child(this._rowIcon(item))
 
-    if (item.kind === 'image') {
-      box.add_child(
-        new St.Icon({
-          gicon: Gio.icon_new_for_string(item.path),
-          icon_size: 32,
-          style_class: 'pad2ps-module-art-small',
-        }),
-      )
-    } else {
-      box.add_child(this.makeIcon(item.isLink ? 'web-browser-symbolic' : 'text-x-generic-symbolic'))
-    }
-
+    // Uma linha só, com reticências: texto longo não pode empurrar as ações.
     const text = makeTextLabel({
-      text: item.kind === 'image' ? 'Imagem copiada' : (item.value ?? ''),
-      wrap: true,
+      text: item.getStringValue().replace(/\s+/g, ' ').trim(),
+      ellipsize: true,
     })
-    text.style = 'max-width: 200px;'
+    text.x_expand = true
     box.add_child(text)
 
-    box.add_child(
-      makeTextLabel({
-        text: item.kind === 'image' ? 'img' : `${(item.value ?? '').length}`,
-        dim: true,
-      }),
-    )
+    if (item.isImage())
+      box.add_child(makeTextLabel({ text: this._caption(item), dim: true }))
 
     itemActor.add_child(box)
 
@@ -310,6 +353,7 @@ export class ClipboardModule extends BaseModule {
     actions.add_child(
       this._actionButton(item.pinned ? 'starred-symbolic' : 'view-pin-symbolic', () => {
         item.pinned = !item.pinned
+        this._store.write(this._items)
         this._render()
       }),
     )
@@ -317,6 +361,8 @@ export class ClipboardModule extends BaseModule {
     actions.add_child(
       this._actionButton('user-trash-symbolic', () => {
         this._items = this._items.filter((candidate) => candidate !== item)
+        this._store.removeImage(item)
+        this._store.write(this._items)
         this._render()
       }),
     )
@@ -324,6 +370,41 @@ export class ClipboardModule extends BaseModule {
 
     itemActor.connect('activate', () => this._copyBack(item))
     return itemActor
+  }
+
+  _rowIcon(item) {
+    if (!item.isImage())
+      return this._rowGlyph(
+        /^https?:\/\/\S+$/i.test(item.getStringValue().trim())
+          ? 'web-browser-symbolic'
+          : 'text-x-generic-symbolic')
+
+    if (this._store.hasImage(item)) {
+      return new St.Icon({
+        gicon: new Gio.FileIcon({
+          file: Gio.File.new_for_path(this._store.imagePath(item)),
+        }),
+        icon_size: THUMB_SIZE,
+        style_class: 'pad2ps-module-art-small',
+      })
+    }
+
+    // Ainda gravando o PNG: desenha o ícone genérico e redesenha a lista
+    // quando o arquivo existir (mutar o ícone depois não recarrega a textura).
+    this._store.saveImage(item).then(() => {
+      if (!this._destroyed && this._menu?.isOpen) this._renderList()
+    })
+    return this._rowGlyph('image-x-generic-symbolic')
+  }
+
+  _rowGlyph(iconName) {
+    return new St.Icon({ icon_name: iconName, icon_size: THUMB_SIZE })
+  }
+
+  _caption(item) {
+    if (item.isImage())
+      return `${Math.max(1, Math.round(item.asBytes().get_size() / 1024))} kB`
+    return `${item.getStringValue().length}`
   }
 
   _actionButton(iconName, callback) {
@@ -337,15 +418,14 @@ export class ClipboardModule extends BaseModule {
   }
 
   _copyBack(item) {
-    if (item.kind === 'image') {
-      GLib.spawn_command_line_async(
-        `sh -c 'wl-copy --type image/png < "${item.path.replaceAll('"', '\\"')}"'`,
-      )
-      this.notify('Pad2PS Dock (Beta)', 'Imagem copiada de volta para a área de transferência.')
-      return
+    try {
+      this._clipboard.set_content(St.ClipboardType.CLIPBOARD, item.mimetype(), item.asBytes())
+      this.notify('Pad2PS Dock (Beta)', item.isImage()
+        ? 'Imagem copiada de volta para a área de transferência.'
+        : 'Texto copiado de volta para a área de transferência.')
+    } catch (error) {
+      console.error(`Pad2PS Dock (Beta): não foi possível copiar de volta — ${error}`)
+      this.notify('Pad2PS Dock (Beta)', 'Não foi possível copiar de volta.')
     }
-
-    this.copyToClipboard(item.value)
-    this.notify('Pad2PS Dock (Beta)', 'Texto copiado de volta para a área de transferência.')
   }
 }

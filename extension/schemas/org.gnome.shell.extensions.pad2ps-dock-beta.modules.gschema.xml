@@ -11,13 +11,35 @@
       <summary>Mostrar o player de música na barra</summary>
     </key>
     <key type="b" name="music-show-inline-buttons">
+      <default>false</default>
+      <summary>Manter anterior/próxima sempre visíveis (sem precisar do mouse em cima)</summary>
+    </key>
+    <key type="b" name="music-show-lyrics">
       <default>true</default>
-      <summary>Mostrar os botões anterior/play/próxima na pílula da barra</summary>
+      <summary>Mostrar a letra sincronizada no lugar do artista</summary>
+    </key>
+    <key type="b" name="music-show-progress">
+      <default>true</default>
+      <summary>Desenhar o progresso da faixa em volta da pílula</summary>
     </key>
     <key type="i" name="music-title-width">
       <default>150</default>
       <range min="90" max="320"/>
-      <summary>Largura máxima do título da faixa, em pixels</summary>
+      <summary>Largura da área de título/letra, em pixels</summary>
+    </key>
+    <key type="s" name="music-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Onde a pílula do player fica na barra: right (antes da bandeja), center (depois do Aplicativos) ou left (canto esquerdo)</summary>
+    </key>
+    <key type="i" name="music-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em qual monitor a pílula do player aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
     </key>
 
     <!-- 2. Área de transferência -->
@@ -50,29 +72,70 @@
       <default>false</default>
       <summary>Mostrar o mini chat de IA na barra</summary>
     </key>
-    <key type="s" name="ai-provider">
-      <default>'gemini'</default>
-      <summary>Provedor padrão: gemini, openai ou groq</summary>
+    <key type="s" name="ai-preset">
+      <default>'ollama'</default>
+      <choices>
+        <choice value='ollama'/>
+        <choice value='lmstudio'/>
+        <choice value='llamacpp'/>
+        <choice value='openai'/>
+        <choice value='gemini'/>
+        <choice value='openrouter'/>
+        <choice value='groq'/>
+        <choice value='deepseek'/>
+        <choice value='custom'/>
+      </choices>
+      <summary>Preset que preenche a URL base: ollama, lmstudio, llamacpp, openai, gemini, openrouter, groq, deepseek ou custom</summary>
+    </key>
+    <key type="s" name="ai-base-url">
+      <default>'http://localhost:11434/v1'</default>
+      <summary>URL base da API compatível com OpenAI (o código acrescenta /chat/completions e /models)</summary>
+    </key>
+    <key type="s" name="ai-api-key">
+      <default>''</default>
+      <summary>Chave da API; vazia, nenhum cabeçalho Authorization é enviado (para servidores locais)</summary>
     </key>
     <key type="s" name="ai-model">
-      <default>'gemini-2.5-flash'</default>
-      <summary>Modelo usado no provedor escolhido</summary>
+      <default>'llama3.2'</default>
+      <summary>ID do modelo, livre: qualquer modelo do endpoint escolhido</summary>
+    </key>
+    <key type="as" name="ai-models">
+      <default>[]</default>
+      <summary>Modelos descobertos por GET {URL base}/models (cache para o seletor do popover)</summary>
     </key>
     <key type="s" name="ai-system-prompt">
       <default>'Responda sempre em pt-BR de forma objetiva.'</default>
       <summary>Prompt de sistema opcional</summary>
     </key>
+    <key type="s" name="ai-extra-headers">
+      <default>''</default>
+      <summary>Cabeçalhos extras em JSON, para APIs que exigem headers próprios (ex.: HTTP-Referer)</summary>
+    </key>
+    <key type="b" name="ai-stream">
+      <default>true</default>
+      <summary>Pedir a resposta em streaming (SSE, stream: true) e escrevê-la palavra por palavra</summary>
+    </key>
+    <key type="b" name="ai-migrated">
+      <default>false</default>
+      <summary>Marca que as chaves antigas (ai-provider + ai-api-key-*) já viraram preset/URL/chave única</summary>
+    </key>
+    <!-- Legado da versão com provedores fixos: lido uma vez na migração, mantido
+         para o dconf de quem já usava a extensão não perder a chave. -->
+    <key type="s" name="ai-provider">
+      <default>'gemini'</default>
+      <summary>[legado] Provedor fixo: gemini, openai ou groq</summary>
+    </key>
     <key type="s" name="ai-api-key-gemini">
       <default>''</default>
-      <summary>Chave da API do Google Gemini</summary>
+      <summary>[legado] Chave da API do Google Gemini</summary>
     </key>
     <key type="s" name="ai-api-key-openai">
       <default>''</default>
-      <summary>Chave da API da OpenAI</summary>
+      <summary>[legado] Chave da API da OpenAI</summary>
     </key>
     <key type="s" name="ai-api-key-groq">
       <default>''</default>
-      <summary>Chave da API da Groq</summary>
+      <summary>[legado] Chave da API da Groq</summary>
     </key>
 
     <!-- 5. Clima -->
@@ -235,37 +298,23 @@
       <summary>Tocar o som de alerta ao terminar</summary>
     </key>
 
-    <!-- 11. Encomendas -->
-    <key type="b" name="parcels-enabled">
-      <default>false</default>
-      <summary>Mostrar o rastreador de encomendas na barra</summary>
-    </key>
-    <key type="s" name="parcels-api-key">
-      <default>''</default>
-      <summary>Chave da 17TRACK API (opcional)</summary>
-    </key>
-    <key type="as" name="parcels-list">
-      <default>[]</default>
-      <summary>Encomendas salvas no formato codigo|apelido</summary>
-    </key>
-    <key type="i" name="parcels-refresh-minutes">
-      <default>30</default>
-      <range min="5" max="360"/>
-      <summary>Intervalo de checagem, em minutos</summary>
-    </key>
-
-    <!-- 12. RSS -->
+    <!-- 11. RSS -->
     <key type="b" name="rss-enabled">
       <default>false</default>
       <summary>Mostrar o leitor de feeds na barra</summary>
     </key>
     <key type="as" name="rss-feeds">
       <default>[]</default>
-      <summary>URLs de feeds RSS/Atom assinados</summary>
+      <summary>Feeds assinados: URL, URL|Nome ou URL|Nome|Pasta</summary>
     </key>
     <key type="as" name="rss-read">
       <default>[]</default>
-      <summary>Identificadores dos itens já lidos</summary>
+      <summary>Identificadores lidos da versão anterior (migrados para o cache)</summary>
+    </key>
+    <key type="i" name="rss-max-items">
+      <default>40</default>
+      <range min="10" max="200"/>
+      <summary>Manchetes guardadas por feed</summary>
     </key>
     <key type="i" name="rss-refresh-minutes">
       <default>20</default>

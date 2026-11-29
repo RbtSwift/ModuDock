@@ -68,6 +68,15 @@ import {
 
 export const panelBoxes = ['_leftBox', '_centerBox', '_rightBox']
 
+/*
+ * Caixa própria dos módulos do Pad2PS que pedem o canto esquerdo da barra.
+ * Não usamos a caixa esquerda do Shell (elemento `leftBox`) porque ela pertence
+ * às outras extensões: o menu Aplicativos, por exemplo, põe o botão dele ali.
+ * Como aquela caixa pode estar desligada nas preferências, mostrar um módulo
+ * dentro dela traria junto os botões alheios.
+ */
+export const MODULES_BOX = 'pad2psModules'
+
 //timeout names
 const T4 = 'showDesktopTimeout'
 const T5 = 'trackerFocusAppTimeout'
@@ -200,6 +209,12 @@ export const Panel = GObject.registerClass(
       // its behavior is handled by the taskbar, but its positioning is done at the panel level
       this.showAppsIconWrapper = new AppIcons.ShowAppsIconWrapper(this)
       this.panel.add_child(this.showAppsIconWrapper.realShowAppsIcon)
+
+      this._pad2psModulesBox = Utils.createBoxLayout({
+        name: 'panelPad2PSModules',
+      })
+      this.panel._pad2psModulesBox = this._pad2psModulesBox
+      this.panel.add_child(this._pad2psModulesBox)
 
       this.panel._delegate = this
 
@@ -565,6 +580,19 @@ export const Panel = GObject.registerClass(
       this.panel.show()
     }
 
+    /**
+     * Recalcula o layout sem esconder a barra: usado quando a caixa esquerda
+     * ganha ou perde um módulo e os grupos de elementos precisam acompanhar.
+     */
+    refreshModuleLayout() {
+      if (!this.allocationMap) return
+
+      this._updateGroupedElements(
+        PanelSettings.getPanelElementPositions(SETTINGS, this.monitor.index),
+      )
+      this.queue_relayout()
+    }
+
     _updateGroupedElements(panelPositions) {
       let previousPosition = 0
       let previousCenteredPosition = 0
@@ -572,13 +600,24 @@ export const Panel = GObject.registerClass(
 
       this._elementGroups = []
 
-      panelPositions.forEach((pos) => {
+      // A caixa dos módulos vem antes de todos os elementos: é o canto
+      // esquerdo da barra. Ela só entra no layout quando tem um módulo dentro.
+      const positions = [
+        {
+          element: MODULES_BOX,
+          visible: this._pad2psModulesBox?.get_n_children() > 0,
+          position: Pos.STACKED_TL,
+        },
+        ...panelPositions,
+      ]
+
+      positions.forEach((pos) => {
         let allocationMap = this.allocationMap[pos.element]
 
         if (allocationMap.actor) {
           allocationMap.actor.visible = pos.visible
 
-          if (!pos.visible) return
+          if (!allocationMap.actor.visible) return
 
           // if the panel length is dynamic, get all visible
           // elements as a single group
@@ -897,6 +936,7 @@ export const Panel = GObject.registerClass(
         })
 
       setMap(Pos.SHOW_APPS_BTN, this.showAppsIconWrapper.realShowAppsIcon)
+      setMap(MODULES_BOX, this._pad2psModulesBox)
       setMap(
         Pos.ACTIVITIES_BTN,
         this.statusArea.activities ? this.statusArea.activities.container : 0,
@@ -1327,6 +1367,9 @@ export const Panel = GObject.registerClass(
       let _set = (actor, isVertical) => {
         if (
           !actor ||
+          // Os botões dos módulos têm layout próprio (título em cima, letra
+          // embaixo, etc.): o painel não deve reorientar nada lá dentro.
+          actor._pad2psOwnLayout ||
           actor instanceof Dash.DashItemContainer ||
           actor instanceof TaskbarItemContainer.TaskbarItemContainer
         ) {

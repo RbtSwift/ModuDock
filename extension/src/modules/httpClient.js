@@ -13,6 +13,15 @@ const TIMEOUT_SECONDS = 15
 const DEFAULT_TTL_SECONDS = 300
 const USER_AGENT = 'Pad2PS-Dock-Beta/4.2.0 (+https://github.com/RbtSwift/Pad2PS-Dock-Beta)'
 
+/** Host da URL para a mensagem de erro (GLib, não `URL`, que não existe em todo gjs). */
+function hostOf(url) {
+  try {
+    return GLib.Uri.parse(url, GLib.UriFlags.NONE).get_host() ?? url
+  } catch {
+    return url
+  }
+}
+
 export class HttpError extends Error {
   constructor(message, status = 0) {
     super(message)
@@ -94,7 +103,7 @@ class HttpClient {
     return promise
   }
 
-  async _perform(url, options) {
+  async _send(url, options = {}) {
     const session = this._getSession()
     const message = Soup.Message.new(options.method ?? 'GET', url)
 
@@ -114,20 +123,36 @@ class HttpClient {
 
     let bytes
     try {
-      bytes = await session.send_and_read_async(
-        message,
-        GLib.PRIORITY_DEFAULT,
-        options.cancellable ?? null,
-      )
+      // A forma com callback funciona igual no Shell e num gjs puro: a
+      // "promise implícita" da chamada sem callback não existe em todo gjs.
+      bytes = await new Promise((resolve, reject) => {
+        session.send_and_read_async(
+          message,
+          GLib.PRIORITY_DEFAULT,
+          options.cancellable ?? null,
+          (self, result) => {
+            try {
+              resolve(self.send_and_read_finish(result))
+            } catch (error) {
+              reject(error)
+            }
+          },
+        )
+      })
     } catch (error) {
       if (error instanceof HttpError) throw error
       const detail = error?.message ?? String(error)
       if (detail.includes('Cancelled'))
         throw new HttpError('Consulta cancelada.')
-      throw new HttpError(`Sem conexão com ${new URL(url).host}. Detalhe: ${detail}`)
+      throw new HttpError(`Sem conexão com ${hostOf(url)}. Detalhe: ${detail}`)
     }
 
-    const status = message.get_status()
+    return { message, status: message.get_status(), bytes }
+  }
+
+  async _perform(url, options) {
+    const { status, bytes } = await this._send(url, options)
+
     if (status >= 400) {
       const text = bytes ? new TextDecoder().decode(bytes.get_data()) : ''
       throw new HttpError(
@@ -138,6 +163,23 @@ class HttpClient {
 
     if (!bytes) throw new HttpError('Resposta vazia do servidor.')
     return bytes.get_data()
+  }
+
+  /**
+   * Pedido sem cache que devolve o status e os cabeçalhos junto do corpo.
+   *
+   * O leitor de RSS precisa dos dois: 304 é uma resposta válida (o feed não
+   * mudou) e o charset do corpo vem no `content-type`. Erros HTTP aqui voltam
+   * como `status`, não como exceção — quem chama decide o que fazer com 404.
+   */
+  async fetchDocument(url, options = {}) {
+    const { message, status, bytes } = await this._send(url, options)
+
+    return {
+      status,
+      bytes: bytes?.get_data() ?? null,
+      header: (name) => message.get_response_headers().get_one(name),
+    }
   }
 
   async fetchText(url, options = {}) {

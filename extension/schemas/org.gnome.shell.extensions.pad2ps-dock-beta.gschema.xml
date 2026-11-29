@@ -2119,7 +2119,7 @@
       <default>
         [
           {'id': 'ArcMenu_Software', 'name': 'Software'},
-          {'id': 'org.gnome.Settings.desktop'},
+          {'id': 'ArcMenu_PanelExtensionSettings', 'name': 'Configurações do Pad2PS Dock', 'icon': 'preferences-system-symbolic'},
           {'id': 'org.gnome.tweaks.desktop'},
           {'id': 'org.gnome.Terminal.desktop'},
           {'id': 'ArcMenu_ActivitiesOverview', 'name': 'Activities Overview', 'icon': 'view-fullscreen-symbolic'}

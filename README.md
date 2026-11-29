@@ -131,5 +131,17 @@ msgfmt --check -o /dev/null po/pt_BR.po
 - **Dash to Panel** — © 2016 Jason DeRose (jderose9) e Charles Gagnon (charlesg99),
   GPL-2.0-or-later.
 - **ArcMenu** — © ArcMenu contributors, GPL-2.0-or-later.
+- **gnome-shell-extension-rss-feed** — © todevelopers, GPL-3.0-or-later: base do
+  leitor RSS (parsers por tipo de feed, cache por assinatura, OPML).
+- **gfeeds** — © gfeeds contributors, GPL-3.0-or-later: base do modelo de artigo
+  e da descoberta do feed a partir do site.
+- **tXml** — © 2015 Tobias Nickel, MIT: parser XML vendorizado em `rssXml.js`.
+- **ai-assistant-gnome-extension** — © nichsedge, MIT: base do fluxo SSE
+  (leitura de `data: {...}` linha a linha, `[DONE]` e cancelamento) do Assistente de IA.
+- **gnomellm** — © luishg, GPL-3.0-or-later: base da descoberta de modelos, do
+  teste de conexão e do seletor de modelo no cabeçalho do chat.
+- **gnome-shell-extension-aime** — © 2nv2u, GPL-3.0-or-later: base do envio do
+  texto selecionado (seleção PRIMARY, com o clipboard como reserva) por ações de
+  resumir/traduzir/explicar.
 - **Pad2PS Dock** — modificações e integração © Pad2PS (Ravi Rosa),
   GPL-3.0-or-later (ver `LICENSE`).

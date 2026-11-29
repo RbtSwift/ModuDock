@@ -1,44 +1,53 @@
 /*
  * Pad2PS Dock (Beta) — Módulo 5: clima e previsão.
  *
- * Ícone symbolic + temperatura na barra; no popover, condição atual, sensação,
- * umidade, vento e os próximos 5 dias. Suporta OpenWeatherMap e WeatherAPI.
+ * A arquitetura segue o Weather O'Clock (Cleo Menezes Jr., GPL-3.0-or-later,
+ * https://github.com/CleoMenezesJr/weather-oclock): a fonte é o GWeather do
+ * sistema, sem chave de API, com estados explícitos de carregando / sem local /
+ * offline / desatualizado e a barra alternando temperatura e condição. O código
+ * aqui é próprio — o Pad2PS é GPL-2.0-or-later e não pode incorporar fonte
+ * GPL-3; o que veio da referência foi a ideia, não as linhas.
+ *
+ * Diferente da referência, que usa o cliente do dateMenu do Shell (e exige o app
+ * Clima do GNOME com local configurado), aqui o GWeather.Info é nosso: a cidade
+ * vem de Preferências, resolvida percorrendo a árvore de locais do libgweather,
+ * e quando o nome não existe nessa base caímos na cidade mais próxima das
+ * coordenadas salvas.
  */
 
 import Clutter from 'gi://Clutter'
+import GLib from 'gi://GLib'
+import GWeather from 'gi://GWeather'
 import St from 'gi://St'
 
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 
-import { BaseModule, makeTextLabel,
-  layout,
-} from './baseModule.js'
-import { formatError, http, queryString } from './httpClient.js'
+import { BaseModule, makeTextLabel, layout } from './baseModule.js'
 
-/* Mapeia o código de condição para um ícone symbolic do tema. */
-function weatherIcon(code, isNight = false) {
-  const value = String(code ?? '')
-  const numeric = Number.parseInt(value, 10)
+const MODULE_NAME = 'Clima'
 
-  if (Number.isFinite(numeric) || /^\d+$/.test(value)) {
-    if (numeric >= 200 && numeric < 300) return 'weather-storm-symbolic'
-    if (numeric >= 300 && numeric < 500) return 'weather-showers-symbolic'
-    if (numeric >= 500 && numeric < 600) return 'weather-showers-symbolic'
-    if (numeric >= 600 && numeric < 700) return 'weather-snow-symbolic'
-    if (numeric >= 700 && numeric < 800) return 'weather-fog-symbolic'
-    if (numeric === 800) return isNight ? 'weather-clear-night-symbolic' : 'weather-clear-symbolic'
-    if (numeric > 800) return 'weather-overcast-symbolic'
-  }
+/* O GWeather exige um application-id válido (com pontos) e um contato. */
+const APPLICATION_ID = 'io.github.rbtswift.Pad2PSDock'
+const CONTACT_INFO = 'https://github.com/RbtSwift/Pad2PS-Dock-Beta'
 
-  const text = value.toLowerCase()
-  if (text.includes('thunder') || text.includes('storm')) return 'weather-storm-symbolic'
-  if (text.includes('rain') || text.includes('drizzle')) return 'weather-showers-symbolic'
-  if (text.includes('snow') || text.includes('sleet') || text.includes('blizzard'))
-    return 'weather-snow-symbolic'
-  if (text.includes('fog') || text.includes('mist')) return 'weather-fog-symbolic'
-  if (text.includes('cloud') || text.includes('overcast')) return 'weather-overcast-symbolic'
-  if (text.includes('clear') || text.includes('sun')) return 'weather-clear-symbolic'
-  return 'weather-few-clouds-symbolic'
+const FORECAST_DAYS = 5
+const MAX_RETRIES = 5
+const RETRY_SECONDS = 30
+const DESCRIPTION_SECONDS = 5
+
+/** Normaliza para comparar nomes de cidade sem acento e sem caixa. */
+function normalize(text) {
+  return text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/\p{Diacritic}/gu, '')
+    .trim()
+}
+
+function weekdayLabel(date, index) {
+  if (index === 0) return 'Hoje'
+  if (index === 1) return 'Amanhã'
+  return date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')
 }
 
 export class WeatherModule extends BaseModule {
@@ -47,36 +56,51 @@ export class WeatherModule extends BaseModule {
   }
 
   enable() {
-    this._data = null
-    this._error = ''
+    this._state = 'loading'
+    this._retries = 0
+    this._descriptionToken = 0
 
     this._buildButton()
     this._buildMenu()
     this.attachButton(this._button)
 
-    this._restartTimer()
+    this._info = new GWeather.Info({
+      application_id: APPLICATION_ID,
+      contact_info: CONTACT_INFO,
+      enabled_providers:
+        GWeather.Provider.METAR |
+        GWeather.Provider.MET_NO |
+        GWeather.Provider.OWM,
+    })
+    this._info.connectObject('updated', () => this._onUpdated(), this)
+
     this._settings.connectObject(
+      'changed::weather-city',
+      () => this._reload(),
+      'changed::weather-lat',
+      () => this._reload(),
+      'changed::weather-lon',
+      () => this._reload(),
+      'changed::weather-unit',
+      () => this._render(),
       'changed::weather-refresh-minutes',
       () => this._restartTimer(),
-      'changed::weather-provider',
-      () => this._refresh(),
-      'changed::weather-city',
-      () => this._refresh(),
-      'changed::weather-unit',
-      () => this._refresh(),
-      'changed::weather-use-coords',
-      () => this._refresh(),
       this,
     )
+
+    this._reload()
+    this._restartTimer()
   }
 
-  _restartTimer() {
-    this.stopTimers()
-    const minutes = this._settings.get_int('weather-refresh-minutes')
-    this.runInterval(minutes * 60, () => this._refresh())
+  destroy() {
+    this._info?.abort()
+    this._info?.disconnectObject(this)
+    this._settings.disconnectObject(this)
+    this._info = null
+    super.destroy()
   }
 
-  /* --------------------------------------------------------------- barra */
+  /* -------------------------------------------------------------- barra */
 
   _buildButton() {
     const box = this.makePanelBox({ spacing: 4 })
@@ -94,7 +118,7 @@ export class WeatherModule extends BaseModule {
     this._menu = menu
     this._menuManager = manager
 
-    this._headerItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
+    const headerItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
     const header = layout({ spacing: 12, x_expand: true })
 
     this._bigIcon = new St.Icon({
@@ -105,7 +129,7 @@ export class WeatherModule extends BaseModule {
     header.add_child(this._bigIcon)
 
     const info = layout({ vertical: true, spacing: 2, x_expand: true })
-    this._cityLabel = makeTextLabel({ text: '—', heading: true })
+    this._cityLabel = makeTextLabel({ text: MODULE_NAME, heading: true })
     this._conditionLabel = makeTextLabel({ text: '', dim: true, wrap: true })
     this._detailsLabel = makeTextLabel({ text: '', dim: true, wrap: true })
     info.add_child(this._cityLabel)
@@ -113,8 +137,8 @@ export class WeatherModule extends BaseModule {
     info.add_child(this._detailsLabel)
     header.add_child(info)
 
-    this._headerItem.add_child(header)
-    menu.addMenuItem(this._headerItem)
+    headerItem.add_child(header)
+    menu.addMenuItem(headerItem)
 
     menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem())
 
@@ -127,7 +151,7 @@ export class WeatherModule extends BaseModule {
     forecastItem.add_child(this._forecastBox)
     menu.addMenuItem(forecastItem)
 
-    this._statusBox = layout({ x_expand: true })
+    this._statusBox = layout({ vertical: true, spacing: 2, x_expand: true })
     this._statusItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
     this._statusItem.add_child(this._statusBox)
     menu.addMenuItem(this._statusItem)
@@ -139,151 +163,268 @@ export class WeatherModule extends BaseModule {
     this._renderStatus('Carregando…')
   }
 
-  _renderStatus(message, iconName = null) {
-    this._statusBox.destroy_all_children()
-    if (iconName) this._statusBox.add_child(this.makeIcon(iconName, { size: 16 }))
-    this._statusBox.add_child(
-      makeTextLabel({ text: message, dim: true, wrap: true }),
-    )
+  /* -------------------------------------------------------------- local */
+
+  /**
+   * O libgweather 4 não tem mais busca por nome, então percorremos a árvore de
+   * locais (mundo → continente → país → estado → cidade) comparando nomes sem
+   * acento. Só aceita nível de cidade para baixo: um país homônimo não serve.
+   */
+  _findCity(query) {
+    const wanted = normalize(query.split(',')[0])
+    if (!wanted) return null
+
+    const level = GWeather.LocationLevel
+    const walk = (parent) => {
+      for (let child = parent.next_child(null); child; child = parent.next_child(child)) {
+        const childLevel = child.get_level()
+        if (childLevel >= level.CITY && normalize(child.get_name()) === wanted) return child
+        if (childLevel < level.CITY) {
+          const found = walk(child)
+          if (found) return found
+        }
+      }
+      return null
+    }
+
+    return walk(GWeather.Location.get_world())
   }
 
-  /* -------------------------------------------------------------- dados */
+  _resolveLocation() {
+    const city = this._settings.get_string('weather-city').trim()
+    const world = GWeather.Location.get_world()
 
-  async _refresh() {
-    const apiKey = this._settings.get_string('weather-api-key')
-    if (!apiKey) {
-      this._renderStatus('Falta a chave da API. Preferências → Módulos Extras → Clima.', 'dialog-warning-symbolic')
+    const byName = city ? this._findCity(city) : null
+    if (byName) return byName
+
+    const lat = this._settings.get_double('weather-lat')
+    const lon = this._settings.get_double('weather-lon')
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null
+
+    const nearest = world.find_nearest_city(lat, lon)
+    if (nearest) return nearest
+
+    return GWeather.Location.new_detached(city || MODULE_NAME, null, lat, lon)
+  }
+
+  _reload() {
+    if (!this._info) return
+
+    const location = this._resolveLocation()
+    if (!location) {
+      this._setState('nolocation')
+      return
+    }
+
+    this._info.abort()
+    this._info.set_location(location)
+    this._retries = 0
+    this._setState('loading')
+    this._info.update()
+  }
+
+  _refresh() {
+    if (!this._info || !this._info.location) {
+      this._reload()
+      return
+    }
+
+    this._info.update()
+  }
+
+  _restartTimer() {
+    this.stopTimers()
+    const minutes = Math.max(5, this._settings.get_int('weather-refresh-minutes'))
+    this.runInterval(minutes * 60, () => this._refresh())
+  }
+
+  /* ------------------------------------------------------------- estados */
+
+  _setState(state) {
+    this._state = state
+    this._renderStatus()
+  }
+
+  _onUpdated() {
+    const info = this._info
+    if (!info) return
+
+    if (info.is_valid()) {
+      this._retries = 0
+      this._state = 'ready'
+      this._render()
+      return
+    }
+
+    if (info.network_error()) {
+      this._state = 'offline'
+      this._renderStatus()
+      return
+    }
+
+    if (this._retries < MAX_RETRIES) {
+      this._retries++
+      this._state = 'loading'
+      this._renderStatus()
+      this.runOnce(RETRY_SECONDS * 1000, () => {
+        if (this._info && this._state !== 'ready') this._info.update()
+      })
+      return
+    }
+
+    this._state = 'stale'
+    this._renderStatus()
+  }
+
+  _renderStatus(message = null) {
+    this._statusBox.destroy_all_children()
+
+    const messages = {
+      loading: 'Carregando…',
+      nolocation: 'Defina a cidade em Preferências → Módulos Extras → Clima.',
+      offline: 'Sem conexão com a internet.',
+      stale: 'Não foi possível atualizar agora.',
+    }
+
+    if (message) {
+      this._statusBox.add_child(makeTextLabel({ text: message, dim: true, wrap: true }))
+      return
+    }
+
+    if (this._state !== 'ready') {
+      this._statusBox.add_child(
+        makeTextLabel({ text: messages[this._state] ?? '', dim: true, wrap: true }),
+      )
+      this._icon.icon_name = 'weather-few-clouds-symbolic'
       this._temperature.text = '—'
       return
     }
 
-    this._renderStatus('Atualizando…')
-    const result = await this.attempt(() => this._fetch(apiKey))
+    const info = this._info
+    const [ok, updated] = info.get_value_update()
+    const time = ok && updated
+      ? GLib.DateTime.new_from_unix_local(updated).format('%H:%M')
+      : null
+    const city = info.get_location_name() ?? ''
 
-    if (!result.ok) {
-      this._error = formatError(result.error)
-      this._renderStatus(`Erro: ${this._error}`, 'dialog-error-symbolic')
-      return
-    }
-
-    this._data = result.value
-    this._render()
-  }
-
-  _unitParam() {
-    return this._settings.get_string('weather-unit') === 'imperial' ? 'imperial' : 'metric'
-  }
-
-  _unitSuffix() {
-    return this._unitParam() === 'imperial' ? '°F' : '°C'
-  }
-
-  async _fetch(apiKey) {
-    const provider = this._settings.get_string('weather-provider')
-    const useCoords = this._settings.get_boolean('weather-use-coords')
-    const city = this._settings.get_string('weather-city')
-
-    if (provider === 'weatherapi') {
-      const query = useCoords
-        ? `${this._settings.get_double('weather-lat')},${this._settings.get_double('weather-lon')}`
-        : city
-      const url =
-        'https://api.weatherapi.com/v1/forecast.json' +
-        queryString({ key: apiKey, q: query, days: 5, aqi: 'no', lang: 'pt' })
-      const data = await http.fetchJson(url, { ttl: 600 })
-
-      return {
-        city: data.location?.name ?? city,
-        condition: data.current?.condition?.text ?? '',
-        code: data.current?.condition?.code,
-        temperature: data.current?.temp_c ?? data.current?.temp_f,
-        feelsLike: data.current?.feelslike_c ?? data.current?.feelslike_f,
-        humidity: data.current?.humidity,
-        wind: data.current?.wind_kph ?? data.current?.wind_mph,
-        unit: this._unitSuffix(),
-        windUnit: this._unitParam() === 'imperial' ? 'mph' : 'km/h',
-        forecast: (data.forecast?.forecastday ?? []).map((day) => ({
-          label: this._weekday(day.date),
-          min: day.day?.mintemp_c ?? day.day?.mintemp_f,
-          max: day.day?.maxtemp_c ?? day.day?.maxtemp_f,
-          code: day.day?.condition?.code,
-        })),
-      }
-    }
-
-    const location = useCoords
-      ? {
-          lat: this._settings.get_double('weather-lat'),
-          lon: this._settings.get_double('weather-lon'),
-        }
-      : { q: city }
-
-    const current = await http.fetchJson(
-      'https://api.openweathermap.org/data/2.5/weather' +
-        queryString({ ...location, appid: apiKey, units: this._unitParam(), lang: 'pt_br' }),
-      { ttl: 600 },
+    this._statusBox.add_child(
+      makeTextLabel({
+        text: time ? `Atualizado às ${time} · ${city}` : city,
+        dim: true,
+        wrap: true,
+      }),
     )
 
-    const forecast = await http.fetchJson(
-      'https://api.openweathermap.org/data/2.5/forecast' +
-        queryString({ ...location, appid: apiKey, units: this._unitParam(), lang: 'pt_br' }),
-      { ttl: 900 },
-    )
-
-    const byDay = new Map()
-    for (const entry of forecast.list ?? []) {
-      const date = entry.dt_txt?.slice(0, 10)
-      if (!date) continue
-      const bucket = byDay.get(date) ?? { min: Infinity, max: -Infinity, code: entry.weather?.[0]?.id }
-      bucket.min = Math.min(bucket.min, entry.main?.temp_min ?? bucket.min)
-      bucket.max = Math.max(bucket.max, entry.main?.temp_max ?? bucket.max)
-      byDay.set(date, bucket)
-    }
-
-    return {
-      city: current.name ?? city,
-      condition: current.weather?.[0]?.description ?? '',
-      code: current.weather?.[0]?.id,
-      temperature: current.main?.temp,
-      feelsLike: current.main?.feels_like,
-      humidity: current.main?.humidity,
-      wind: Math.round((current.wind?.speed ?? 0) * 3.6),
-      unit: this._unitSuffix(),
-      windUnit: 'km/h',
-      forecast: [...byDay.entries()].slice(0, 5).map(([date, bucket]) => ({
-        label: this._weekday(date),
-        min: bucket.min,
-        max: bucket.max,
-        code: bucket.code,
-      })),
-    }
+    const attribution = info.get_attribution()
+    if (attribution)
+      this._statusBox.add_child(makeTextLabel({ text: attribution, dim: true, wrap: true }))
   }
 
-  _weekday(dateString) {
-    const date = new Date(`${dateString}T12:00:00`)
-    return date.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '')
+  /* -------------------------------------------------------------- render */
+
+  _temperatureUnit() {
+    return this._settings.get_string('weather-unit') === 'imperial'
+      ? GWeather.TemperatureUnit.FAHRENHEIT
+      : GWeather.TemperatureUnit.CENTIGRADE
   }
 
   _render() {
-    const data = this._data
-    if (!data) return
+    const info = this._info
+    if (!info || this._state !== 'ready') {
+      this._renderStatus()
+      return
+    }
 
-    const temperature = Math.round(data.temperature ?? 0)
-    const iconName = weatherIcon(data.code)
+    const unit = this._temperatureUnit()
+    const iconName = info.get_symbolic_icon_name() ?? 'weather-few-clouds-symbolic'
+    const summary = info.get_temp_summary() ?? ''
 
     this._icon.icon_name = iconName
     this._bigIcon.icon_name = iconName
-    this._temperature.text = `${temperature}${data.unit}`
 
-    this._cityLabel.text = data.city
-    this._conditionLabel.text = data.condition
-    this._detailsLabel.text =
-      `Sensação ${Math.round(data.feelsLike ?? temperature)}${data.unit} · ` +
-      `Umidade ${Math.round(data.humidity ?? 0)}% · ` +
-      `Vento ${Math.round(data.wind ?? 0)} ${data.windUnit}`
+    const condition = info.get_sky() !== '-'
+      ? info.get_sky()
+      : (info.get_conditions() !== '-' ? info.get_conditions() : '')
 
+    this._cityLabel.text = `${MODULE_NAME} · ${info.get_location_name() ?? ''}`.trim()
+    this._conditionLabel.text = condition
+    this._detailsLabel.text = this._details(unit)
+
+    this._renderForecast(unit)
+    this._renderStatus()
+
+    // Temperatura na barra; a condição aparece por alguns segundos a cada
+    // atualização, como no Weather O'Clock.
+    this._temperature.text = summary || '—'
+    if (condition) this._cycleDescription(condition)
+  }
+
+  _details(unit) {
+    const info = this._info
+    const parts = []
+
+    const [apparentOk, apparent] = info.get_value_apparent(unit)
+    if (apparentOk) parts.push(`Sensação ${Math.round(apparent)}°`)
+
+    const [humidityOk, humidity] = info.get_humidity()
+    if (humidityOk) parts.push(`Umidade ${Math.round(humidity)}%`)
+
+    const wind = info.get_wind()
+    if (wind && wind !== '-') parts.push(`Vento ${wind}`)
+
+    const [pressureOk, pressure] = info.get_value_pressure(GWeather.PressureUnit.HPA)
+    if (pressureOk) parts.push(`${Math.round(pressure)} hPa`)
+
+    return parts.join(' · ')
+  }
+
+  /**
+   * A lista do GWeather é horária (mais de 90 entradas). Agrupamos por dia para
+   * montar mínima/máxima e o ícone mais frequente de cada dia.
+   */
+  _dailyForecast(unit) {
+    const list = this._info.get_forecast_list() ?? []
+    const days = new Map()
+
+    for (const forecast of list) {
+      const [hasTime, timestamp] = forecast.get_value_update()
+      if (!hasTime || !timestamp) continue
+
+      const [hasTemp, temp] = forecast.get_value_temp(unit)
+      if (!hasTemp) continue
+
+      const when = GLib.DateTime.new_from_unix_local(timestamp)
+      const key = when.format('%Y-%m-%d')
+      const bucket = days.get(key) ?? {
+        date: when,
+        min: Infinity,
+        max: -Infinity,
+        icons: new Map(),
+      }
+
+      bucket.min = Math.min(bucket.min, temp)
+      bucket.max = Math.max(bucket.max, temp)
+
+      const icon = forecast.get_symbolic_icon_name() ?? 'weather-few-clouds-symbolic'
+      bucket.icons.set(icon, (bucket.icons.get(icon) ?? 0) + 1)
+      days.set(key, bucket)
+    }
+
+    return [...days.values()]
+      .sort((a, b) => a.date.to_unix() - b.date.to_unix())
+      .slice(0, FORECAST_DAYS)
+      .map((bucket, index) => ({
+        label: weekdayLabel(new Date(bucket.date.to_unix() * 1000), index),
+        icon: [...bucket.icons.entries()].sort((a, b) => b[1] - a[1])[0][0],
+        min: bucket.min,
+        max: bucket.max,
+      }))
+  }
+
+  _renderForecast(unit) {
     this._forecastBox.destroy_all_children()
-    for (const day of data.forecast ?? []) {
+
+    for (const day of this._dailyForecast(unit)) {
       const column = layout({
         vertical: true,
         spacing: 2,
@@ -292,7 +433,7 @@ export class WeatherModule extends BaseModule {
       })
       column.add_child(
         new St.Icon({
-          icon_name: weatherIcon(day.code),
+          icon_name: day.icon,
           icon_size: 24,
           style_class: 'system-status-icon',
         }),
@@ -306,11 +447,21 @@ export class WeatherModule extends BaseModule {
       )
       this._forecastBox.add_child(column)
     }
+  }
 
-    this._renderStatus(`Atualizado · ${data.city}`)
+  _cycleDescription(text) {
+    const token = ++this._descriptionToken
+    this._temperature.text = text
+
+    this.runOnce(DESCRIPTION_SECONDS * 1000, () => {
+      if (token !== this._descriptionToken) return
+      if (this._state === 'ready' && this._info)
+        this._temperature.text = this._info.get_temp_summary() ?? '—'
+    })
   }
 
   onMenuOpen() {
-    if (!this._data) this._refresh()
+    if (this._state === 'ready' && this._info?.is_valid()) return
+    this._refresh()
   }
 }

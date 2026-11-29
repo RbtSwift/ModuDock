@@ -1,27 +1,34 @@
 /*
  * Pad2PS Dock (Beta) — Preferências: página "Módulos Extras".
  *
- * Doze Adw.ExpanderRow, cada um com o interruptor principal ligado à chave
+ * Onze Adw.ExpanderRow, cada um com o interruptor principal ligado à chave
  * `<id>-enabled` (todos desligados por padrão) e as configurações do módulo nas
  * sub-linhas. Tudo em pt-BR; as chaves de API usam Gtk.PasswordEntry.
  */
 
 import Adw from 'gi://Adw'
+import Gdk from 'gi://Gdk'
 import Gio from 'gi://Gio'
 import GLib from 'gi://GLib'
 import Gtk from 'gi://Gtk'
 
 import { gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js'
 
+import { AI_PRESETS, AiClient, describeAiError, presetById, resolvePresetChange } from './aiProviders.js'
+
 const MODULES = [
   {
     id: 'music',
     title: 'Player de Música (MPRIS)',
-    subtitle: 'Capa, título e controles do Spotify, YouTube Music, VLC ou Rhythmbox',
+    subtitle: 'Pílula colorida pela capa, letra sincronizada e controles do Spotify, YouTube Music, VLC ou Rhythmbox',
     icon: 'audio-x-generic-symbolic',
     rows: [
-      { type: 'switch', key: 'music-show-inline-buttons', title: 'Mostrar botões na barra', subtitle: 'Anterior, play/pause e próxima dentro da pílula' },
-      { type: 'spin', key: 'music-title-width', title: 'Largura máxima do título', subtitle: 'Em pixels', min: 90, max: 320 },
+      { type: 'switch', key: 'music-show-lyrics', title: 'Letra sincronizada', subtitle: 'Mostra a linha atual no lugar do artista (lrclib.net)' },
+      { type: 'switch', key: 'music-show-progress', title: 'Progresso em volta da pílula', subtitle: 'Anel na cor da capa que avança com a música' },
+      { type: 'switch', key: 'music-show-inline-buttons', title: 'Anterior e próxima sempre visíveis', subtitle: 'Sem isso, os botões só aparecem com o mouse em cima' },
+      { type: 'spin', key: 'music-title-width', title: 'Largura da área de texto', subtitle: 'Título e letra, em pixels', min: 90, max: 320 },
+      { type: 'combo', key: 'music-bar-position', title: 'Posição na barra', subtitle: 'Meio fica entre o botão Aplicativos e os apps favoritos', choices: ['right', 'center', 'left'], labels: ['Direita (antes da bandeja)', 'Meio (entre o Aplicativos e os favoritos)', 'Esquerda (canto esquerdo)'] },
+      { type: 'monitor', key: 'music-monitor', title: 'Monitores', subtitle: 'Em todos ou só em um monitor' },
     ],
   },
   {
@@ -31,7 +38,7 @@ const MODULES = [
     icon: 'edit-paste-symbolic',
     rows: [
       { type: 'spin', key: 'clipboard-history-limit', title: 'Itens no histórico', min: 5, max: 200 },
-      { type: 'switch', key: 'clipboard-capture-images', title: 'Capturar imagens', subtitle: 'Usa wl-paste no Wayland' },
+      { type: 'switch', key: 'clipboard-capture-images', title: 'Capturar imagens', subtitle: 'Guarda prints e imagens copiadas' },
     ],
   },
   {
@@ -45,29 +52,29 @@ const MODULES = [
   {
     id: 'ai',
     title: 'Assistente de IA',
-    subtitle: 'Mini chat com Gemini, OpenAI ou Groq',
+    subtitle: 'Mini chat com qualquer API compatível com OpenAI: Ollama e LM Studio locais, OpenAI, Gemini, OpenRouter, Groq, DeepSeek',
     icon: 'starred-symbolic',
     rows: [
-      { type: 'combo', key: 'ai-provider', title: 'Provedor padrão', choices: ['gemini', 'openai', 'groq'], labels: ['Google Gemini', 'OpenAI', 'Groq'] },
-      { type: 'entry', key: 'ai-model', title: 'Modelo', subtitle: 'gemini-2.5-flash, gpt-4o-mini, llama-3.3-70b-versatile…' },
-      { type: 'entry', key: 'ai-system-prompt', title: 'Prompt de sistema', subtitle: 'Opcional' },
-      { type: 'password', key: 'ai-api-key-gemini', title: 'Chave da API — Gemini' },
-      { type: 'password', key: 'ai-api-key-openai', title: 'Chave da API — OpenAI' },
-      { type: 'password', key: 'ai-api-key-groq', title: 'Chave da API — Groq' },
+      { type: 'preset', key: 'ai-preset', title: 'Preset do provedor', subtitle: 'Preenche a URL base; a chave, o modelo e os cabeçalhos continuam editáveis' },
+      { type: 'entry', key: 'ai-base-url', title: 'URL base da API', subtitle: 'Ex.: http://localhost:11434/v1 ou https://api.openai.com/v1', bind: true },
+      { type: 'password', key: 'ai-api-key', title: 'Chave de API', subtitle: 'Opcional — vazia, nenhum Authorization é enviado (IA local)' },
+      { type: 'models', key: 'ai-model', title: 'Modelo', subtitle: 'Digite o ID ou escolha um dos modelos descobertos' },
+      { type: 'entry', key: 'ai-system-prompt', title: 'Prompt do sistema', subtitle: 'Opcional' },
+      { type: 'entry', key: 'ai-extra-headers', title: 'Cabeçalhos extras (JSON)', subtitle: 'Opcional — ex.: {"HTTP-Referer": "https://meusite"}' },
+      { type: 'switch', key: 'ai-stream', title: 'Resposta em streaming', subtitle: 'Escreve a resposta palavra por palavra (SSE); desligue se o endpoint não suportar' },
+      { type: 'test', title: 'Testar conexão', subtitle: 'Consulta GET /models com a URL, a chave e os cabeçalhos atuais' },
     ],
+    extraNote: 'Tudo fala o padrão OpenAI (POST {URL base}/chat/completions). Sem chave configurada, nenhum cabeçalho Authorization é enviado — é assim que Ollama e LM Studio rodam sem token.',
   },
   {
     id: 'weather',
     title: 'Clima & Previsão',
-    subtitle: 'Temperatura na barra e previsão de 5 dias',
+    subtitle: 'Temperatura na barra e previsão de 5 dias, pelo GWeather do sistema (sem chave de API)',
     icon: 'weather-few-clouds-symbolic',
     rows: [
-      { type: 'combo', key: 'weather-provider', title: 'Provedor', choices: ['openweathermap', 'weatherapi'], labels: ['OpenWeatherMap', 'WeatherAPI'] },
-      { type: 'password', key: 'weather-api-key', title: 'Chave da API' },
-      { type: 'entry', key: 'weather-city', title: 'Cidade', subtitle: 'Ex.: Itapevi, BR' },
-      { type: 'switch', key: 'weather-use-coords', title: 'Usar coordenadas', subtitle: 'Em vez do nome da cidade' },
-      { type: 'spin', key: 'weather-refresh-minutes', title: 'Atualizar a cada', subtitle: 'Minutos', min: 5, max: 240 },
+      { type: 'entry', key: 'weather-city', title: 'Cidade', subtitle: 'Nome como no GNOME; se não existir na base, usamos as coordenadas salvas' },
       { type: 'combo', key: 'weather-unit', title: 'Unidade', choices: ['metric', 'imperial'], labels: ['Celsius (°C)', 'Fahrenheit (°F)'] },
+      { type: 'spin', key: 'weather-refresh-minutes', title: 'Atualizar a cada', subtitle: 'Minutos', min: 5, max: 240 },
     ],
   },
   {
@@ -131,25 +138,16 @@ const MODULES = [
     ],
   },
   {
-    id: 'parcels',
-    title: 'Rastreador de Encomendas',
-    subtitle: '17TRACK com fallback público',
-    icon: 'package-x-generic-symbolic',
-    rows: [
-      { type: 'password', key: 'parcels-api-key', title: 'Chave da 17TRACK', subtitle: 'Opcional; sem ela usa a consulta pública' },
-      { type: 'list', key: 'parcels-list', title: 'Encomendas', subtitle: 'Uma por linha: AA123456789BR|Placa de Vídeo' },
-      { type: 'spin', key: 'parcels-refresh-minutes', title: 'Verificar a cada', subtitle: 'Minutos', min: 5, max: 360 },
-    ],
-  },
-  {
     id: 'rss',
     title: 'Feeds RSS & Notícias',
-    subtitle: 'Manchetes com contador de não lidos',
+    subtitle: 'RSS 2.0, Atom e RDF com cache offline, pastas via OPML e favoritos',
     icon: 'application-rss+xml-symbolic',
     rows: [
-      { type: 'list', key: 'rss-feeds', title: 'Feeds assinados', subtitle: 'Uma URL por linha' },
+      { type: 'list', key: 'rss-feeds', title: 'Feeds assinados', subtitle: 'Uma por linha: URL, URL|Nome ou URL|Nome|Pasta' },
+      { type: 'spin', key: 'rss-max-items', title: 'Manchetes por feed', subtitle: 'Guardadas no cache', min: 10, max: 200 },
       { type: 'spin', key: 'rss-refresh-minutes', title: 'Atualizar a cada', subtitle: 'Minutos', min: 5, max: 240 },
     ],
+    extraNote: 'OPML: importe ou copie as assinaturas pelo submenu OPML do popover — o Shell não abre seletor de arquivos.',
   },
 ]
 
@@ -163,7 +161,7 @@ export function buildModulesPage(settings) {
   const intro = new Adw.PreferencesGroup({
     title: _('Módulos Extras (Beta)'),
     description: _(
-      'Todos os módulos começam desligados. Ao ligar, o botão aparece na barra, à esquerda da bandeja do sistema e do relógio.',
+      'Todos os módulos começam desligados. Ao ligar, o botão aparece na barra; o player de música pode ficar à direita (antes da bandeja), no meio ou à esquerda.',
     ),
   })
   page.add(intro)
@@ -178,8 +176,8 @@ export function buildModulesPage(settings) {
 
 function buildExpander(settings, module) {
   const expander = new Adw.ExpanderRow({
-    title: module.title,
-    subtitle: module.subtitle,
+    title: escapeMarkup(module.title),
+    subtitle: escapeMarkup(module.subtitle),
     icon_name: module.icon,
     show_enable_switch: true,
   })
@@ -192,7 +190,7 @@ function buildExpander(settings, module) {
   }
 
   if (module.extraNote) {
-    const note = new Adw.ActionRow({ title: module.extraNote })
+    const note = new Adw.ActionRow({ title: escapeMarkup(module.extraNote) })
     note.add_css_class('dim-label')
     expander.add_row(note)
   }
@@ -200,9 +198,32 @@ function buildExpander(settings, module) {
   return expander
 }
 
+/*
+ * O título/subtítulo das linhas do Adw é markup Pango: um "&" cru ("Clima &
+ * Previsão") invalida o markup inteiro e a linha aparece sem nome. Escapar
+ * antes de exibir mantém o texto literal e os cinco módulos com "&" nomeados.
+ */
+function escapeMarkup(text) {
+  return GLib.markup_escape_text(String(text ?? ''), -1)
+}
+
+/* Diálogo simples de aviso/erro das linhas do Assistente de IA. */
+function showMessage(source, heading, body) {
+  const dialog = new Adw.MessageDialog({
+    heading,
+    body,
+    transient_for: source.get_root?.() ?? null,
+  })
+  dialog.add_response('ok', _('OK'))
+  dialog.connect('response', () => dialog.destroy())
+  dialog.present()
+}
+
 /* O Adw.ActionRow rejeita `subtitle: undefined`; monta as opções só com o que existe. */
 function rowOptions(title, subtitle) {
-  return subtitle ? { title, subtitle } : { title }
+  return subtitle
+    ? { title: escapeMarkup(title), subtitle: escapeMarkup(subtitle) }
+    : { title: escapeMarkup(title) }
 }
 
 function buildRow(settings, row) {
@@ -248,6 +269,25 @@ function buildRow(settings, row) {
     action.add_suffix(combo)
     return action
   }
+  case 'monitor': {
+    const combo = new Gtk.ComboBoxText({ valign: Gtk.Align.CENTER })
+    const monitors = Gdk.Display.get_default()?.get_monitors()
+    const count = Math.max(1, monitors?.get_n_items() ?? 1)
+
+    combo.append_text('Todos os monitores')
+    for (let i = 0; i < count; i++) combo.append_text(`Monitor ${i + 1}`)
+
+    const current = settings.get_int(row.key)
+    combo.set_active(current >= 0 && current < count ? current + 1 : 0)
+    combo.connect('changed', () => {
+      const active = combo.get_active()
+      settings.set_int(row.key, active <= 0 ? -1 : active - 1)
+    })
+
+    const action = new Adw.ActionRow(rowOptions(row.title, row.subtitle))
+    action.add_suffix(combo)
+    return action
+  }
   case 'password': {
     const entry = new Gtk.PasswordEntry({
       show_peek_icon: true,
@@ -263,11 +303,169 @@ function buildRow(settings, row) {
   }
   case 'entry': {
     const entry = new Gtk.Entry({ valign: Gtk.Align.CENTER, width_request: 240 })
-    entry.set_text(settings.get_string(row.key))
-    entry.connect('changed', () => settings.set_string(row.key, entry.get_text()))
+    if (row.bind) {
+      // Ligado à chave: o preset grava a URL base e o campo acompanha.
+      settings.bind(row.key, entry, 'text', Gio.SettingsBindFlags.DEFAULT)
+    } else {
+      entry.set_text(settings.get_string(row.key))
+      entry.connect('changed', () => settings.set_string(row.key, entry.get_text()))
+    }
 
     const action = new Adw.ActionRow(rowOptions(row.title, row.subtitle))
     action.add_suffix(entry)
+    return action
+  }
+  case 'preset': {
+    const combo = new Gtk.ComboBoxText({ valign: Gtk.Align.CENTER })
+    for (const preset of AI_PRESETS) combo.append(preset.id, preset.label)
+    combo.set_active_id(presetById(settings.get_string(row.key)).id)
+
+    combo.connect('changed', () => {
+      const id = combo.get_active_id()
+      if (!id) return
+
+      const patch = resolvePresetChange(
+        settings.get_string(row.key), id, settings.get_string('ai-model'))
+      settings.set_string(row.key, id)
+      if (patch.baseUrl) settings.set_string('ai-base-url', patch.baseUrl)
+      if (patch.model !== null) settings.set_string('ai-model', patch.model)
+    })
+
+    const action = new Adw.ActionRow(rowOptions(row.title, row.subtitle))
+    action.add_suffix(combo)
+    return action
+  }
+  case 'models': {
+    const box = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 6,
+      valign: Gtk.Align.CENTER,
+    })
+
+    const entry = new Gtk.Entry({ valign: Gtk.Align.CENTER, width_request: 200 })
+    settings.bind(row.key, entry, 'text', Gio.SettingsBindFlags.DEFAULT)
+    box.append(entry)
+
+    const button = new Gtk.Button({ label: _('Buscar Modelos'), valign: Gtk.Align.CENTER })
+    box.append(button)
+
+    // Um popover com o que o endpoint listou; clicar preenche o campo.
+    const popover = new Gtk.Popover({ has_arrow: true })
+    popover.set_parent(button)
+
+    const list = new Gtk.ListBox({ selection_mode: Gtk.SelectionMode.NONE })
+    list.add_css_class('boxed-list')
+
+    const scroller = new Gtk.ScrolledWindow({
+      child: list,
+      hscrollbar_policy: Gtk.PolicyType.NEVER,
+      propagate_natural_height: true,
+      max_content_height: 320,
+    })
+    scroller.set_size_request(260, -1)
+    popover.set_child(scroller)
+
+    button.connect('clicked', () => {
+      button.set_sensitive(false)
+      button.set_label(_('Buscando…'))
+
+      const client = new AiClient({ timeout: 30 })
+      const baseUrl = settings.get_string('ai-base-url')
+
+      client.listModels({
+        baseUrl,
+        apiKey: settings.get_string('ai-api-key'),
+        extraHeaders: settings.get_string('ai-extra-headers'),
+      }).then((models) => {
+        settings.set_strv('ai-models', models)
+
+        while (list.get_first_child()) list.remove(list.get_first_child())
+
+        if (models.length === 0) {
+          showMessage(button, _('Nenhum modelo listado'), _('O endpoint respondeu, mas não devolveu modelos. Digite o ID manualmente no campo ao lado.'))
+          return
+        }
+
+        for (const id of models) {
+          const item = new Gtk.Button({
+            label: id,
+            halign: Gtk.Align.FILL,
+            css_classes: ['flat'],
+          })
+          item.connect('clicked', () => {
+            settings.set_string('ai-model', id)
+            popover.popdown()
+          })
+          list.append(new Gtk.ListBoxRow({ child: item }))
+        }
+
+        popover.popup()
+      }).catch((error) => {
+        showMessage(button, _('Não foi possível buscar modelos'), describeAiError(error, {
+          preset: presetById(settings.get_string('ai-preset')),
+          baseUrl,
+        }))
+      }).finally(() => {
+        client.destroy()
+        button.set_label(_('Buscar Modelos'))
+        button.set_sensitive(true)
+      })
+    })
+
+    const action = new Adw.ActionRow(rowOptions(row.title, row.subtitle))
+    action.add_suffix(box)
+    return action
+  }
+  case 'test': {
+    const box = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 8,
+      valign: Gtk.Align.CENTER,
+    })
+
+    const status = new Gtk.Label({
+      label: '',
+      wrap: true,
+      max_width_chars: 34,
+      xalign: 0,
+    })
+    status.add_css_class('dim-label')
+    box.append(status)
+
+    const button = new Gtk.Button({ label: _('Testar Conexão'), valign: Gtk.Align.CENTER })
+    box.append(button)
+
+    button.connect('clicked', () => {
+      button.set_sensitive(false)
+      status.remove_css_class('success')
+      status.remove_css_class('error')
+      status.set_label(_('Testando…'))
+
+      const client = new AiClient({ timeout: 30 })
+      const baseUrl = settings.get_string('ai-base-url')
+
+      client.testConnection({
+        baseUrl,
+        apiKey: settings.get_string('ai-api-key'),
+        extraHeaders: settings.get_string('ai-extra-headers'),
+        preset: presetById(settings.get_string('ai-preset')),
+      }).then(({ message }) => {
+        status.set_label(message)
+        status.add_css_class('success')
+      }).catch((error) => {
+        status.set_label(describeAiError(error, {
+          preset: presetById(settings.get_string('ai-preset')),
+          baseUrl,
+        }))
+        status.add_css_class('error')
+      }).finally(() => {
+        client.destroy()
+        button.set_sensitive(true)
+      })
+    })
+
+    const action = new Adw.ActionRow(rowOptions(row.title, row.subtitle))
+    action.add_suffix(box)
     return action
   }
   case 'list':

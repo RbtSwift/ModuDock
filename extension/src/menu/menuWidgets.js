@@ -1497,6 +1497,10 @@ export class ShortcutMenuItem extends BaseMenuItem {
             activatePowerOption(powerType);
             break;
         }
+        case Constants.ShortcutCommands.PANEL_EXTENSION_SETTINGS:
+            // Vai direto nas preferências do Pad2PS Dock, sem abrir os Ajustes.
+            ArcMenuManager.extension.openPreferences();
+            break;
         case Constants.ShortcutCommands.OVERVIEW:
             Main.overview.show();
             break;
