@@ -27,14 +27,45 @@ import {
   gettext as _,
 } from 'resource:///org/gnome/shell/extensions/extension.js'
 
-import * as AppIcons from './src/panel/appIcons.js'
-import * as PanelManager from './src/panel/panelManager.js'
-import * as PanelSettings from './src/panel/panelSettings.js'
-import * as Utils from './src/panel/utils.js'
-import { MenuSubsystem } from './src/menu/menuSubsystem.js'
-import { ModuleManager } from './src/modules/moduleManager.js'
+/*
+ * Estes módulos só são importados dentro de enable(): eles registram classes
+ * GObject com o mesmo nome de tipo da instalação estável (Gjs_panel_panel_Panel
+ * e cia.). Se os dois lados forem importados no mesmo processo o Shell aborta
+ * com "Type name ... is already registered", então a Beta só carrega o dock
+ * quando a estável está desligada.
+ */
+let AppIcons = null
+let PanelManager = null
+let PanelSettings = null
+let Utils = null
+let MenuSubsystem = null
+let ModuleManager = null
+
+async function loadSources() {
+  if (PanelManager) return
+
+  ;[AppIcons, PanelManager, PanelSettings, Utils, MenuSubsystem, ModuleManager] =
+    await Promise.all([
+      import('./src/panel/appIcons.js'),
+      import('./src/panel/panelManager.js'),
+      import('./src/panel/panelSettings.js'),
+      import('./src/panel/utils.js'),
+      import('./src/menu/menuSubsystem.js'),
+      import('./src/modules/moduleManager.js'),
+    ])
+}
 
 const UBUNTU_DOCK_UUID = 'ubuntu-dock@ubuntu.com'
+
+/* A versão estável e a Beta são o mesmo dock: não podem rodar juntas. */
+const STABLE_UUID = 'pad2ps-dock@rbtswift'
+
+function isStableEnabled() {
+  const enabled = global.settings.get_strv('enabled-extensions')
+  const disabled = global.settings.get_strv('disabled-extensions')
+
+  return enabled.includes(STABLE_UUID) && !disabled.includes(STABLE_UUID)
+}
 
 import {
   GETTEXT_DOMAIN,
@@ -78,6 +109,18 @@ export default class Pad2PSDockExtension extends Extension {
   }
 
   async enable() {
+    if (this._running || this._starting) return
+
+    if (isStableEnabled()) {
+      this._warnConflict()
+      return
+    }
+
+    this._starting = true
+    await loadSources()
+    this._running = true
+    this._starting = false
+
     DTP_EXTENSION = this
     SETTINGS = this.getSettings(PANEL_SCHEMA)
     DESKTOPSETTINGS = new Gio.Settings({
@@ -187,7 +230,7 @@ export default class Pad2PSDockExtension extends Extension {
   _startMenu() {
     if (this._menu) return
 
-    this._menu = new MenuSubsystem(this)
+    this._menu = new MenuSubsystem.MenuSubsystem(this)
     this._menu.enable()
     MENU = this._menu
   }
@@ -195,13 +238,38 @@ export default class Pad2PSDockExtension extends Extension {
   _startModules() {
     if (this._modules) return
 
-    this._modules = new ModuleManager(this, this.getSettings(MODULES_SCHEMA))
+    this._modules = new ModuleManager.ModuleManager(
+      this,
+      this.getSettings(MODULES_SCHEMA),
+    )
     this._modules.enable()
 
     if (global.pad2psDock) global.pad2psDock.modules = this._modules
   }
 
+  /*
+   * Avisa em vez de estourar: o Shell mostraria "Falha ao carregar" e as duas
+   * cópias registrariam os mesmos tipos GObject no mesmo processo. Não dá para
+   * retomar depois de desligar a estável na mesma sessão — o GJS não desregistra
+   * tipos —, então o texto pede para entrar de novo na sessão.
+   */
+  _warnConflict() {
+    Main.notify(
+      _('Pad2PS Dock (Beta) não iniciou'),
+      _(
+        'A versão estável do Pad2PS Dock está ativa. As duas são o mesmo dock e registram as mesmas classes, então só uma pode rodar por sessão: desative a estável em Extensões e entre de novo na sessão.',
+      ),
+    )
+  }
+
   disable() {
+    if (!this._running) {
+      this._starting = false
+      return
+    }
+
+    this._running = false
+
     if (ubuntuDockDelayId) GLib.Source.remove(ubuntuDockDelayId)
     ubuntuDockDelayId = 0
 
@@ -245,6 +313,11 @@ export default class Pad2PSDockExtension extends Extension {
   }
 
   openPreferences() {
+    if (!Utils) {
+      super.openPreferences()
+      return
+    }
+
     if (SETTINGS.get_boolean('prefs-opened')) {
       const prefsWindow = Utils.getAllMetaWindows().find(
         (w) =>
