@@ -37,8 +37,11 @@ const SELECTION_ACTIONS = [
 
 const MAX_HISTORY = 12
 const STREAM_PAINT_MS = 50
-/* Teto da lista de modelos por busca: o filtro é o caminho para achar o resto. */
-const MAX_LISTED_MODELS = 40
+/*
+ * Teto curto de propósito: com 439 modelos (OpenRouter) o submenu empurrava o
+ * resto do popover para fora da tela. Quem precisa de outro modelo usa o filtro.
+ */
+const MAX_LISTED_MODELS = 8
 
 export class AiAssistantModule extends BaseModule {
   static get moduleId() {
@@ -317,7 +320,7 @@ export class AiAssistantModule extends BaseModule {
     }
 
     if (matches.length > shown.length)
-      push(this._makeTextItem(`${matches.length} modelos, mostrando ${shown.length}: refine o filtro.`))
+      push(this._makeTextItem(`${matches.length} modelos: mostrando ${shown.length}. Use o filtro acima.`))
   }
 
   _makeTextItem(text) {
