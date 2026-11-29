@@ -133,12 +133,12 @@
       <description>Style of Appicons</description>
     </key>
     <key name="dot-style-focused" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.dotStyle">
-      <default>'METRO'</default>
+      <default>'CILIORA'</default>
       <summary>Style of the running indicator (focused)</summary>
       <description>Style of the running indicator for the icon for the currently focused application</description>
     </key>
     <key name="dot-style-unfocused" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.panel.dotStyle">
-      <default>'METRO'</default>
+      <default>'DOTS'</default>
       <summary>Style of the running indicator (unfocused)</summary>
       <description>Style of the running indicator for the icon for applications which are not currently focused</description>
     </key>
@@ -248,11 +248,11 @@
       <description>Specifies if the user can modify the taskbar</description>
     </key>
     <key type="i" name="panel-top-bottom-margins">
-        <default>0</default>
+        <default>4</default>
         <summary>Panel top and bottom margins</summary>
     </key>
     <key type="i" name="panel-side-margins">
-        <default>0</default>
+        <default>4</default>
         <summary>Panel side margins</summary>
     </key>
       <key type="i" name="panel-top-bottom-padding">
@@ -588,7 +588,7 @@
       <description>This defines the font weight of window preview titles. Supported values: inherit (from theme), normal, lighter, bold and bolder.</description>
     </key>
     <key type="i" name="window-preview-size">
-      <default>240</default>
+      <default>200</default>
       <summary>Window previews size</summary>
       <description>Preferred window previews size</description>
     </key>
@@ -827,7 +827,7 @@
         <description>Set the size of the leftBox font. (0 for default)</description>
     </key>
     <key type="i" name="global-border-radius">
-        <default>0</default>
+        <default>3</default>
         <summary>Border radius of panel elements</summary>
     </key>
     <key type="i" name="appicon-margin">
@@ -1955,7 +1955,7 @@
       <summary>Show standalone Runner menu on primary monitor when using hotkey</summary>
     </key>
     <key name="position-in-panel" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.menu-position">
-      <default>'Center'</default>
+      <default>'Left'</default>
       <summary>The menu position in the panel</summary>
     </key>
     <key name="runner-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta-zorin.menu.runner-position">

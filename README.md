@@ -134,6 +134,40 @@ Ele mostra o commit do código, a versão instalada e se o conteúdo do diretór
 instalado coincide com o checkout. Depois de atualizar, saia e entre na sessão:
 nenhum script consegue trocar o JavaScript de um `gnome-shell` já em execução.
 
+## Aparência do Zorin OS 18
+
+`zorin/` guarda os arquivos de aparência extraídos da ISO oficial **Zorin OS 18.1 Core**
+(`Zorin-OS-18.1-Core-64-bit.iso`) e o `scripts/install-local.sh` instala e aplica todos:
+
+| Origem (pacote da ISO) | Conteúdo | Licença |
+| --- | --- | --- |
+| `zorin-desktop-themes` | 16 temas GTK 2/3/4 + tema do Shell (`ZorinBlue-Light` e demais acentos, claro/escuro) | GPL-2+ |
+| `zorin-icon-themes` | 17 temas de ícones (`Zorin`, `ZorinBlue-Light`, …) | CC-BY-SA-4.0 |
+| `fonts-inter-zorin-os`, `fonts-jetbrains-mono-zorin-os` | Inter e JetBrains Mono | OFL-1.1 |
+
+O script copia `zorin/themes` para `~/.local/share/themes`, `zorin/icons` para
+`~/.local/share/icons` e `zorin/fonts` para `~/.local/share/fonts`, e então aplica os
+mesmos valores que o Zorin OS usa por padrão (`50_zorin-desktop-session.gschema.override`):
+`gtk-theme` e `icon-theme` `ZorinBlue-Light`, Inter 10, JetBrains Mono 10, título de
+janela `Inter Bold 10`, `color-scheme default`, cursor Adwaita, `button-layout
+appmenu:minimize,maximize,close` e o tema do Shell pela extensão User Themes.
+
+Os defaults do painel também seguem o layout padrão da Zorin ("Windows Icons"): barra
+flutuante (margens de 4 px em `panel-side-margins`/`panel-top-bottom-margins`), raio de
+3 px (`global-border-radius`), indicadores `CILIORA`/`DOTS`, prévia de janela em 200 px e
+botão do menu à esquerda.
+
+```bash
+PAD2PS_SKIP_THEME=1 ./scripts/install-local.sh              # só a extensão, sem tocar no tema
+PAD2PS_THEME_NAME=ZorinGrey-Dark ./scripts/install-local.sh # outro acento do Zorin
+```
+
+Limites conhecidos: o CSS do tema do Shell é o do GNOME 46 do Zorin, então no GNOME 51
+do Fedora os seletores que mudaram de nome não se aplicam (o resto vale). O tema do Shell
+depende da extensão **User Themes** instalada; sem ela a barra fica com o tema do sistema.
+`.zip`, `.rpm` e `.deb` continuam levando só a extensão — `zorin/` é usado pelo instalador
+local.
+
 ## Pacotes
 
 ```bash
@@ -172,5 +206,10 @@ msgfmt --check -o /dev/null po/pt_BR.po
 - **gnome-shell-extension-aime** — © 2nv2u, GPL-3.0-or-later: base do envio do
   texto selecionado (seleção PRIMARY, com o clipboard como reserva) por ações de
   resumir/traduzir/explicar.
+- **Zorin OS 18.1** — © Zorin OS Technologies Ltd.: `zorin-desktop-themes` (GPL-2+) e os
+  temas do Shell usados em `zorin/`, além do `zorin-taskbar`/`zorin-menu` (GPL-2+), que
+  serviram de referência para os defaults de painel, barra e menu.
+- **Zorin icon themes** — © Sam Hewitt, CC-BY-SA-4.0: ícones em `zorin/icons/`.
+- **Inter** — © Rasmus Andersson, OFL-1.1; **JetBrains Mono** — © JetBrains, OFL-1.1.
 - **Pad2PS Dock** — modificações e integração © Pad2PS (Ravi Rosa),
   GPL-3.0-or-later (ver `LICENSE`).

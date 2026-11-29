@@ -65,6 +65,56 @@ if command -v gtk-update-icon-cache >/dev/null 2>&1; then
     gtk-update-icon-cache -f -t "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true
 fi
 
+# ------------------------------------------------ aparência do Zorin OS 18
+# Os temas vêm do pacote zorin-desktop-themes (GPL-2+, © Zorin OS Technologies)
+# e os ícones do zorin-icon-themes (CC-BY-SA-4.0, © Sam Hewitt), copiados da ISO
+# oficial para zorin/ neste repositório. Sem eles a barra, os popups e os ícones
+# ficam com o tema do sistema, e este canal não se parece com o Zorin.
+THEME_NAME="${PAD2PS_THEME_NAME:-ZorinBlue-Light}"
+USER_THEME_UUID='user-theme@gnome-shell-extensions.gcampax.github.com'
+
+apply_setting() {
+    local schema="$1" key="$2" value="$3"
+    if gsettings list-schemas 2>/dev/null | grep -qx "$schema"; then
+        gsettings set "$schema" "$key" "$value" >/dev/null 2>&1 || true
+    fi
+}
+
+if [[ "${PAD2PS_SKIP_THEME:-0}" == 1 ]]; then
+    echo "→ Aparência do Zorin ignorada (PAD2PS_SKIP_THEME=1)"
+    USER_THEME_UUID=''
+else
+    echo "→ Instalando temas, ícones e fontes do Zorin em $DATA_HOME"
+    mkdir -p "$DATA_HOME/themes" "$DATA_HOME/icons" "$DATA_HOME/fonts"
+    cp -a "$ROOT/zorin/themes/." "$DATA_HOME/themes/"
+    cp -a "$ROOT/zorin/icons/." "$DATA_HOME/icons/"
+    cp -a "$ROOT/zorin/fonts/." "$DATA_HOME/fonts/"
+    if command -v fc-cache >/dev/null 2>&1; then
+        fc-cache -f "$DATA_HOME/fonts" >/dev/null 2>&1 || true
+    fi
+
+    # Os mesmos valores que o Zorin OS aplica por padrão (zorin-desktop-session).
+    apply_setting org.gnome.desktop.interface gtk-theme "'$THEME_NAME'"
+    apply_setting org.gnome.desktop.interface icon-theme "'$THEME_NAME'"
+    apply_setting org.gnome.desktop.interface cursor-theme "'Adwaita'"
+    apply_setting org.gnome.desktop.interface font-name "'Inter 10'"
+    apply_setting org.gnome.desktop.interface document-font-name "'Sans 10'"
+    apply_setting org.gnome.desktop.interface monospace-font-name "'JetBrains Mono 10'"
+    apply_setting org.gnome.desktop.interface color-scheme "'default'"
+    apply_setting org.gnome.desktop.wm.preferences titlebar-font "'Inter Bold 10'"
+    apply_setting org.gnome.desktop.wm.preferences button-layout "'appmenu:minimize,maximize,close'"
+
+    # O tema do Shell (barra, popups, visão geral) só entra pela extensão User
+    # Themes: ela lê ~/.local/share/themes/<nome>/gnome-shell/gnome-shell.css.
+    if gsettings list-schemas 2>/dev/null | grep -qx 'org.gnome.shell.extensions.user-theme'; then
+        apply_setting org.gnome.shell.extensions.user-theme name "'$THEME_NAME'"
+        echo "   tema do Shell: $THEME_NAME"
+    else
+        USER_THEME_UUID=''
+        echo "   aviso: extensão User Themes ausente — a barra fica com o tema do sistema." >&2
+    fi
+fi
+
 if command -v gnome-extensions >/dev/null 2>&1; then
     gnome-extensions enable "$UUID" >/dev/null 2>&1 || true
 fi
@@ -77,7 +127,7 @@ fi
 # rodam junto.
 OTHERS="pad2ps-dock@rbtswift pad2ps-dock-beta@rbtswift"
 if command -v gjs >/dev/null 2>&1; then
-    gjs -c "const Gio = imports.gi.Gio; const s = new Gio.Settings({schema_id: 'org.gnome.shell'}); const others = '$OTHERS'.split(' '); const list = s.get_strv('enabled-extensions').filter(u => !others.includes(u)); if (!list.includes('$UUID')) list.push('$UUID'); s.set_strv('enabled-extensions', list);" >/dev/null 2>&1 || true
+    gjs -c "const Gio = imports.gi.Gio; const s = new Gio.Settings({schema_id: 'org.gnome.shell'}); const others = '$OTHERS'.split(' '); const list = s.get_strv('enabled-extensions').filter(u => !others.includes(u)); for (const uuid of ['$UUID', '${USER_THEME_UUID:-}']) if (uuid && !list.includes(uuid)) list.push(uuid); s.set_strv('enabled-extensions', list);" >/dev/null 2>&1 || true
 fi
 
 VERSION_NAME="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version-name'])" "$ROOT/extension/metadata.json")"
@@ -103,4 +153,7 @@ Se a barra não aparecer, confirme que a extensão está ativa:
 A versão estável (pad2ps-dock@rbtswift) e a Beta (pad2ps-dock-beta@rbtswift) ficam
 desabilitadas enquanto esta Beta Zorin estiver habilitada: as três são o mesmo dock
 e registram os mesmos tipos GObject, então não podem rodar na mesma sessão.
+
+Aparência: tema, ícones e fontes do Zorin OS foram instalados em ~/.local/share e
+aplicados. PAD2PS_SKIP_THEME=1 instala só a extensão, sem tocar no tema.
 EOF
