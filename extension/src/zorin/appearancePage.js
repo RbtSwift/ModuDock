@@ -19,6 +19,7 @@
 import Adw from 'gi://Adw'
 import Gdk from 'gi://Gdk'
 import Gio from 'gi://Gio'
+import GObject from 'gi://GObject'
 import Gtk from 'gi://Gtk'
 import Pango from 'gi://Pango'
 
@@ -178,9 +179,13 @@ function setExtensionEnabled(uuid, enabled) {
 
 /* --------------------------------------------------------------- página */
 
-export class ZorinAppearancePage extends Gtk.Box {
-  constructor(panelSettings) {
-    super({
+/* Widget GObject de verdade: em GJS, subclasse de widget sem registerClass
+ * falha na construção ("Tried to construct an object without a GType"). */
+export const ZorinAppearancePage = GObject.registerClass({
+  GTypeName: 'Pad2PSDockZorinAppearancePage',
+}, class ZorinAppearancePage extends Gtk.Box {
+  _init(panelSettings) {
+    super._init({
       orientation: Gtk.Orientation.HORIZONTAL,
       hexpand: true,
       vexpand: true,
@@ -924,7 +929,8 @@ export class ZorinAppearancePage extends Gtk.Box {
     if (root?.add_toast)
       root.add_toast(new Adw.Toast({ title: message, timeout: 2 }))
   }
-}
+  },
+)
 
 function splitFont(value) {
   const text = value?.trim() || 'Inter 10'
