@@ -105,6 +105,25 @@ continuam empilhando dentro da mesma janela.
 
 Wayland: saia e entre na sessão (o Shell não recarrega extensões em tempo de execução).
 
+### VM de testes
+
+Dentro da VM, sem checkout nenhum, um comando cria o clone, baixa o `main` e instala:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/RbtSwift/Pad2PS-Dock-Beta/main/scripts/vm-update.sh | bash
+```
+
+Depois disso o checkout fica em `~/Pad2PS-Dock-Beta` e as próximas rodadas são:
+
+```bash
+~/Pad2PS-Dock-Beta/scripts/vm-update.sh          # atualiza e instala
+~/Pad2PS-Dock-Beta/scripts/vm-update.sh --check  # só relata as versões
+```
+
+Ele mostra o commit do código, a versão instalada e se o conteúdo do diretório
+instalado coincide com o checkout. Depois de atualizar, saia e entre na sessão:
+nenhum script consegue trocar o JavaScript de um `gnome-shell` já em execução.
+
 ## Pacotes
 
 ```bash
