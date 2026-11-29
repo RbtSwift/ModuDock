@@ -1,0 +1,2281 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Pad2PS Dock: unified schemas. .panel is the Dash to Panel taskbar,
+     .menu is the ArcMenu application menu, root holds Pad2PS identity keys. -->
+<schemalist gettext-domain="pad2ps-dock-beta">
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.appiconStyle'>
+    <value value='0' nick='NORMAL'/>
+    <value value='1' nick='SYMBOLIC'/>
+    <value value='2' nick='GRAYSCALE'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.dotStyle'>
+    <value value='0' nick='DOTS'/>
+    <value value='1' nick='SQUARES'/>
+    <value value='2' nick='DASHES'/>
+    <value value='3' nick='SEGMENTED'/>
+    <value value='4' nick='SOLID'/>
+    <value value='5' nick='CILIORA'/>
+    <value value='6' nick='METRO'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction'>
+    <value value='0' nick='RAISE'/>
+    <value value='1' nick='MINIMIZE'/>
+    <value value='2' nick='LAUNCH'/>
+    <value value='3' nick='CYCLE'/>
+    <value value='4' nick='CYCLE-MIN'/>
+    <value value='5' nick='QUIT'/>
+    <value value='6' nick='TOGGLE-SHOWPREVIEW'/>
+    <value value='7' nick='TOGGLE-CYCLE'/>
+    <value value='8' nick='TOGGLE-SPREAD'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.scrollAction'>
+    <value value='0' nick='NOTHING'/>
+    <value value='1' nick='SWITCH_WORKSPACE'/>
+    <value value='2' nick='CYCLE_WINDOWS'/>
+    <value value='3' nick='PASS_THROUGH'/>
+    <value value='4' nick='CHANGE_VOLUME'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyPrefix'>
+    <value value='0' nick='Super'/>
+    <value value='1' nick='SuperAlt'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyOverlay'>
+    <value value='0' nick='NEVER'/>
+    <value value='1' nick='TEMPORARILY'/>
+    <value value='2' nick='ALWAYS'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.position'>
+    <value value='0' nick='BOTTOM'/>
+    <value value='1' nick='TOP'/>
+    <value value='2' nick='LEFT'/>
+    <value value='3' nick='RIGHT'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.proximityBehavior'>
+    <value value='0' nick='ALL_WINDOWS'/>
+    <value value='1' nick='FOCUSED_WINDOWS'/>
+    <value value='2' nick='MAXIMIZED_WINDOWS'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.fontWeight'>
+    <value value='0' nick='inherit'/>
+    <value value='1' nick='normal'/>
+    <value value='2' nick='lighter'/>
+    <value value='3' nick='bold'/>
+    <value value='4' nick='bolder'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyNumberKeys'>
+    <value value='0' nick='NUM_ROW'/>
+    <value value='1' nick='NUM_KEYPAD'/>
+    <value value='2' nick='BOTH'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.panel.appIconHoverAnimationType'>
+    <value value='0' nick='SIMPLE'/>
+    <value value='1' nick='RIPPLE'/>
+    <value value='2' nick='PLANK'/>
+  </enum>
+  <schema path="/org/gnome/shell/extensions/pad2ps-dock-beta/panel/" id="org.gnome.shell.extensions.pad2ps-dock-beta.panel">
+    <key name="panel-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.position">
+      <default>'BOTTOM'</default>
+      <summary>Panel position (Deprecated)</summary>
+      <description>Panel is shown on the Bottom or Top of the screen.</description>
+    </key>
+    <key name="panel-element-positions-monitors-sync" type="b">
+      <default>true</default>
+      <summary>Sync element positions</summary>
+      <description>Sync panel element positions on all monitors.</description>
+    </key>
+    <key name="panel-positions" type="s">
+      <default>'{}'</default>
+      <summary>Panel positions</summary>
+      <description>Panel positions (JSON).</description>
+    </key>
+    <key name="panel-element-positions" type="s">
+      <default>'{}'</default>
+      <summary>Panel element positions</summary>
+      <description>Panel element positions (JSON).</description>
+    </key>
+    <key type="s" name="panel-lengths">
+      <default>'{}'</default>
+      <summary>Percentages of screen edge for panel to span, -1 for dynamic length (dock mode)</summary>
+      <description>Length of the panels, in percent (JSON).</description>
+    </key>
+    <key type="s" name="panel-anchors">
+      <default>'{}'</default>
+      <summary>Positions along screen edge</summary>
+      <description>Where to show the panels if it is not the full length of the screen edge (JSON).</description>
+    </key>
+    <key type="s" name="panel-sizes">
+      <default>'{}'</default>
+      <summary>Panel sizes</summary>
+      <description>Sizes of panels, in pixels.</description>
+    </key>
+    <key type="i" name="panel-size">
+      <default>48</default>
+      <summary>Panel size (Deprecated)</summary>
+      <description>Set the size of the panel.</description>
+    </key>
+    <key type="b" name="desktop-line-use-custom-color">
+      <default>false</default>
+      <summary>Override Show Desktop line color</summary>
+      <description>Replace current Show Desktop button line color</description>
+    </key>
+    <key type="s" name="desktop-line-custom-color">
+      <default>"rgba(200,200,200,0.2)"</default>
+      <summary>Custom Show Desktop line color</summary>
+      <description>Custom Show Desktop button line color</description>
+    </key>
+    <key name="dot-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.position">
+      <default>'BOTTOM'</default>
+      <summary>Dot position</summary>
+      <description>Running indicators are shown on the Bottom or Top of the screen.</description>
+    </key>
+    <key name="appicon-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.appiconStyle">
+      <default>'NORMAL'</default>
+      <summary>Style of Appicons</summary>
+      <description>Style of Appicons</description>
+    </key>
+    <key name="dot-style-focused" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.dotStyle">
+      <default>'METRO'</default>
+      <summary>Style of the running indicator (focused)</summary>
+      <description>Style of the running indicator for the icon for the currently focused application</description>
+    </key>
+    <key name="dot-style-unfocused" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.dotStyle">
+      <default>'METRO'</default>
+      <summary>Style of the running indicator (unfocused)</summary>
+      <description>Style of the running indicator for the icon for applications which are not currently focused</description>
+    </key>
+    <key type="b" name="dot-color-dominant">
+      <default>false</default>
+      <summary>Running indicator dominant color</summary>
+      <description>Whether to use the app icon's dominant color for .app-well-running-dot</description>
+    </key>
+    <key type="b" name="dot-color-override">
+      <default>false</default>
+      <summary>Running indicator color override</summary>
+      <description>Whether to override the theme background color for .app-well-running-dot</description>
+    </key>
+    <key type="s" name="dot-color-1">
+      <default>"#5294e2"</default>
+      <summary>Color of running indicator (1 window)</summary>
+      <description>Customize the color of the running indicator when one window is running for that application</description>
+    </key>
+    <key type="s" name="dot-color-2">
+      <default>"#5294e2"</default>
+      <summary>Color of running indicator (2 windows)</summary>
+      <description>Customize the color of the running indicator when two windows are running for that application</description>
+    </key>
+    <key type="s" name="dot-color-3">
+      <default>"#5294e2"</default>
+      <summary>Color of running indicator (3 windows)</summary>
+      <description>Customize the color of the running indicator when three windows are running for that application</description>
+    </key>
+    <key type="s" name="dot-color-4">
+      <default>"#5294e2"</default>
+      <summary>Color of running indicator (4+ windows)</summary>
+      <description>Customize the color of the running indicator when four or more windows are running for that application</description>
+    </key>
+    <key type="b" name="dot-color-unfocused-different">
+      <default>false</default>
+      <summary>Unfocused color is different than focused</summary>
+      <description>Whether to apply a 2nd color scheme to the indicator when the app is not focused</description>
+    </key>
+    <key type="s" name="dot-color-unfocused-1">
+      <default>"#5294e2"</default>
+      <summary>Color of unfocused running indicator (1 window)</summary>
+      <description>Customize the color of the unfocused running indicator when one window is running for that application</description>
+    </key>
+    <key type="s" name="dot-color-unfocused-2">
+      <default>"#5294e2"</default>
+      <summary>Color of unfocused running indicator (2 windows)</summary>
+      <description>Customize the color of the unfocused running indicator when two windows are running for that application</description>
+    </key>
+    <key type="s" name="dot-color-unfocused-3">
+      <default>"#5294e2"</default>
+      <summary>Color of unfocused running indicator (3 windows)</summary>
+      <description>Customize the color of the unfocused running indicator when three windows are running for that application</description>
+    </key>
+    <key type="s" name="dot-color-unfocused-4">
+      <default>"#5294e2"</default>
+      <summary>Color of unfocused running indicator (4+ windows)</summary>
+      <description>Customize the color of the unfocused running indicator when four or more windows are running for that application</description>
+    </key>
+    <key type="i" name="dot-size">
+      <default>3</default>
+      <summary>Running indicator height</summary>
+      <description>Height of the running indicator line/diameter of window indicator dots</description>
+    </key>
+    <key type="b" name="focus-highlight">
+      <default>true</default>
+      <summary>Highlight icon of focused application</summary>
+      <description>Whether to highlight the background of the currently focused application's icon</description>
+    </key>
+    <key type="b" name="focus-highlight-dominant">
+      <default>false</default>
+      <summary>Highlight icon dominant color</summary>
+      <description>Base the active window highlight color on that application's icon</description>
+    </key>
+    <key type="s" name="focus-highlight-color">
+      <default>"#EEEEEE"</default>
+      <summary>Color of highlight of focused application</summary>
+      <description>Customize the color of the highlight of the focused application</description>
+    </key>
+    <key type="i" name="focus-highlight-opacity">
+      <default>25</default>
+      <summary>Opacity of highlight of focused application</summary>
+      <description>Customize the opacity of the highlight of the focused application</description>
+    </key>
+    <key type="b" name="stockgs-keep-dash">
+      <default>false</default>
+      <summary>Keep dash</summary>
+      <description>Whether to keep the stock gnome-shell dash while in overview</description>
+    </key>
+    <key type="b" name="stockgs-keep-top-panel">
+      <default>false</default>
+      <summary>Keep top panel</summary>
+      <description>Whether to keep the stock gnome-shell top panel</description>
+    </key>
+    <key type="b" name="stockgs-panelbtn-click-only">
+      <default>false</default>
+      <summary>Panel menu buttons require click</summary>
+      <description>Whether to activate the panel menu buttons on hover or on click</description>
+    </key>
+    <key type="b" name="stockgs-force-hotcorner">
+      <default>false</default>
+      <summary>Force hot corner</summary>
+      <description>Wheter to force having an Activities hot corner on the primary monitor</description>
+    </key>
+    <key type="b" name="taskbar-locked">
+      <default>false</default>
+      <summary>Lock the taskbar</summary>
+      <description>Specifies if the user can modify the taskbar</description>
+    </key>
+    <key type="i" name="panel-top-bottom-margins">
+        <default>0</default>
+        <summary>Panel top and bottom margins</summary>
+    </key>
+    <key type="i" name="panel-side-margins">
+        <default>0</default>
+        <summary>Panel side margins</summary>
+    </key>
+      <key type="i" name="panel-top-bottom-padding">
+        <default>0</default>
+        <summary>Panel top and bottom padding</summary>
+    </key>
+    <key type="i" name="panel-side-padding">
+        <default>0</default>
+        <summary>Panel sides padding</summary>
+    </key>
+    <key type="b" name="trans-use-custom-bg">
+      <default>false</default>
+      <summary>Override theme background color</summary>
+      <description>Replace current theme background color for the panel</description>
+    </key>
+    <key type="s" name="trans-bg-color">
+      <default>"#000"</default>
+      <summary>Custom background color</summary>
+      <description>Custom background color for the panel</description>
+    </key>
+    <key type="b" name="trans-use-custom-opacity">
+      <default>false</default>
+      <summary>Custom background color</summary>
+      <description>Replace current theme background color for the panel</description>
+    </key>
+    <key type="b" name="trans-use-dynamic-opacity">
+      <default>false</default>
+      <summary>Dynamic opacity</summary>
+      <description>Enable dynamic opacity</description>
+    </key>
+    <key type="d" name="trans-panel-opacity">
+      <default>0.4</default>
+      <summary>Panel opacity</summary>
+      <description>Custom opacity for the panel</description>
+    </key>
+    <key name="trans-dynamic-behavior" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.proximityBehavior">
+      <default>'ALL_WINDOWS'</default>
+      <summary>Dynamic opacity behavior</summary>
+      <description>Dictates which window type affects the panel opacity</description>
+    </key>
+    <key type="i" name="trans-dynamic-distance">
+      <default>20</default>
+      <summary>Distance to change opacity</summary>
+      <description>The distance a window needs to be from the panel to change opacity</description>
+    </key>
+    <key type="d" name="trans-dynamic-anim-target">
+      <default>0.8</default>
+      <summary>Modified panel opacity</summary>
+      <description>Modified opacity for the panel when a window is near</description>
+    </key>
+    <key type="i" name="trans-dynamic-anim-time">
+      <default>300</default>
+      <summary>Opacity change duration</summary>
+      <description>The duration of the animation when the opacity changes</description>
+    </key>
+    <key type="b" name="trans-use-custom-gradient">
+      <default>false</default>
+      <summary>Custom gradient</summary>
+      <description>Replace current theme gradient for the panel</description>
+    </key>
+    <key type="s" name="trans-gradient-top-color">
+      <default>"#000"</default>
+      <summary>Custom gradient top color</summary>
+      <description>Custom gradient top color for the panel</description>
+    </key>
+    <key type="d" name="trans-gradient-top-opacity">
+      <default>0</default>
+      <summary>Custom gradient top opacity</summary>
+      <description>Custom gradient top opacity for the panel</description>
+    </key>
+    <key type="s" name="trans-gradient-bottom-color">
+      <default>"#000"</default>
+      <summary>Custom gradient bottom color</summary>
+      <description>Custom gradient bottom color for the panel</description>
+    </key>
+    <key type="d" name="trans-gradient-bottom-opacity">
+      <default>0.2</default>
+      <summary>Custom gradient bottom opacity</summary>
+      <description>Custom gradient bottom opacity for the panel</description>
+    </key>
+    <key type="b" name="trans-use-border">
+      <default>false</default>
+      <summary>Display border</summary>
+      <description>Display a border between panel and the rest of the desktop</description>
+    </key>
+    <key type="i" name="trans-border-width">
+      <default>1</default>
+      <summary>Width of panel border</summary>
+      <description>Customize the width of the panel border</description>
+    </key>
+    <key type="b" name="trans-border-use-custom-color">
+      <default>false</default>
+      <summary>Override panel border color</summary>
+      <description>Replace current panel border color</description>
+    </key>
+    <key type="s" name="trans-border-custom-color">
+      <default>"rgba(200,200,200,0.2)"</default>
+      <summary>Custom panel border color</summary>
+      <description>Custom panel border color</description>
+    </key>
+    <key type="b" name="intellihide">
+      <default>false</default>
+      <summary>Intellihide</summary>
+      <description>Whether to intelligently hide the panel</description>
+    </key>
+    <key type="b" name="intellihide-hide-from-windows">
+      <default>false</default>
+      <summary>Only hide from overlapping windows</summary>
+      <description>Dictates if the dash should only hide when in conflict with windows</description>
+    </key>
+    <key type="b" name="intellihide-hide-from-monitor-windows">
+      <default>false</default>
+      <summary>Only hide from windows on monitor</summary>
+    </key>
+    <key name="intellihide-behaviour" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.proximityBehavior">
+      <default>'FOCUSED_WINDOWS'</default>
+      <summary>Intellihide behaviour</summary>
+      <description>Dictates how to intelligently hide the panel</description>
+    </key>
+    <key type="b" name="intellihide-use-pointer">
+      <default>true</default>
+      <summary>Intellihide mouse pointer</summary>
+      <description>The mouse pointer next to the edge of the screen reveals the panel</description>
+    </key>
+    <key type="b" name="intellihide-use-pointer-limit-size">
+      <default>false</default>
+      <summary>Limit to panel length</summary>
+    </key>
+    <key type="b" name="intellihide-revealed-hover">
+      <default>true</default>
+      <summary>Panel stays revealed when hovered</summary>
+    </key>
+    <key type="b" name="intellihide-revealed-hover-limit-size">
+      <default>false</default>
+      <summary>Limit to panel length</summary>
+    </key>
+    <key type="b" name="intellihide-use-pressure">
+      <default>false</default>
+      <summary>Intellihide pressure</summary>
+      <description>To reveal the panel, pressure needs to be applied to the edge of the screen</description>
+    </key>
+    <key type="i" name="intellihide-pressure-threshold">
+      <default>100</default>
+      <summary>Intellihide pressure threshold</summary>
+      <description>The pressure needed to reveal the panel</description>
+    </key>
+    <key type="i" name="intellihide-pressure-time">
+      <default>1000</default>
+      <summary>Intellihide pressure time</summary>
+      <description>The numer of milliseconds that the pressure needs to be applied to reveal the panel</description>
+    </key>
+    <key type="b" name="intellihide-show-in-fullscreen">
+      <default>false</default>
+      <summary>Allow revealing the panel while in fullscreen</summary>
+      <description>Allow the panel to be revealed while an application is in fullscreen mode</description>
+    </key>
+    <key type="b" name="intellihide-show-on-notification">
+      <default>false</default>
+      <summary>Reveal the panel on notification</summary>
+    </key>
+    <key type="b" name="intellihide-only-secondary">
+      <default>false</default>
+      <summary>Intellihide only secondary</summary>
+      <description>Whether to only hide secondary panels</description>
+    </key>
+    <key type="i" name="intellihide-animation-time">
+      <default>200</default>
+      <summary>Intellihide animation time</summary>
+      <description>The animation time (ms) to hide and reveal the panel</description>
+    </key>
+    <key type="i" name="intellihide-close-delay">
+      <default>400</default>
+      <summary>Intellihide close delay</summary>
+      <description>The delay (ms) before hiding the panel</description>
+    </key>
+    <key type="i" name="intellihide-reveal-delay">
+      <default>0</default>
+      <summary>Intellihide reveal delay</summary>
+      <description>The delay (ms) before revealing the panel</description>
+    </key>
+    <key type="s" name="intellihide-key-toggle-text">
+      <default>"&lt;Super&gt;i"</default>
+      <summary>Keybinding toggle intellihide</summary>
+      <description>Keybinding to reveal the panel while in intellihide mode</description>
+    </key>
+    <key type="as" name="intellihide-key-toggle">
+      <default><![CDATA[['<Super>i']]]></default>
+      <summary>Keybinding toggle intellihide</summary>
+      <description>Keybinding to reveal the panel while in intellihide mode</description>
+    </key>
+    <key type="i" name="intellihide-persisted-state">
+      <default>-1</default>
+      <summary>Persisted intellihide hold status. -1 means the option is disabled</summary>
+    </key>
+    <key type="i" name="intellihide-enable-start-delay">
+      <default>2000</default>
+      <summary>Intellihide enable start delay</summary>
+      <description>The delay before enabling intellihide on start</description>
+    </key>
+    <key type="s" name="show-apps-icon-file">
+      <default>""</default>
+      <summary>Custom Show Applications icon</summary>
+      <description>Customize the Show Applications icon</description>
+    </key>
+    <key type="i" name="show-apps-icon-side-padding">
+      <default>8</default>
+      <summary>Show Applications icon side padding</summary>
+      <description>Customize the Show Applications icon side padding</description>
+    </key>
+    <key type="b" name="show-apps-override-escape">
+      <default>true</default>
+      <summary>Override escape key</summary>
+      <description>Override the escape key to return to the desktop when entering the overview using the Show Applications button</description>
+    </key>
+    <key type="as" name="show-apps-button-context-menu-commands">
+     <default>[]</default>
+     <summary>Show Apps button context menu commands</summary>
+     <description>Commands to add to the Show Apps button right click menu</description>
+    </key>
+    <key type="as" name="show-apps-button-context-menu-titles">
+     <default>[]</default>
+     <summary>Show Apps button context menu titles</summary>
+     <description>Titles for commands added to Show Apps button right click menu</description>
+    </key>
+    <key type="as" name="panel-context-menu-commands">
+     <default>[]</default>
+     <summary>Panel context menu commands</summary>
+     <description>Commands to add to the panel right click menu</description>
+    </key>
+    <key type="as" name="panel-context-menu-titles">
+     <default>[]</default>
+     <summary>Panel context menu titles</summary>
+     <description>Titles for commands added to panel right click menu</description>
+    </key>
+    <key type="b" name="show-activities-button">
+      <default>false</default>
+      <summary>Show activities button</summary>
+      <description>Show activities button on the left hand side of the taskbar</description>
+    </key>
+    <key type="i" name="showdesktop-button-width">
+      <default>8</default>
+      <summary>Width of show Desktop button</summary>
+      <description>Customize the width of the show Desktop button</description>
+    </key>
+    <key type="b" name="show-showdesktop-hover">
+      <default>false</default>
+      <summary>Show desktop on hover</summary>
+      <description>Show the desktop on mouse hover</description>
+    </key>
+    <key type="i" name="show-showdesktop-delay">
+      <default>1000</default>
+      <summary>Delay show desktop</summary>
+      <description>Delay before showing the desktop</description>
+    </key>
+    <key type="i" name="show-showdesktop-time">
+      <default>300</default>
+      <summary>Show desktop animation time</summary>
+      <description>Window fade animation time when showing the destop</description>
+    </key>
+    <key type="b" name="show-window-previews">
+      <default>true</default>
+      <summary>Show window preview</summary>
+      <description>Show preview of running window on hover of app icon</description>
+    </key>
+    <key type="b" name="show-tooltip">
+      <default>true</default>
+      <summary>Show tooltip</summary>
+      <description>Show tooltip on hover of app icon</description>
+    </key>
+    <key type="b" name="show-running-apps">
+      <default>true</default>
+      <summary>Show running apps</summary>
+      <description>Show or hide running application icons in the dash</description>
+    </key>
+    <key type="b" name="show-favorites">
+      <default>true</default>
+      <summary>Show favorites apps</summary>
+      <description>Show or hide favorite application icons in the dash</description>
+    </key>
+    <key type="i" name="show-window-previews-timeout">
+      <default>400</default>
+      <summary>Icon enter display time</summary>
+      <description>Amount of time after entering icon to wait before displaying window preview if icon is not clicked or mouse has not left.</description>
+    </key>
+    <key type="b" name="peek-mode">
+      <default>true</default>
+      <summary>Enable peek mode</summary>
+      <description>Peek a window upon hover for some time</description>
+    </key>
+    <key type="b" name="window-preview-show-title">
+      <default>true</default>
+      <summary>Display title in preview</summary>
+      <description>Display window title in preview</description>
+    </key>
+    <key type="b" name="window-preview-manual-styling">
+      <default>false</default>
+      <summary>Window previews manual styling</summary>
+      <description>This defines if the default window previews styling should be applied</description>
+    </key>
+    <key name="window-preview-title-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.position">
+      <default>'TOP'</default>
+      <summary>Title position</summary>
+      <description>Position of the window title, close button and icon in preview.</description>
+    </key>
+    <key type="s" name="window-preview-title-font-color">
+      <default>"#dddddd"</default>
+      <summary>Window previews title font color</summary>
+      <description>This defines the window preview titles font color.</description>
+    </key>
+    <key type="i" name="window-preview-title-font-size">
+      <default>14</default>
+      <summary>Window previews title font size</summary>
+      <description>This defines the window preview titles font size.</description>
+    </key>
+    <key type="b" name="window-preview-use-custom-icon-size">
+      <default>false</default>
+      <summary>Window previews use custom icon size</summary>
+      <description>Window previews use custom application icon size.</description>
+    </key>
+    <key type="i" name="window-preview-custom-icon-size">
+      <default>16</default>
+      <summary>Window previews custom icon size</summary>
+      <description>Window previews custom application icon size.</description>
+    </key>
+    <key type="i" name="window-preview-animation-time">
+      <default>260</default>
+      <summary>Window previews animation time</summary>
+      <description>This defines the window previews animation time.</description>
+    </key>
+    <key name="window-preview-title-font-weight" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.fontWeight">
+      <default>'inherit'</default>
+      <summary>Font weight of window preview titles</summary>
+      <description>This defines the font weight of window preview titles. Supported values: inherit (from theme), normal, lighter, bold and bolder.</description>
+    </key>
+    <key type="i" name="window-preview-size">
+      <default>240</default>
+      <summary>Window previews size</summary>
+      <description>Preferred window previews size</description>
+    </key>
+    <key type="b" name="window-preview-fixed-x">
+      <default>false</default>
+      <summary>Fixed aspect ratio X</summary>
+      <description>This defines if the window previews use a fixed aspect ratio X.</description>
+    </key>
+    <key type="b" name="window-preview-fixed-y">
+      <default>true</default>
+      <summary>Fixed aspect ratio Y</summary>
+      <description>This defines if the window previews use a fixed aspect ratio Y.</description>
+    </key>
+    <key type="i" name="window-preview-padding">
+      <default>8</default>
+      <summary>Window previews padding</summary>
+      <description>The padding of the window previews</description>
+    </key>
+    <key type="i" name="window-preview-aspect-ratio-x">
+      <default>16</default>
+      <summary>Aspect ratio X</summary>
+      <description>The window previews respected aspect ratio X.</description>
+    </key>
+    <key type="i" name="window-preview-aspect-ratio-y">
+      <default>9</default>
+      <summary>Aspect ratio Y</summary>
+      <description>The window previews respected aspect ratio Y.</description>
+    </key>
+    <key type="b" name="window-preview-hide-immediate-click">
+      <default>false</default>
+      <summary>Immediate hide on icon click</summary>
+      <description>The window previews immediately hide when an application icon is clicked.</description>
+    </key>
+    <key type="b" name="isolate-workspaces">
+      <default>false</default>
+      <summary>Provide workspace isolation</summary>
+      <description>Dash shows only windows from the current workspace</description>
+    </key>
+     <key type="b" name="overview-click-to-exit">
+      <default>false</default>
+      <summary>Close overview by clicking in empty space</summary>
+      <description>Close overview or app grid by clicking in empty space</description>
+    </key>
+    <key type="b" name="hide-overview-on-startup">
+      <default>false</default>
+      <summary>Hide overview on startup</summary>
+      <description>Hide overview on startup, which would be shown by default at gnome startup.</description>
+    </key>
+    <key type="b" name="group-apps">
+      <default>true</default>
+      <summary>Group applications</summary>
+      <description>Dash groups the application instances under the same icon</description>
+    </key>
+    <key type="i" name="group-apps-label-font-size">
+      <default>14</default>
+      <summary>Application title font size</summary>
+      <description>When the applications are ungrouped, this defines the application titles font size.</description>
+    </key>
+    <key name="group-apps-label-font-weight" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.fontWeight">
+      <default>'inherit'</default>
+      <summary>Font weight of application titles</summary>
+      <description>When the applications are ungrouped, this defines font weight of application titles. Supported values: inherit (from theme), normal, lighter, bold and bolder.</description>
+    </key>
+    <key type="s" name="group-apps-label-font-color">
+      <default>"#dddddd"</default>
+      <summary>Application title font color</summary>
+      <description>When the applications are ungrouped, this defines the application titles font color.</description>
+    </key>
+    <key type="s" name="group-apps-label-font-color-minimized">
+      <default>"#dddddd"</default>
+      <summary>Minimized application title font color</summary>
+      <description>When the applications are ungrouped, this defines the titles font color for minimized applications.</description>
+    </key>
+    <key type="i" name="group-apps-label-max-width">
+      <default>160</default>
+      <summary>Application title max width</summary>
+      <description>When the applications are ungrouped, this defines the application titles maximum width.</description>
+    </key>
+    <key type="b" name="group-apps-use-fixed-width">
+      <default>true</default>
+      <summary>Use a fixed width for the application titles</summary>
+      <description>The application titles all have the same width, even if their texts are shorter than the maximum width. The maximum width value is used as the fixed width.</description>
+    </key>
+    <key type="b" name="group-apps-underline-unfocused">
+      <default>true</default>
+      <summary>Display running indicators on unfocused applications</summary>
+      <description>When the applications are ungrouped, this defines if running applications should display an indicator.</description>
+    </key>
+    <key type="b" name="group-apps-use-launchers">
+      <default>false</default>
+      <summary>Use favorite icons as application launchers</summary>
+      <description>When the applications are ungrouped, this defines if running applications stay separate from the favorite icons.</description>
+    </key>
+    <key type="s" name="primary-monitor">
+      <default>''</default>
+      <summary>Primary monitor index</summary>
+      <description>Specifies the id of the primary monitor.</description>
+    </key>
+    <key type="b" name="multi-monitors">
+      <default>true</default>
+      <summary>Display panels on all monitors</summary>
+      <description>Specifies if a panel is shown on every monitors</description>
+    </key>
+    <key type="b" name="isolate-monitors">
+      <default>false</default>
+      <summary>Provide monitor isolation</summary>
+      <description>Dash shows only windows from the current monitor</description>
+    </key>
+    <key type="b" name="isolate-monitors-with-single-panel">
+      <default>false</default>
+      <summary>Isolate monitors even with a single panel</summary>
+    </key>
+    <key type="b" name="show-favorites-all-monitors">
+      <default>true</default>
+      <summary>Display the favorites on all monitors</summary>
+      <description>Specifies if every panel should display the favorite applications. If false, the favorite appplications are only displayed on the primary monitor.</description>
+    </key>
+    <key type="b" name="customize-click">
+      <default>true</default>
+      <summary>Customize click behaviour</summary>
+      <description>Customize action on various mouse events</description>
+    </key>
+    <key type="b" name="minimize-shift">
+      <default>true</default>
+      <summary>Minimize on shift+click</summary>
+    </key>
+    <key type="b" name="activate-single-window">
+      <default>true</default>
+      <summary>Activate only one window</summary>
+    </key>
+    <key name="click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction">
+      <default>'CYCLE-MIN'</default>
+      <summary>Action when clicking on a running app</summary>
+      <description>Set the action that is executed when clicking on the icon of a running application</description>
+    </key>
+    <key name="shift-click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction">
+      <default>'MINIMIZE'</default>
+      <summary>Action when shift+clicking on a running app</summary>
+      <description>Set the action that is executed when shift+clicking on the icon of a running application</description>
+    </key>
+    <key name="middle-click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction">
+      <default>'LAUNCH'</default>
+      <summary>Action when clicking on a running app</summary>
+      <description>Set the action that is executed when middle-clicking on the icon of a running application</description>
+    </key>
+    <key name="shift-middle-click-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.clickAction">
+      <default>'LAUNCH'</default>
+      <summary>Action when clicking on a running app</summary>
+      <description>Set the action that is executed when shift+middle-clicking on the icon of a running application</description>
+    </key>
+    <key name="scroll-panel-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.scrollAction">
+      <default>'SWITCH_WORKSPACE'</default>
+      <summary>Action when scrolling over the panel</summary>
+      <description>Set the action that is executed when scrolling over the panel</description>
+    </key>
+    <key type="s" name="context-menu-entries">
+      <default>'
+        [
+          {
+            "title": "Terminal",
+            "cmd": "TERMINALSETTINGS"
+          },
+          {
+            "title": "System monitor",
+            "cmd": "gnome-system-monitor"
+          },
+          {
+            "title": "Files",
+            "cmd": "nautilus"
+          },
+          {
+            "title": "Extensions",
+            "cmd": "gnome-extensions-app"
+          }
+        ]'
+      </default>
+      <summary>User defined context menu entries</summary>
+    </key>
+    <key type="i" name="scroll-panel-delay">
+      <default>0</default>
+      <summary>Delay between panel mouse scroll events</summary>
+      <description>Set the minimum delay between panel mouse scroll events</description>
+    </key>
+    <key type="b" name="scroll-panel-show-ws-popup">
+      <default>true</default>
+      <summary>Show the workspace switch head-up when workspace is changed by scrolling on the panel</summary>
+    </key>
+    <key name="scroll-icon-action" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.scrollAction">
+      <default>'CYCLE_WINDOWS'</default>
+      <summary>Action when scrolling over a running app</summary>
+      <description>Set the action that is executed when scrolling over a running application</description>
+    </key>
+    <key type="i" name="scroll-icon-delay">
+      <default>0</default>
+      <summary>Delay between icon mouse scroll events</summary>
+      <description>Set the minimum delay between icon mouse scroll events</description>
+    </key>
+    <key type="i" name="leave-timeout">
+      <default>100</default>
+      <summary>Icon leave preview timeout</summary>
+      <description>Amount of time to leave preview windows open when the mouse has left the application's icon.</description>
+    </key>
+    <key type="i" name="enter-peek-mode-timeout">
+      <default>500</default>
+      <summary>Enter window peeking mode timeout</summary>
+      <description>Amount of time of inactivity to enter the window peeking mode when the mouse has entered a window preview.</description>
+    </key>
+    <key type="i" name="peek-mode-opacity">
+      <default>40</default>
+      <summary>Window peeking mode opacity</summary>
+      <description>All windows except for the peeked one have their opacity set to the same value.</description>
+    </key>
+    <key type="b" name="preview-middle-click-close">
+      <default>true</default>
+      <summary>Middle click preview to close window</summary>
+      <description>Middle click on the window preview to close that window</description>
+    </key>
+    <key type="b" name="preview-use-custom-opacity">
+      <default>true</default>
+      <summary>Window previews use custom opacity</summary>
+      <description>Window previews background use a different opacity from the panel</description>
+    </key>
+    <key type="i" name="preview-custom-opacity">
+      <default>80</default>
+      <summary>Window previews background opacity</summary>
+      <description>Window previews use this custom background opacity.</description>
+    </key>
+    <key type="i" name="tray-size">
+      <default>0</default>
+      <summary>Tray font size</summary>
+      <description>Set the size of the tray font. (0 for default)</description>
+    </key>
+    <key type="i" name="leftbox-size">
+        <default>0</default>
+        <summary>Leftbox font size</summary>
+        <description>Set the size of the leftBox font. (0 for default)</description>
+    </key>
+    <key type="i" name="global-border-radius">
+        <default>0</default>
+        <summary>Border radius of panel elements</summary>
+    </key>
+    <key type="i" name="appicon-margin">
+        <default>8</default>
+        <summary>App icon margin</summary>
+        <description>Set the margin for application icons in the embedded dash.</description>
+    </key>
+    <key type="i" name="appicon-padding">
+        <default>4</default>
+        <summary>App icon padding</summary>
+        <description>Set the padding for application icons in the embedded dash.</description>
+    </key>
+    <key type="i" name="tray-padding">
+        <default>-1</default>
+        <summary>Tray item padding</summary>
+        <description>Set the size of the tray padding. (-1 for default)</description>
+    </key>
+    <key type="i" name="leftbox-padding">
+        <default>-1</default>
+        <summary>Leftbox item padding</summary>
+        <description>Set the size of the leftBox padding. (-1 for default)</description>
+    </key>
+    <key type="i" name="status-icon-padding">
+        <default>-1</default>
+        <summary>Status icon padding</summary>
+        <description>Set the size of the aggregate (status) menu icon padding. (-1 for default)</description>
+    </key>
+    <key type="b" name="animate-app-switch">
+      <default>true</default>
+      <summary>Animate running indicator when open/closing/switching applications</summary>
+    </key>
+    <key type="b" name="animate-window-launch">
+      <default>true</default>
+      <summary>Animate when new window launched</summary>
+    </key>
+    <key type="b" name="animate-appicon-hover">
+      <default>false</default>
+      <summary>Animate app icon on hover</summary>
+    </key>
+    <key name="animate-appicon-hover-animation-type" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.appIconHoverAnimationType">
+      <default>'SIMPLE'</default>
+      <summary>App icon hover animation type</summary>
+    </key>
+    <key type="a{sd}" name="animate-appicon-hover-animation-convexity">
+      <default>{'RIPPLE':2,'PLANK':1}</default>
+      <summary>App icon hover animation curve convexity (1 is linear, more is convex, less is concave)</summary>
+    </key>
+    <key type="a{su}" name="animate-appicon-hover-animation-duration">
+      <default>{'SIMPLE':160,'RIPPLE':130,'PLANK':100}</default>
+      <summary>App icon hover animation duration in milliseconds</summary>
+    </key>
+    <key type="a{si}" name="animate-appicon-hover-animation-extent">
+      <default>{'RIPPLE':4,'PLANK':4}</default>
+      <summary>App icon hover animation extent (maximum number of animated icons)</summary>
+    </key>
+    <key type="a{si}" name="animate-appicon-hover-animation-rotation">
+      <default>{'SIMPLE':0,'RIPPLE':10,'PLANK':0}</default>
+      <summary>App icon hover animation rotation in degrees</summary>
+    </key>
+    <key type="a{sd}" name="animate-appicon-hover-animation-travel">
+      <default>{'SIMPLE':0.30,'RIPPLE':0.40,'PLANK':0}</default>
+      <summary>App icon hover animation travel translation in relation to the app icon size</summary>
+    </key>
+    <key type="a{sd}" name="animate-appicon-hover-animation-zoom">
+      <default>{'SIMPLE':1,'RIPPLE':1.25,'PLANK':2}</default>
+      <summary>App icon hover animation zoom scale in relation to the app icon size</summary>
+    </key>
+    <key type="b" name="highlight-appicon-hover">
+      <default>true</default>
+      <summary>Highlight app icon on hover</summary>
+    </key>
+    <key type="s" name="highlight-appicon-hover-background-color">
+      <default>"rgba(238, 238, 236, 0.1)"</default>
+      <summary>Highlight color</summary>
+    </key>
+    <key type="s" name="highlight-appicon-pressed-background-color">
+      <default>"rgba(238, 238, 236, 0.18)"</default>
+      <summary>Mouse down highlight color</summary>
+    </key>
+    <key type="i" name="highlight-appicon-hover-border-radius">
+      <default>0</default>
+      <summary>Highlight border radius</summary>
+    </key>
+    <key type="b" name="secondarymenu-contains-appmenu">
+      <default>true</default>
+      <summary>Integrate items from the gnome appmenu into the right click menu</summary>
+    </key>
+    <key type="b" name="secondarymenu-contains-showdetails">
+      <default>false</default>
+      <summary>Display App Details to open Gnome Software from right click menu</summary>
+    </key>
+    <key type="s" name="shortcut-text">
+      <default>"&lt;Super&gt;q"</default>
+      <summary>Keybinding to show the dock and the number overlay.</summary>
+      <description>Behavior depends on hotkeys-show-dock and hotkeys-overlay.</description>
+    </key>
+    <key type="as" name="shortcut">
+      <default><![CDATA[['<Super>q']]]></default>
+      <summary>Keybinding to show the dock and the number overlay.</summary>
+      <description>Behavior depends on hotkeys-show-dock and hotkeys-overlay.</description>
+    </key>
+    <key type="i" name="shortcut-timeout">
+      <default>2000</default>
+      <summary>Timeout to hide the panel after showing the overlay using the shortcut, in seconds</summary>
+    </key>
+    <key type="i" name="overlay-timeout">
+      <default>750</default>
+      <summary>Timeout to hide the dock, in seconds</summary>
+      <description>Sets the time duration before the dock is hidden again.</description>
+    </key>
+    <key name="hotkeys-overlay-combo" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyOverlay">
+      <default>'TEMPORARILY'</default>
+      <summary>Transitivity of the number overlay</summary>
+      <description>You can choose between NEVER, TEMPORARILY and ALWAYS.</description>
+    </key>
+    <key type="b" name="hot-keys">
+      <default>false</default>
+      <summary>Super Hot-Keys</summary>
+      <description>Launch and switch between dash items using Super+(0-9)</description>
+    </key>
+    <key name="hotkey-prefix-text" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyPrefix">
+      <default>'Super'</default>
+      <summary>Prefix to use for hotkeys</summary>
+      <description>You can choose between Super or SuperAlt as the prefix for hotkeys.</description>
+    </key>
+    <key type="b" name="shortcut-overlay-on-secondary">
+      <default>false</default>
+      <summary>Show overlay on secondary monitors</summary>
+    </key>
+    <key type="b" name="shortcut-previews">
+      <default>false</default>
+      <summary>Show window previews</summary>
+      <description>When multiple instances of the application are available, show their window previews</description>
+    </key>
+    <key name="shortcut-num-keys" enum="org.gnome.shell.extensions.pad2ps-dock-beta.panel.hotkeyNumberKeys">
+      <default>'BOTH'</default>
+      <summary>Hotkeys number keys</summary>
+      <description>Which number keys are used for the hotkeys</description>
+    </key>
+    <key name="app-ctrl-hotkey-1" type="as">
+      <default><![CDATA[['<Ctrl><Super>1']]]></default>
+      <summary>Keybinding to launch 1st dash app</summary>
+      <description>
+        Keybinding to launch 1st app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-2" type="as">
+      <default><![CDATA[['<Ctrl><Super>2']]]></default>
+      <summary>Keybinding to launch 2nd dash app</summary>
+      <description>
+        Keybinding to launch 2nd app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-3" type="as">
+      <default><![CDATA[['<Ctrl><Super>3']]]></default>
+      <summary>Keybinding to launch 3rd dash app</summary>
+      <description>
+        Keybinding to launch 3rd app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-4" type="as">
+      <default><![CDATA[['<Ctrl><Super>4']]]></default>
+      <summary>Keybinding to launch 4th dash app</summary>
+      <description>
+        Keybinding to launch 4th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-5" type="as">
+      <default><![CDATA[['<Ctrl><Super>5']]]></default>
+      <summary>Keybinding to launch 5th dash app</summary>
+      <description>
+        Keybinding to launch 5th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-6" type="as">
+      <default><![CDATA[['<Ctrl><Super>6']]]></default>
+      <summary>Keybinding to launch 6th dash app</summary>
+      <description>
+        Keybinding to launch 6th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-7" type="as">
+      <default><![CDATA[['<Ctrl><Super>7']]]></default>
+      <summary>Keybinding to launch 7th dash app</summary>
+      <description>
+        Keybinding to launch 7th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-8" type="as">
+      <default><![CDATA[['<Ctrl><Super>8']]]></default>
+      <summary>Keybinding to launch 8th dash app</summary>
+      <description>
+        Keybinding to launch 8th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-9" type="as">
+      <default><![CDATA[['<Ctrl><Super>9']]]></default>
+      <summary>Keybinding to launch 9th dash app</summary>
+      <description>
+        Keybinding to launch 9th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-10" type="as">
+      <default><![CDATA[['<Ctrl><Super>0']]]></default>
+      <summary>Keybinding to launch 10th dash app</summary>
+      <description>
+        Keybinding to launch 10th app.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-1" type="as">
+      <default><![CDATA[['<Shift><Super>1']]]></default>
+      <summary>Keybinding to trigger 1st dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 1st app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-2" type="as">
+      <default><![CDATA[['<Shift><Super>2']]]></default>
+      <summary>Keybinding to trigger 2nd dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 2nd app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-3" type="as">
+      <default><![CDATA[['<Shift><Super>3']]]></default>
+      <summary>Keybinding to trigger 3rd dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 3rd app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-4" type="as">
+      <default><![CDATA[['<Shift><Super>4']]]></default>
+      <summary>Keybinding to trigger 4th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 4th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-5" type="as">
+      <default><![CDATA[['<Shift><Super>5']]]></default>
+      <summary>Keybinding to trigger 5th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 5th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-6" type="as">
+      <default><![CDATA[['<Shift><Super>6']]]></default>
+      <summary>Keybinding to trigger 6th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 6th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-7" type="as">
+      <default><![CDATA[['<Shift><Super>7']]]></default>
+      <summary>Keybinding to trigger 7th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 7th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-8" type="as">
+      <default><![CDATA[['<Shift><Super>8']]]></default>
+      <summary>Keybinding to trigger 8th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 8th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-9" type="as">
+      <default><![CDATA[['<Shift><Super>9']]]></default>
+      <summary>Keybinding to trigger 9th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 9th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-10" type="as">
+      <default><![CDATA[['<Shift><Super>0']]]></default>
+      <summary>Keybinding to trigger 10th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 10th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-hotkey-1" type="as">
+      <default><![CDATA[['<Super>1']]]></default>
+      <summary>Keybinding to trigger 1st dash app</summary>
+      <description>
+        Keybinding to either show or launch the 1st application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-2" type="as">
+      <default><![CDATA[['<Super>2']]]></default>
+      <summary>Keybinding to trigger 2nd dash app</summary>
+      <description>
+        Keybinding to either show or launch the 2nd application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-3" type="as">
+      <default><![CDATA[['<Super>3']]]></default>
+      <summary>Keybinding to trigger 3rd dash app</summary>
+      <description>
+        Keybinding to either show or launch the 3rd application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-4" type="as">
+      <default><![CDATA[['<Super>4']]]></default>
+      <summary>Keybinding to trigger 4th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 4th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-5" type="as">
+      <default><![CDATA[['<Super>5']]]></default>
+      <summary>Keybinding to trigger 5th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 5th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-6" type="as">
+      <default><![CDATA[['<Super>6']]]></default>
+      <summary>Keybinding to trigger 6th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 6th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-7" type="as">
+      <default><![CDATA[['<Super>7']]]></default>
+      <summary>Keybinding to trigger 7th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 7th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-8" type="as">
+      <default><![CDATA[['<Super>8']]]></default>
+      <summary>Keybinding to trigger 8th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 8th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-9" type="as">
+      <default><![CDATA[['<Super>9']]]></default>
+      <summary>Keybinding to trigger 9th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 9th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-10" type="as">
+      <default><![CDATA[['<Super>0']]]></default>
+      <summary>Keybinding to trigger 10th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 10th application in the dash.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-1" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_1']]]></default>
+      <summary>Keybinding to launch 1st dash app</summary>
+      <description>
+        Keybinding to launch 1st app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-2" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_2']]]></default>
+      <summary>Keybinding to launch 2nd dash app</summary>
+      <description>
+        Keybinding to launch 2nd app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-3" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_3']]]></default>
+      <summary>Keybinding to launch 3rd dash app</summary>
+      <description>
+        Keybinding to launch 3rd app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-4" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_4']]]></default>
+      <summary>Keybinding to launch 4th dash app</summary>
+      <description>
+        Keybinding to launch 4th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-5" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_5']]]></default>
+      <summary>Keybinding to launch 5th dash app</summary>
+      <description>
+        Keybinding to launch 5th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-6" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_6']]]></default>
+      <summary>Keybinding to launch 6th dash app</summary>
+      <description>
+        Keybinding to launch 6th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-7" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_7']]]></default>
+      <summary>Keybinding to launch 7th dash app</summary>
+      <description>
+        Keybinding to launch 7th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-8" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_8']]]></default>
+      <summary>Keybinding to launch 8th dash app</summary>
+      <description>
+        Keybinding to launch 8th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-9" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_9']]]></default>
+      <summary>Keybinding to launch 9th dash app</summary>
+      <description>
+        Keybinding to launch 9th app.
+      </description>
+    </key>
+    <key name="app-ctrl-hotkey-kp-10" type="as">
+      <default><![CDATA[['<Ctrl><Super>KP_0']]]></default>
+      <summary>Keybinding to launch 10th dash app</summary>
+      <description>
+        Keybinding to launch 10th app.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-1" type="as">
+      <default><![CDATA[['<Shift><Super>KP_1']]]></default>
+      <summary>Keybinding to trigger 1st dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 1st app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-2" type="as">
+      <default><![CDATA[['<Shift><Super>KP_2']]]></default>
+      <summary>Keybinding to trigger 2nd dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 2nd app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-3" type="as">
+      <default><![CDATA[['<Shift><Super>KP_3']]]></default>
+      <summary>Keybinding to trigger 3rd dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 3rd app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-4" type="as">
+      <default><![CDATA[['<Shift><Super>KP_4']]]></default>
+      <summary>Keybinding to trigger 4th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 4th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-5" type="as">
+      <default><![CDATA[['<Shift><Super>KP_5']]]></default>
+      <summary>Keybinding to trigger 5th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 5th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-6" type="as">
+      <default><![CDATA[['<Shift><Super>KP_6']]]></default>
+      <summary>Keybinding to trigger 6th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 6th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-7" type="as">
+      <default><![CDATA[['<Shift><Super>KP_7']]]></default>
+      <summary>Keybinding to trigger 7th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 7th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-8" type="as">
+      <default><![CDATA[['<Shift><Super>KP_8']]]></default>
+      <summary>Keybinding to trigger 8th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 8th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-9" type="as">
+      <default><![CDATA[['<Shift><Super>KP_9']]]></default>
+      <summary>Keybinding to trigger 9th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 9th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-shift-hotkey-kp-10" type="as">
+      <default><![CDATA[['<Shift><Super>KP_0']]]></default>
+      <summary>Keybinding to trigger 10th dash app with shift behavior</summary>
+      <description>
+        Keybinding to trigger 10th app with shift behavior.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-1" type="as">
+      <default><![CDATA[['<Super>KP_1']]]></default>
+      <summary>Keybinding to trigger 1st dash app</summary>
+      <description>
+        Keybinding to either show or launch the 1st application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-2" type="as">
+      <default><![CDATA[['<Super>KP_2']]]></default>
+      <summary>Keybinding to trigger 2nd dash app</summary>
+      <description>
+        Keybinding to either show or launch the 2nd application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-3" type="as">
+      <default><![CDATA[['<Super>KP_3']]]></default>
+      <summary>Keybinding to trigger 3rd dash app</summary>
+      <description>
+        Keybinding to either show or launch the 3rd application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-4" type="as">
+      <default><![CDATA[['<Super>KP_4']]]></default>
+      <summary>Keybinding to trigger 4th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 4th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-5" type="as">
+      <default><![CDATA[['<Super>KP_5']]]></default>
+      <summary>Keybinding to trigger 5th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 5th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-6" type="as">
+      <default><![CDATA[['<Super>KP_6']]]></default>
+      <summary>Keybinding to trigger 6th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 6th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-7" type="as">
+      <default><![CDATA[['<Super>KP_7']]]></default>
+      <summary>Keybinding to trigger 7th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 7th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-8" type="as">
+      <default><![CDATA[['<Super>KP_8']]]></default>
+      <summary>Keybinding to trigger 8th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 8th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-9" type="as">
+      <default><![CDATA[['<Super>KP_9']]]></default>
+      <summary>Keybinding to trigger 9th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 9th application in the dash.
+      </description>
+    </key>
+    <key name="app-hotkey-kp-10" type="as">
+      <default><![CDATA[['<Super>KP_0']]]></default>
+      <summary>Keybinding to trigger 10th dash app</summary>
+      <description>
+        Keybinding to either show or launch the 10th application in the dash.
+      </description>
+    </key>
+     <key type="b" name="progress-show-bar">
+      <default>true</default>
+      <summary>Show progress bar on app icon</summary>
+      <description>Whether to show progress bar overlay on app icon, for supported applications.</description>
+    </key>
+    <key type="b" name="progress-show-count">
+      <default>true</default>
+      <summary>Show badge count on app icon</summary>
+      <description>Whether to show badge count overlay on app icon, for supported applications.</description>
+    </key>
+    <key type="s" name="target-prefs-page">
+      <default>''</default>
+      <summary>The preferences page name to display</summary>
+    </key>
+    <key type="b" name="prefs-opened">
+      <default>false</default>
+      <summary>Track if the preferences window is opened</summary>
+    </key>
+    <key type="i" name="extension-version">
+      <default>65</default>
+      <summary>Installed extension version</summary>
+    </key>
+  </schema>
+
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.forcemenulocation'>
+      <value value='0' nick='Off'/>
+      <value value='1' nick='TopCentered'/>
+      <value value='2' nick='TopLeft'/>
+      <value value='3' nick='TopRight'/>
+      <value value='4' nick='BottomCentered'/>
+      <value value='5' nick='BottomLeft'/>
+      <value value='6' nick='BottomRight'/>
+      <value value='7' nick='LeftCentered'/>
+      <value value='8' nick='RightCentered'/>
+      <value value='9' nick='MonitorCentered'/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-position'>
+      <value value="0" nick="Left"/>
+      <value value="1" nick="Center"/>
+      <value value="2" nick="Right"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-click-action'>
+      <value value="0" nick="ArcMenu"/>
+      <value value="1" nick="ContextMenu"/>
+      <value value="2" nick="None"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.raven-position'>
+      <value value="0" nick="Left"/>
+      <value value="1" nick="Right"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-appearance'>
+      <value value="0" nick="Icon"/>
+      <value value="1" nick="Text"/>
+      <value value="2" nick="Icon_Text"/>
+      <value value="3" nick="Text_Icon"/>
+      <value value="4" nick="None"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.avatar-style'>
+      <value value="0" nick="Round"/>
+      <value value="1" nick="Square"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view'>
+      <value value="0" nick="Pinned_Apps"/>
+      <value value="1" nick="Categories_List"/>
+      <value value="2" nick="Frequent_Apps"/>
+      <value value="3" nick="All_Programs"/>
+      <value value="4" nick="Pinned_And_Frequent_Apps"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.all-apps-button-action'>
+      <value value="0" nick="Categories_List"/>
+      <value value="1" nick="All_Programs"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-tognee'>
+      <value value="0" nick="Categories_List"/>
+      <value value="1" nick="All_Programs"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-redmond'>
+      <value value="0" nick="All_Programs"/>
+      <value value="1" nick="Pinned_Apps"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-az'>
+      <value value="0" nick="Pinned_Apps"/>
+      <value value="1" nick="Frequent Apps"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-runner'>
+      <value value="0" nick="Default"/>
+      <value value="1" nick="Pinned_Apps"/>
+      <value value="2" nick="Frequent Apps"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.runner-position'>
+      <value value="0" nick="Top"/>
+      <value value="1" nick="Centered"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.search-display-style'>
+      <value value="0" nick="List"/>
+      <value value="1" nick="Grid"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.searchbar-location'>
+      <value value="0" nick="Bottom"/>
+      <value value="1" nick="Top"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menuitem-location'>
+      <value value="0" nick="Bottom"/>
+      <value value="1" nick="Top"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.power-display-style'>
+      <value value="0" nick="Default"/>
+      <value value="1" nick="In_Line"/>
+      <value value="2" nick="Menu"/>
+  </enum>
+  <enum id='org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-item-icon-style'>
+      <value value="0" nick="Full_Color"/>
+      <value value="1" nick="Symbolic"/>
+  </enum>
+
+  <schema id="org.gnome.shell.extensions.pad2ps-dock-beta.menu.pinned-apps-folders">
+    <key name="pinned-apps" type="aa{ss}">
+      <default>[]</default>
+      <summary>Pinned Apps in the folder</summary>
+    </key>
+  </schema>
+
+  <schema path="/org/gnome/shell/extensions/pad2ps-dock-beta/menu/" id="org.gnome.shell.extensions.pad2ps-dock-beta.menu">
+    <key type="i" name="update-notifier-project-version">
+      <default>0</default>
+      <summary>The project version of when an update notification was shown</summary>
+    </key>
+    <key type="b" name="update-notifier-enabled">
+      <default>true</default>
+      <summary>Enable/Disable the update notifications</summary>
+    </key>
+    <key type="i" name="menu-position-alignment">
+      <default>50</default>
+      <summary>Menu position alignment</summary>
+    </key>
+    <key type='s' name="menu-layout">
+      <default>'redmond'</default>
+      <summary>Menu layout</summary>
+      <choices>
+        <choice value='11'/>
+        <choice value='arcmenu'/>
+        <choice value='az'/>
+        <choice value='brisk'/>
+        <choice value='budgie'/>
+        <choice value='chromebook'/>
+        <choice value='elementary'/>
+        <choice value='enterprise'/>
+        <choice value='gnome-menu'/>
+        <choice value='gnome-overview'/>
+        <choice value='insider'/>
+        <choice value='mint'/>
+        <choice value='plasma'/>
+        <choice value='pop'/>
+        <choice value='raven'/>
+        <choice value='redmond'/>
+        <choice value='runner'/>
+        <choice value='sleek'/>
+        <choice value='tognee'/>
+        <choice value='unity'/>
+        <choice value='whisker'/>
+        <choice value='windows'/>
+        <choice value='zest'/>
+      </choices>
+    </key>
+    <!-- #region Override Menu Theme -->
+    <key type="b" name="override-menu-theme">
+      <default>false</default>
+      <summary>Override ArcMenu theme</summary>
+    </key>
+    <key type="s" name="menu-background-color">
+      <default>"rgba(48,48,49,0.98)"</default>
+      <summary>ArcMenu background color. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="s" name="menu-foreground-color">
+      <default>"rgb(223,223,223)"</default>
+      <summary>ArcMenu foreground color. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="s" name="menu-border-color">
+      <default>"rgb(60,60,60)"</default>
+      <summary>ArcMenu border color. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="i" name="menu-border-width">
+      <default>1</default>
+      <summary>ArcMenu border width. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="i" name="menu-border-radius">
+      <default>14</default>
+      <summary>ArcMenu border radius. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="i" name="menu-font-size">
+      <default>11</default>
+      <summary>ArcMenu font size. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="s" name="menu-separator-color">
+      <default>"rgba(255,255,255,0.1)"</default>
+      <summary>ArcMenu separator color. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="s" name="menu-item-hover-bg-color">
+      <default>"rgb(21,83,158)"</default>
+      <summary>ArcMenu menu item hover bg color. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="s" name="menu-item-hover-fg-color">
+      <default>"rgb(255,255,255)"</default>
+      <summary>ArcMenu menu item hover fg color. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="s" name="menu-item-active-bg-color">
+      <default>"rgb(25,98,163)"</default>
+      <summary>ArcMenu menu item active bg color. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <key type="s" name="menu-item-active-fg-color">
+      <default>"rgb(255,255,255)"</default>
+      <summary>ArcMenu menu item active fg color. Active when 'override-menu-theme' enabled.</summary>
+    </key>
+    <!-- #endregion -->
+    <!-- #region Menu Button Customization -->
+    <key type="(bs)" name="menu-button-fg-color">
+      <default>(false, "rgb(242,242,242)")</default>
+      <summary>ArcMenu menu button fg color.</summary>
+    </key>
+    <key type="(bs)" name="menu-button-bg-color">
+      <default>(false, "rgba(242,242,242,0.2)")</default>
+      <summary>ArcMenu menu button bg color.</summary>
+    </key>
+    <key type="(bi)" name="menu-button-border-radius">
+      <default>(false, 20)</default>
+      <summary>ArcMenu menu button border radius.</summary>
+    </key>
+    <key type="(bi)" name="menu-button-border-width">
+      <default>(false, 3)</default>
+      <summary>ArcMenu menu button border radius.</summary>
+    </key>
+    <key type="(bs)" name="menu-button-border-color">
+      <default>(false, "transparent")</default>
+      <summary>ArcMenu menu button hover bg color.</summary>
+    </key>
+    <key type="(bs)" name="menu-button-hover-bg-color">
+      <default>(false, "rgba(242,242,242,0.15)")</default>
+      <summary>ArcMenu menu button hover bg color.</summary>
+    </key>
+    <key type="(bs)" name="menu-button-hover-fg-color">
+      <default>(false, "rgb(242,242,242)")</default>
+      <summary>ArcMenu menu button hover fg color.</summary>
+    </key>
+    <key type="(bs)" name="menu-button-active-bg-color">
+      <default>(false, "rgba(242,242,242,0.2)")</default>
+      <summary>ArcMenu menu button active bg color.</summary>
+    </key>
+    <key type="(bs)" name="menu-button-active-fg-color">
+      <default>(false, "rgb(242,242,242)")</default>
+      <summary>ArcMenu menu button active fg color.</summary>
+    </key>
+    <!-- #endregion -->
+    <key name="menu-themes" type="aas">
+    <!--Order of elements in a theme:
+        [Theme Name, menuBGColor, menuFGColor, menuBorderColor, menuBorderWidth, menuBorderRadius,
+          menuFontSize, menuSeparatorColor, itemHoverBGColor, itemHoverFGColor, itemActiveBGColor, itemActiveFGColor]-->
+      <default>[['ArcMenu Style', 'rgba(48,48,49,0.98)', 'rgb(223,223,223)', 'rgb(60,60,60)', '1', '14', '11',
+                    'rgba(255,255,255,0.1)', 'rgb(21,83,158)', 'rgb(255,255,255)', 'rgb(25,98,163)', 'rgb(255,255,255)'],
+                ['Simply Dark', 'rgba(28,28,28,0.98)', 'rgb(211,218,227)', 'rgb(63,62,64)', '1', '14', '11',
+                    'rgb(63,62,64)', 'rgba(238,238,236,0.08)', 'rgb(255,255,255)', 'rgba(228,228,226,0.15)', 'rgb(255,255,255)'],
+                ['Dark Blue', 'rgb(30,37,41)', 'rgb(189,230,251)', 'rgb(41,50,55)', '1', '14', '11',
+                    'rgba(99,99,98,0.56)', 'rgba(189,230,251,0.08)', 'rgb(189,230,251)', 'rgba(189,230,251,0.15)', 'rgb(189,230,251)'],
+                ['Light Blue', 'rgb(245,247,250)', 'rgb(18,51,84)', 'rgba(18,51,84,0.2)', '1', '14', '11',
+                    'rgba(18,51,84,0.15)', 'rgba(18,51,84,0.08)', 'rgb(18,51,84)', 'rgba(18,51,84,0.15)', 'rgb(18,51,84)']]</default>
+      <summary>List of color-themes</summary>
+    </key>
+    <key type="(bi)" name="menu-arrow-rise">
+      <default>(false, 6)</default>
+      <summary>ArcMenu distance from panel and screen edge.</summary>
+    </key>
+    <key name="force-menu-location" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.forcemenulocation">
+      <default>'Off'</default>
+      <summary>Force the menu to a specific location</summary>
+    </key>
+    <key type="i" name="settings-width">
+      <default>750</default>
+      <summary>ArcMenu Settings Width</summary>
+    </key>
+    <key type="i" name="settings-height">
+      <default>800</default>
+      <summary>ArcMenu Settings Height</summary>
+    </key>
+    <key name="raven-search-display-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.search-display-style">
+      <default>'Grid'</default>
+      <summary>Raven Layout Search Display Style</summary>
+    </key>
+    <key name="raven-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.raven-position">
+      <default>'Left'</default>
+      <summary>Raven layout position. 'Left' or 'Right' side of screen</summary>
+    </key>
+    <key type="b" name="enable-weather-widget-raven">
+      <default>true</default>
+      <summary>Enable Weather Widget raven layout</summary>
+    </key>
+    <key type="b" name="enable-clock-widget-raven">
+      <default>true</default>
+      <summary>Enable Clocks Widget raven layout</summary>
+    </key>
+    <key type="b" name="enable-weather-widget-unity">
+      <default>false</default>
+      <summary>Enable Weather Widget Unity layout</summary>
+    </key>
+    <key type="b" name="enable-clock-widget-unity">
+      <default>false</default>
+      <summary>Enable Clocks Widget Unity layout</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-item-icon-style" name="icon-style-categories">
+      <default>'Symbolic'</default>
+      <summary>Categories icon style. Full_Color or Symbolic</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-item-icon-style" name="icon-style-shortcuts">
+      <default>'Symbolic'</default>
+      <summary>Shortcuts icon style. Full_Color or Symbolic</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-item-icon-style" name="icon-style-buttons">
+      <default>'Symbolic'</default>
+      <summary>Buttons icon style. Full_Color or Symbolic</summary>
+    </key>
+    <key type="b" name="scrollview-fade-effect">
+      <default>true</default>
+      <summary>Enable the fade effect on scrollviews</summary>
+    </key>
+    <key type="b" name="scrollbars-visible">
+      <default>true</default>
+      <summary>Show/hide scrollbars on scrollviews</summary>
+    </key>
+    <key type="b" name="scrollbars-overlay">
+      <default>true</default>
+      <summary>Enable/disable overlay scrollbars</summary>
+    </key>
+    <key type="b" name="apps-show-extra-details">
+      <default>false</default>
+      <summary>Show a larger icon and extra app details</summary>
+    </key>
+    <key type="b" name="apps-show-generic-names">
+      <default>false</default>
+      <summary>Show generic application names</summary>
+      <description>Show GenericName instead of Name. Falls back to Name if GenericName is unavailable.</description>
+    </key>
+    <key type="b" name="search-hidden">
+      <default>false</default>
+      <summary>Hide search entry in ArcMenu. Search entry will be hidden when empty.</summary>
+    </key>
+    <key type="i" name="max-search-results">
+      <default>5</default>
+      <summary>The amount of search results to display.</summary>
+    </key>
+    <key type="b" name="highlight-search-result-terms">
+      <default>false</default>
+      <summary>Highlight search results terms</summary>
+    </key>
+    <key type="b" name="show-search-result-details">
+      <default>false</default>
+      <summary>Show search result description label</summary>
+    </key>
+    <key type="b" name="search-provider-open-windows">
+      <default>false</default>
+      <summary>Show custom search provider - open windows</summary>
+    </key>
+    <key type="b" name="search-provider-recent-files">
+      <default>false</default>
+      <summary>Show custom search provider - recent files</summary>
+    </key>
+    <key type="(bi)" name="search-entry-border-radius">
+      <default>(true, 25)</default>
+      <summary>Search entry border radius</summary>
+    </key>
+    <key type="b" name="show-hidden-recent-files">
+      <default>false</default>
+      <summary>Show hidden recent files</summary>
+    </key>
+    <key type="b" name="activate-on-hover">
+      <default>false</default>
+      <summary>Activate Categories on Hover</summary>
+    </key>
+    <key type="b" name="show-recently-installed-apps">
+      <default>true</default>
+      <summary>Recently installed apps</summary>
+    </key>
+    <key type="b" name="show-tooltips">
+      <default>true</default>
+      <summary>Tooltips</summary>
+    </key>
+    <key type="b" name="show-category-sub-menus">
+      <default>false</default>
+      <summary>Show category sub menus.</summary>
+    </key>
+    <key type="b" name="group-apps-alphabetically-list-layouts">
+      <default>true</default>
+      <summary>Group Apps Alphabetically. For "All Apps" sections on list layouts</summary>
+    </key>
+    <key type="b" name="group-apps-alphabetically-grid-layouts">
+      <default>false</default>
+      <summary>Group Apps Alphabetically. For "All Apps" sections on grid layouts</summary>
+    </key>
+    <key type="b" name="multi-lined-labels">
+      <default>true</default>
+      <summary>Multi-lined labels for large icon application grid layouts</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view" name="default-menu-view">
+      <default>'Pinned_Apps'</default>
+      <summary>Set ArcMenu Layout Default View</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-click-action" name="menu-button-left-click-action">
+      <default>'ArcMenu'</default>
+      <summary>Left Click Action on the Menu Button</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-click-action" name="menu-button-right-click-action">
+      <default>'ContextMenu'</default>
+      <summary>Right Click Action on the Menu Button</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-click-action" name="menu-button-middle-click-action">
+      <default>'ArcMenu'</default>
+      <summary>Middle Click Action on the Menu Button</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-tognee" name="default-menu-view-tognee">
+      <default>'Categories_List'</default>
+      <summary>Set Tognee Layout Default View</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-redmond" name="default-menu-view-redmond">
+      <default>'All_Programs'</default>
+      <summary>Set Redmond Layout Default View</summary>
+    </key>
+    <key type="b" name="enable-unity-homescreen">
+      <default>true</default>
+      <summary>Set Unity layout to display "Home Screen" as default</summary>
+    </key>
+    <key type="b" name="show-user-avatar">
+      <default>true</default>
+      <summary>Show the user avatar icon from the menu</summary>
+    </key>
+    <key type="b" name="enable-activities-shortcut">
+      <default>false</default>
+      <summary>Enable an Activitities Overview Shortcut</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.searchbar-location" name="searchbar-default-bottom-location">
+      <default>'Bottom'</default>
+      <summary>Searchbar location for layouts with default searchbar on bottom</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.searchbar-location" name="searchbar-default-top-location">
+      <default>'Top'</default>
+      <summary>Searchbar location for layouts with default searchbar on top</summary>
+    </key>
+    <key type="b" name="enable-horizontal-flip">
+      <default>false</default>
+      <summary>Flip menu horizontally</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.all-apps-button-action" name="all-apps-button-action">
+      <default>'Categories_List'</default>
+      <summary>ArcMenu layout - 'All Apps' button action</summary>
+    </key>
+    <key type="b" name="windows-show-frequent-apps">
+      <default>true</default>
+      <summary>Windows layout - show frequent apps</summary>
+    </key>
+    <key type="b" name="windows-show-pinned-apps">
+      <default>true</default>
+      <summary>Windows layout - show pinned apps</summary>
+    </key>
+    <key type="b" name="gnome-dash-show-applications">
+      <default>false</default>
+      <summary>GNOME Dash Layout - Show Applications</summary>
+    </key>
+    <key type="b" name="plasma-enable-hover">
+      <default>true</default>
+      <summary>Plasma Menu Hover to activate item</summary>
+    </key>
+    <key type="b" name="runner-show-settings-button">
+      <default>true</default>
+      <summary>Runner layout - show settings button</summary>
+    </key>
+    <key type="i" name="runner-menu-height">
+      <default>400</default>
+      <summary>Runner layout - menu height</summary>
+    </key>
+    <key type="b" name="runner-menu-height-static">
+      <default>false</default>
+      <summary>Runner layout - menu height will not grow with search results, rather always stay the set 'runner-menu-height'</summary>
+    </key>
+    <key type="i" name="runner-menu-width">
+      <default>500</default>
+      <summary>Runner layout - menu width</summary>
+    </key>
+    <key type="i" name="runner-font-size">
+      <default>0</default>
+      <summary>Runner layout - font size</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.searchbar-location" name="runner-searchbar-location">
+      <default>'Top'</default>
+      <summary>Searchbar location for runner layout</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-runner" name="default-menu-view-runner">
+      <default>'Default'</default>
+      <summary>Set Runner Layout Default View</summary>
+    </key>
+    <key type="b" name="eleven-show-frequent-apps">
+      <default>true</default>
+      <summary>Eleven Layout - show frequent apps</summary>
+    </key>
+    <key type="b" name="vert-separator">
+      <default>false</default>
+      <summary>Enable a vertical separator</summary>
+    </key>
+    <key type="i" name="menu-height">
+      <default>600</default>
+      <summary>Menu Height</summary>
+    </key>
+    <key type="i" name="menu-width-adjustment">
+      <default>0</default>
+      <summary>Menu Width Adjustement.</summary>
+    </key>
+    <key type="i" name="left-panel-width">
+      <default>290</default>
+      <summary>Menu width</summary>
+    </key>
+    <key type="i" name="right-panel-width">
+      <default>205</default>
+      <summary>Right Panel width</summary>
+    </key>
+    <key type="b" name="show-external-devices">
+      <default>false</default>
+      <summary>Show External Devices</summary>
+    </key>
+    <key type="b" name="show-bookmarks">
+      <default>false</default>
+      <summary>Show Bookmarks</summary>
+    </key>
+    <key name="power-options" type="a(ib)">
+      <default>[(0, true), (1, true), (2, true), (3, true), (4, false), (5, false), (6, false), (7, false)]</default>
+      <summary>Power Options</summary>
+    </key>
+    <key name="power-display-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.power-display-style">
+      <default>'Default'</default>
+      <summary>Display type for power options</summary>
+    </key>
+    <key type="b" name="multi-monitor">
+      <default>true</default>
+      <summary>Display the menu button on all monitors</summary>
+    </key>
+    <key type="b" name="show-activities-button">
+      <default>false</default>
+      <summary>Show/Hide Activities Button in panel</summary>
+    </key>
+    <key name="arcmenu-hotkey" type="as">
+      <default>['Super_L']</default>
+      <summary>Keybind to open ArcMenu</summary>
+    </key>
+    <key name="arcmenu-hotkey-overlay-key-enabled" type="b">
+      <default>true</default>
+      <summary>Override the overlay-key for ArcMenu hotkey</summary>
+    </key>
+    <key name="runner-hotkey" type="as">
+      <default>[]</default>
+      <summary>Keybind to open standalone runner menu. Setting a keybind enables the standalone runner menu.</summary>
+    </key>
+    <key name="runner-hotkey-overlay-key-enabled" type="b">
+      <default>false</default>
+      <summary>Override the overlay-key for the Standalone Runner hotkey</summary>
+    </key>
+    <key type="b" name="hotkey-open-primary-monitor">
+      <default>false</default>
+      <summary>Show ArcMenu on primary monitor when using hotkey</summary>
+    </key>
+    <key type="b" name="runner-hotkey-open-primary-monitor">
+      <default>false</default>
+      <summary>Show standalone Runner menu on primary monitor when using hotkey</summary>
+    </key>
+    <key name="position-in-panel" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-position">
+      <default>'Center'</default>
+      <summary>The menu position in the panel</summary>
+    </key>
+    <key name="runner-position" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.runner-position">
+      <default>'Top'</default>
+      <summary>Runner Menu Position</summary>
+    </key>
+    <key name="runner-search-display-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.search-display-style">
+      <default>'List'</default>
+      <summary>Runner Search Display Style</summary>
+    </key>
+    <key name="menu-button-appearance" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menu-button-appearance">
+      <default>'Icon'</default>
+      <summary>Appearance of the menu button.</summary>
+    </key>
+      <key name="avatar-style" enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.avatar-style">
+      <default>'Round'</default>
+      <summary>Appearance of the avatar icon.</summary>
+    </key>
+    <!-- #region Icon Sizes -->
+    <key type="i" name="icon-size-apps">
+      <default>-1</default>
+      <summary>Icon size of application menu items.</summary>
+      <description>-1 uses the layout default. Any positive value sets the icon size in pixels.</description>
+    </key>
+    <key type="i" name="icon-size-shortcuts">
+      <default>-1</default>
+      <summary>Icon size of shortcut menu items.</summary>
+      <description>-1 uses the layout default. Any positive value sets the icon size in pixels.</description>
+    </key>
+    <key type="i" name="icon-size-categories">
+      <default>-1</default>
+      <summary>Icon size of category menu items.</summary>
+      <description>-1 uses the layout default. 0 hides the icon. Any positive value sets the icon size in pixels.</description>
+    </key>
+    <key type="i" name="icon-size-buttons">
+      <default>-1</default>
+      <summary>Icon size of button menu items.</summary>
+      <description>-1 uses the layout default. Any positive value sets the icon size in pixels.</description>
+    </key>
+    <key type="i" name="icon-size-misc">
+      <default>-1</default>
+      <summary>Icon size of search and navigation icons.</summary>
+      <description>-1 uses the layout default. Any positive value sets the icon size in pixels.</description>
+    </key>
+    <key name="icon-size-grid" type="a{si}">
+      <default>{'width': -1, 'height': -1, 'size': -1}</default>
+      <summary>Icon size of application grid items.</summary>
+      <description>Dictionary with keys 'width', 'height', 'size'. -1 uses the layout default. Any positive value sets the size in pixels.</description>
+    </key>
+    <!-- #endregion -->
+    <key type="b" name="dash-to-panel-standalone">
+      <default>false</default>
+      <summary>Force placement of ArcMenu on GNOME top panel.</summary>
+    </key>
+    <key type="b" name="hide-overview-on-startup">
+      <default>false</default>
+      <summary>Hide overview on startup</summary>
+    </key>
+    <key type="b" name="hide-overview-on-arcmenu-open">
+      <default>false</default>
+      <summary>Hide overview when ArcMenu opens</summary>
+    </key>
+    <key type="b" name="activate-on-launch">
+      <default>false</default>
+      <summary>Activate existing window instead of opening new one on application launch.</summary>
+    </key>
+    <key type="b" name="keep-open-on-ctrl-click">
+      <default>true</default>
+      <summary>Keep ArcMenu open when activating an item with Ctrl pressed.</summary>
+    </key>
+    <key type="s" name="menu-button-text">
+      <default>'Apps'</default>
+      <summary>Text of the menu button.</summary>
+    </key>
+    <key type="s" name="menu-button-icon">
+      <default>'resource:///org/gnome/shell/extensions/pad2ps-dock-beta/icons/pad2ps-dock-beta.svg'</default>
+      <summary>ArcMenu button icon</summary>
+      <description>
+        Can be a file path, a resource:/// URI (for bundled icons), or a symbolic icon name.
+        Bundled icons can be referenced via resource:/// - see data/resources.gresource.xml
+      </description>
+    </key>
+    <key type="i" name="menu-button-icon-size">
+      <default>40</default>
+      <summary>Size of the menu buton icon.</summary>
+    </key>
+    <key type="i" name="menu-button-padding">
+      <default>-1</default>
+      <summary>Menu Button Padding.</summary>
+    </key>
+    <key type="i" name="menu-button-position-offset">
+      <default>0</default>
+      <summary>Menu button position offset for main panel</summary>
+    </key>
+    <key name="extra-categories" type="a(ib)">
+      <default>[(3, true), (2, true), (0, false), (1, false), (4, false)]</default>
+      <summary>Array of extra categories. See Constants.js - Categories</summary>
+    </key>
+    <key name="arcmenu-extra-categories-links" type="a(ib)">
+      <default>[(0, false), (1, false), (2, false), (3, false), (4, false)]</default>
+      <summary>Array of extra categories links for ArcMenu layout. See Constants.js - Categories</summary>
+    </key>
+    <key type="i" name="arcmenu-layout-max-frequent-apps">
+      <default>8</default>
+      <summary>The max frequent apps to show when default view set to Pinned And Frequent Apps</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.menuitem-location" name="arcmenu-extra-categories-links-location">
+      <default>'Bottom'</default>
+      <summary>Display extra categories quick links on ArcMenu Layout home page</summary>
+    </key>
+    <key name="recently-installed-apps" type="as">
+      <default>[]</default>
+      <summary>List of recently installed apps</summary>
+    </key>
+    <key type="i" name="sleek-layout-panel-width">
+      <default>225</default>
+      <summary>Sleek layout extra shortcuts panel width.</summary>
+    </key>
+      <key type="i" name="zest-layout-panel-width">
+      <default>225</default>
+      <summary>Zest layout extra shortcuts panel width.</summary>
+    </key>
+    <key type="b" name="az-layout-merge-panels">
+      <default>false</default>
+      <summary>AZ Layout - Merge the top and bottom panel into one.</summary>
+    </key>
+    <key type="i" name="az-layout-max-frequent-apps">
+      <default>20</default>
+      <summary>AZ Layout - max frequent apps to show when 'default-menu-view-az' set to 'Frequent_Apps'</summary>
+    </key>
+    <key enum="org.gnome.shell.extensions.pad2ps-dock-beta.menu.default-menu-view-az" name="default-menu-view-az">
+      <default>'Pinned_Apps'</default>
+      <summary>Set AZ Layout Default View</summary>
+    </key>
+    <child name='pinned-apps-folders' schema='org.gnome.shell.extensions.pad2ps-dock-beta.menu.pinned-apps-folders'/>
+    <key name="pinned-apps" type="aa{ss}">
+      <default> 
+        [
+          {'id': 'firefox.desktop'}, 
+          {'id': 'org.gnome.Nautilus.desktop'}, 
+          {'id': 'org.gnome.Terminal.desktop'},
+          {'id': 'gnome-extensions prefs arcmenu@arcmenu.com', 'name': 'ArcMenu Settings', 'icon': 'ArcMenu_ArcMenuIcon'}
+        ] 
+      </default>
+      <summary>Pinned Apps</summary>
+    </key>
+    <key name="directory-shortcuts" type="aa{ss}">
+      <default>
+        [
+          {'id': 'ArcMenu_Home', 'name': 'Home', 'icon': 'ArcMenu_Home'},
+          {'id': 'ArcMenu_Documents', 'name': 'Documents', 'icon': 'ArcMenu_Documents'},
+          {'id': 'ArcMenu_Downloads', 'name': 'Downloads', 'icon': 'ArcMenu_Downloads'},
+          {'id': 'ArcMenu_Music', 'name': 'Music', 'icon': 'ArcMenu_Music'},
+          {'id': 'ArcMenu_Pictures', 'name': 'Pictures', 'icon': 'ArcMenu_Pictures'},
+          {'id': 'ArcMenu_Videos', 'name': 'Videos', 'icon': 'ArcMenu_Videos'}
+        ]
+      </default>
+      <summary>Array of directory shortcuts data.</summary>
+    </key>
+    <key name="application-shortcuts" type="aa{ss}">
+      <default>
+        [
+          {'id': 'ArcMenu_Software', 'name': 'Software'},
+          {'id': 'org.gnome.Settings.desktop'},
+          {'id': 'org.gnome.tweaks.desktop'},
+          {'id': 'org.gnome.Terminal.desktop'},
+          {'id': 'ArcMenu_ActivitiesOverview', 'name': 'Activities Overview', 'icon': 'view-fullscreen-symbolic'}
+        ]
+      </default>
+      <summary>Array of application shortcuts data.</summary>
+    </key>
+    <key name="az-layout-extra-shortcuts" type="aa{ss}">
+      <default>
+        [
+          {'id': 'org.gnome.Nautilus.desktop'},
+          {'id': 'org.gnome.Terminal.desktop'},
+          {'id': 'org.gnome.Settings.desktop'}
+        ]
+      </default>
+      <summary>'AZ' layout extra shortcuts</summary>
+    </key>
+    <key name="brisk-layout-extra-shortcuts" type="aa{ss}">
+      <default>
+        [ 
+          {'id': 'ArcMenu_Software', 'name': 'Software'},
+          {'id': 'org.gnome.Settings.desktop'}
+        ]
+      </default>
+      <summary>'Brisk' layout extra shortcuts</summary>
+    </key>
+    <key name="eleven-layout-extra-shortcuts" type="aa{ss}">
+      <default>
+        [
+          {'id': 'org.gnome.Nautilus.desktop'},
+          {'id': 'org.gnome.Terminal.desktop'},
+          {'id': 'org.gnome.Settings.desktop'}
+        ]
+      </default>
+      <summary>'11' layout extra shortcuts</summary>
+    </key>
+    <key name="insider-layout-extra-shortcuts" type="aa{ss}">
+      <default>
+        [
+          {'id': 'org.gnome.Nautilus.desktop'},
+          {'id': 'org.gnome.Terminal.desktop'},
+          {'id': 'org.gnome.Settings.desktop'}
+        ]
+      </default>
+      <summary>'Insider' layout extra shortcuts</summary>
+    </key>
+    <key name="mint-layout-extra-shortcuts" type="aa{ss}">
+      <default>
+        [ 
+          {'id': 'firefox.desktop'},
+          {'id': 'org.gnome.Terminal.desktop'},
+          {'id': 'org.gnome.Settings.desktop'},
+          {'id': 'ArcMenu_Software', 'name': 'Software'},
+          {'id': 'org.gnome.Nautilus.desktop'},
+          {'id': 'ArcMenu_Separator', 'name': 'Separator', 'icon': 'list-remove-symbolic'},
+          {'id': 'ArcMenu_LogOut', 'name': 'Log Out...', 'icon': 'system-log-out-symbolic'},
+          {'id': 'ArcMenu_Lock', 'name': 'Lock', 'icon': 'changes-prevent-symbolic'},
+          {'id': 'ArcMenu_PowerOff', 'name': 'Power Off...', 'icon': 'system-shutdown-symbolic'}
+        ]
+      </default>
+      <summary>'Mint' layout extra shortcuts</summary>
+    </key>
+    <key name="sleek-layout-extra-shortcuts" type="aa{ss}">
+      <default>
+        [
+          {'id': 'ArcMenu_Home', 'name': 'Home', 'icon': 'ArcMenu_Home'},
+          {'id': 'ArcMenu_Documents', 'name': 'Documents', 'icon': 'ArcMenu_Documents'},
+          {'id': 'ArcMenu_Downloads', 'name': 'Downloads', 'icon': 'ArcMenu_Downloads'},
+          {'id': 'ArcMenu_Music', 'name': 'Music', 'icon': 'ArcMenu_Music'},
+          {'id': 'ArcMenu_Pictures', 'name': 'Pictures', 'icon': 'ArcMenu_Pictures'},
+          {'id': 'ArcMenu_Software', 'name': 'Software'},
+          {'id': 'org.gnome.Settings.desktop'},
+          {'id': 'org.gnome.Terminal.desktop'}
+        ]
+      </default>
+      <summary>'Sleek' layout extra shortcuts</summary>
+    </key>
+      <key name="zest-layout-extra-shortcuts" type="aa{ss}">
+      <default>
+        [
+          {'id': 'ArcMenu_Home', 'name': 'Home', 'icon': 'ArcMenu_Home'},
+          {'id': 'ArcMenu_Documents', 'name': 'Documents', 'icon': 'ArcMenu_Documents'},
+          {'id': 'ArcMenu_Downloads', 'name': 'Downloads', 'icon': 'ArcMenu_Downloads'},
+          {'id': 'ArcMenu_Music', 'name': 'Music', 'icon': 'ArcMenu_Music'},
+          {'id': 'ArcMenu_Pictures', 'name': 'Pictures', 'icon': 'ArcMenu_Pictures'},
+          {'id': 'ArcMenu_Software', 'name': 'Software'},
+          {'id': 'org.gnome.Settings.desktop'},
+          {'id': 'org.gnome.Terminal.desktop'}
+        ]
+      </default>
+      <summary>'Zest' layout extra shortcuts</summary>
+    </key>
+    <key name="unity-layout-extra-shortcuts" type="aa{ss}">
+      <default>
+        [
+          {'id': 'ArcMenu_Home', 'name': 'Home', 'icon': 'ArcMenu_Home'},
+          {'id': 'ArcMenu_Documents', 'name': 'Documents', 'icon': 'ArcMenu_Documents'},
+          {'id': 'ArcMenu_Downloads', 'name': 'Downloads', 'icon': 'ArcMenu_Downloads'},
+          {'id': 'ArcMenu_Software', 'name': 'Software'},
+          {'id': 'org.gnome.Nautilus.desktop'},
+          {'id': 'ArcMenu_Separator', 'name': 'Separator', 'icon': 'list-remove-symbolic'},
+          {'id': 'ArcMenu_LogOut', 'name': 'Log Out...', 'icon': 'system-log-out-symbolic'},
+          {'id': 'ArcMenu_Lock', 'name': 'Lock', 'icon': 'changes-prevent-symbolic'},
+          {'id': 'ArcMenu_PowerOff', 'name': 'Power Off...', 'icon': 'system-shutdown-symbolic'}
+        ]
+      </default>
+      <summary>'Unity' layout extra shortcuts</summary>
+    </key>
+    <key name="windows-layout-extra-shortcuts" type="aa{ss}">
+      <default>
+        [
+          {'id': 'org.gnome.Nautilus.desktop'},
+          {'id': 'org.gnome.Terminal.desktop'},
+          {'id': 'org.gnome.Settings.desktop'}
+        ]
+      </default>
+      <summary>'Windows' layout extra shortcuts</summary>
+    </key>
+    <key name="context-menu-items" type="aa{ss}">
+      <default>
+        [
+          {'id': 'org.gnome.Extensions.desktop'},
+          {'id': 'ArcMenu_Settings', 'name': 'ArcMenu Settings', 'icon': 'ArcMenu_ArcMenuIcon'},
+          {'id': 'ArcMenu_PanelExtensionSettings', 'name': 'Panel Extension Settings', 'icon': 'application-x-addon-symbolic'},
+          {'id': 'ArcMenu_Separator', 'name': 'Separator', 'icon': 'list-remove-symbolic'},
+          {'id': 'ArcMenu_PowerOptions', 'name': 'Power Options', 'icon': 'system-shutdown-symbolic'},
+          {'id': 'ArcMenu_ActivitiesOverview', 'name': 'Activities Overview', 'icon': 'view-fullscreen-symbolic'},
+          {'id': 'ArcMenu_ShowDesktop', 'name': 'Show Desktop', 'icon': 'computer-symbolic'}
+        ]
+      </default>
+      <summary>Context menu shortcut items</summary>
+    </key>
+    <key name="pop-folders-data" type="a{ss}">
+      <default>{}</default>
+      <summary>List of org.gnome.desktop.app-folders id:name</summary>
+    </key>
+    <key name="pop-default-view" type="s">
+      <default>'Library Home'</default>
+      <summary>The folder to display when opening the POP layout</summary>
+    </key>
+    <key name="prefs-visible-page" type="i">
+      <default>0</default>
+      <summary>Handles which page to open in ArcMenu Settings</summary>
+    </key>
+  </schema>
+
+  <schema path="/org/gnome/shell/extensions/pad2ps-dock-beta/" id="org.gnome.shell.extensions.pad2ps-dock-beta">
+    <key type="i" name="extension-version">
+      <default>0</default>
+      <summary>Installed schema version</summary>
+      <description>Version of the extension that last stored its settings.</description>
+    </key>
+    <key type="b" name="prefs-opened">
+      <default>false</default>
+      <summary>Preferences window opened</summary>
+      <description>Tracks whether the unified preferences window is already open.</description>
+    </key>
+  </schema>
+</schemalist>
