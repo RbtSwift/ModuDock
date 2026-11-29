@@ -1,7 +1,7 @@
 /*
  * Pad2PS Dock (Beta) — Preferências: página "Módulos Extras".
  *
- * Onze Adw.ExpanderRow, cada um com o interruptor principal ligado à chave
+ * Dez Adw.ExpanderRow, cada um com o interruptor principal ligado à chave
  * `<id>-enabled` (todos desligados por padrão) e as configurações do módulo nas
  * sub-linhas. Tudo em pt-BR; as chaves de API usam Gtk.PasswordEntry.
  */
@@ -102,18 +102,6 @@ const MODULES = [
       { type: 'list', key: 'live-channels', title: 'Canais', subtitle: 'Um por linha: twitch:nome ou youtube:handle' },
       { type: 'switch', key: 'live-notify', title: 'Notificar quando entrar ao vivo' },
       { type: 'spin', key: 'live-refresh-minutes', title: 'Verificar a cada', subtitle: 'Minutos', min: 1, max: 60 },
-    ],
-  },
-  {
-    id: 'translator',
-    title: 'Tradutor Instantâneo',
-    subtitle: 'LibreTranslate ou DeepL',
-    icon: 'preferences-desktop-locale-symbolic',
-    rows: [
-      { type: 'combo', key: 'translator-provider', title: 'Provedor', choices: ['libretranslate', 'deepl'], labels: ['LibreTranslate', 'DeepL'] },
-      { type: 'entry', key: 'translator-endpoint', title: 'Endpoint do LibreTranslate', subtitle: 'Ex.: https://libretranslate.com' },
-      { type: 'password', key: 'translator-api-key', title: 'Chave da API', subtitle: 'Opcional no LibreTranslate, obrigatória no DeepL' },
-      { type: 'combo', key: 'translator-target', title: 'Idioma de destino', choices: ['pt', 'en', 'es', 'fr', 'de', 'ja'], labels: ['Português', 'Inglês', 'Espanhol', 'Francês', 'Alemão', 'Japonês'] },
     ],
   },
   {

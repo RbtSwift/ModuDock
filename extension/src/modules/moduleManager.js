@@ -26,7 +26,6 @@ import { MusicPlayerModule } from './musicPlayer.js'
 import { PomodoroModule } from './pomodoro.js'
 import { QrShortenerModule } from './qrShortener.js'
 import { RssReaderModule } from './rssReader.js'
-import { TranslatorModule } from './translator.js'
 import { WeatherModule } from './weather.js'
 
 /* Ordem de exibição na barra (da esquerda para a direita dentro da caixa direita). */
@@ -38,7 +37,6 @@ const MODULE_CLASSES = [
   PomodoroModule,
   ClipboardModule,
   EmojiPickerModule,
-  TranslatorModule,
   QrShortenerModule,
   AiAssistantModule,
   RssReaderModule,

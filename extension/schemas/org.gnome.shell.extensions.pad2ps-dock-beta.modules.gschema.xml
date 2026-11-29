@@ -237,29 +237,7 @@
       <summary>Intervalo de checagem, em minutos</summary>
     </key>
 
-    <!-- 8. Tradutor -->
-    <key type="b" name="translator-enabled">
-      <default>false</default>
-      <summary>Mostrar o tradutor na barra</summary>
-    </key>
-    <key type="s" name="translator-provider">
-      <default>'libretranslate'</default>
-      <summary>Provedor: libretranslate ou deepl</summary>
-    </key>
-    <key type="s" name="translator-endpoint">
-      <default>'https://libretranslate.com'</default>
-      <summary>Endpoint do LibreTranslate</summary>
-    </key>
-    <key type="s" name="translator-api-key">
-      <default>''</default>
-      <summary>Chave da API (DeepL ou instância paga do LibreTranslate)</summary>
-    </key>
-    <key type="s" name="translator-target">
-      <default>'pt'</default>
-      <summary>Idioma de destino padrão</summary>
-    </key>
-
-    <!-- 9. QR Code e encurtador -->
+    <!-- 8. QR Code e encurtador -->
     <key type="b" name="qr-enabled">
       <default>false</default>
       <summary>Mostrar o gerador de QR na barra</summary>
@@ -273,7 +251,7 @@
       <summary>Chave do serviço de encurtamento (opcional)</summary>
     </key>
 
-    <!-- 10. Pomodoro -->
+    <!-- 9. Pomodoro -->
     <key type="b" name="pomodoro-enabled">
       <default>false</default>
       <summary>Mostrar o Pomodoro na barra</summary>
@@ -302,7 +280,7 @@
       <summary>Tocar o som de alerta ao terminar</summary>
     </key>
 
-    <!-- 11. RSS -->
+    <!-- 10. RSS -->
     <key type="b" name="rss-enabled">
       <default>false</default>
       <summary>Mostrar o leitor de feeds na barra</summary>
