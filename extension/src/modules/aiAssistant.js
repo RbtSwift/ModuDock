@@ -2,8 +2,10 @@
  * Pad2PS Dock (Beta) — Módulo 4: assistente de IA (mini chat).
  *
  * Um popover nativo com balões `.message` (a mesma bolha das notificações do
- * Shell), entrada de texto com Shift+Enter para quebrar linha e Enter para
- * enviar. Qualquer endpoint compatível com OpenAI atende: o preset só escolhe
+ * Shell) e entrada de texto que envia com Enter ou só com a setinha, conforme
+ * `ai-send-on-enter`, com Shift+Enter quebrando linha. O seletor de modelo tem
+ * filtro, porque APIs como OpenRouter listam centenas de modelos. Qualquer
+ * endpoint compatível com OpenAI atende: o preset só escolhe
  * a URL base, e o mesmo caminho de código vale para Ollama/LM Studio locais e
  * para OpenAI, Gemini, OpenRouter, Groq ou DeepSeek.
  *
@@ -35,6 +37,8 @@ const SELECTION_ACTIONS = [
 
 const MAX_HISTORY = 12
 const STREAM_PAINT_MS = 50
+/* Teto da lista de modelos por busca: o filtro é o caminho para achar o resto. */
+const MAX_LISTED_MODELS = 40
 
 export class AiAssistantModule extends BaseModule {
   static get moduleId() {
@@ -50,6 +54,8 @@ export class AiAssistantModule extends BaseModule {
     this._streamTarget = null
     this._streamPaintId = 0
     this._nextMessageId = 1
+    this._modelItems = []
+    this._filterEntry = null
 
     this._migrateLegacySettings()
     this._buildButton()
@@ -63,6 +69,7 @@ export class AiAssistantModule extends BaseModule {
       'changed::ai-model', () => this._syncSelector(),
       'changed::ai-models', () => this._syncSelector(),
       'changed::ai-stream', () => this._syncSelector(),
+      'changed::ai-send-on-enter', () => this._syncSendHint(),
       this,
     )
   }
@@ -148,7 +155,7 @@ export class AiAssistantModule extends BaseModule {
 
     const inputBox = layout({ x_expand: true, spacing: 6 })
     this._entry = new St.Entry({
-      hint_text: 'Pergunte algo… (Enter envia)',
+      hint_text: '',
       style_class: 'pad2ps-module-entry',
       can_focus: true,
       x_expand: true,
@@ -157,7 +164,8 @@ export class AiAssistantModule extends BaseModule {
       const symbol = event.get_key_symbol()
       if (symbol !== Clutter.KEY_Return && symbol !== Clutter.KEY_KP_Enter) return Clutter.EVENT_PROPAGATE
 
-      if (event.get_state() & Clutter.ModifierType.SHIFT_MASK) {
+      const shift = (event.get_state() & Clutter.ModifierType.SHIFT_MASK) !== 0
+      if (shift || !this._settings.get_boolean('ai-send-on-enter')) {
         this._entry.set_text(`${this._entry.get_text()}\n`)
         this._entry.clutter_text.set_cursor_position(-1)
         return Clutter.EVENT_STOP
@@ -166,6 +174,7 @@ export class AiAssistantModule extends BaseModule {
       this._toggleSend()
       return Clutter.EVENT_STOP
     })
+    this._syncSendHint()
     inputBox.add_child(this._entry)
 
     this._sendButton = new St.Button({
@@ -182,7 +191,15 @@ export class AiAssistantModule extends BaseModule {
     menu.addMenuItem(inputItem)
 
     this._syncSelector()
+    this._syncSendHint()
     this._renderChat()
+  }
+
+  _syncSendHint() {
+    if (!this._entry) return
+    this._entry.hint_text = this._settings.get_boolean('ai-send-on-enter')
+      ? 'Pergunte algo… (Enter envia)'
+      : 'Pergunte algo… (Enter quebra linha; a setinha envia)'
   }
 
   /* ------------------------------------------------------ preset / modelo */
@@ -228,18 +245,19 @@ export class AiAssistantModule extends BaseModule {
   _buildSelectorMenu() {
     const menu = this._selectorItem.menu
     menu.removeAll()
+    this._modelItems = []
 
-    const models = this._knownModels()
-    if (models.length) {
-      for (const model of models) {
-        const item = new PopupMenu.PopupMenuItem(model)
-        if (model === this._model()) item.setOrnament(PopupMenu.Ornament.CHECK)
-        item.connect('activate', () => this._settings.set_string('ai-model', model))
-        menu.addMenuItem(item)
-      }
-    } else {
-      this.addTextItem(menu, 'Nenhum modelo conhecido ainda.', { dim: true })
-    }
+    // APIs como OpenRouter listam centenas de modelos: o campo no topo encurta
+    // a lista enquanto se digita ("free", "claude"…), sem sair do popover.
+    this._filterEntry = new St.Entry({
+      hint_text: 'Filtrar modelos…',
+      style_class: 'pad2ps-module-entry',
+      can_focus: true,
+      x_expand: true,
+    })
+    this._filterEntry.clutter_text.connect('text-changed', () => this._fillModelItems())
+    this.addWidgetItem(menu, this._filterEntry)
+    this._fillModelItems()
 
     menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem())
 
@@ -257,6 +275,57 @@ export class AiAssistantModule extends BaseModule {
 
     this.addActionItem(menu, 'view-refresh-symbolic', 'Buscar modelos', () => this._discoverModels())
     this.addActionItem(menu, 'emblem-system-symbolic', 'Abrir Preferências', () => this._openPreferences())
+  }
+
+  /** Repovoa só a parte de modelos, logo abaixo do campo de filtro (posição 0). */
+  _fillModelItems() {
+    const menu = this._selectorItem?.menu
+    if (!menu) return
+
+    for (const item of this._modelItems) item.destroy()
+    this._modelItems = []
+
+    const all = this._knownModels()
+    const query = (this._filterEntry?.get_text() ?? '').trim().toLowerCase()
+    const matches = query ? all.filter((model) => model.toLowerCase().includes(query)) : all
+    const shown = matches.slice(0, MAX_LISTED_MODELS)
+
+    let position = 1
+    const push = (item) => {
+      menu.addMenuItem(item, position++)
+      this._modelItems.push(item)
+    }
+
+    if (!all.length) {
+      push(this._makeTextItem('Nenhum modelo conhecido ainda. Use "Buscar modelos".'))
+      return
+    }
+
+    if (!matches.length) {
+      push(this._makeTextItem(`Nenhum modelo com "${query}".`))
+      return
+    }
+
+    for (const model of shown) {
+      const item = new PopupMenu.PopupMenuItem(model)
+      if (model === this._model()) item.setOrnament(PopupMenu.Ornament.CHECK)
+      item.connect('activate', () => {
+        this._settings.set_string('ai-model', model)
+        menu.close()
+      })
+      push(item)
+    }
+
+    if (matches.length > shown.length)
+      push(this._makeTextItem(`${matches.length} modelos, mostrando ${shown.length}: refine o filtro.`))
+  }
+
+  _makeTextItem(text) {
+    const item = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
+    const label = makeTextLabel({ text, dim: true, wrap: true })
+    label.x_expand = true
+    item.add_child(label)
+    return item
   }
 
   _applyPreset(id) {

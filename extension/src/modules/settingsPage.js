@@ -62,6 +62,7 @@ const MODULES = [
       { type: 'entry', key: 'ai-system-prompt', title: 'Prompt do sistema', subtitle: 'Opcional' },
       { type: 'entry', key: 'ai-extra-headers', title: 'Cabeçalhos extras (JSON)', subtitle: 'Opcional — ex.: {"HTTP-Referer": "https://meusite"}' },
       { type: 'switch', key: 'ai-stream', title: 'Resposta em streaming', subtitle: 'Escreve a resposta palavra por palavra (SSE); desligue se o endpoint não suportar' },
+      { type: 'switch', key: 'ai-send-on-enter', title: 'Enviar com Enter', subtitle: 'Ligado, Enter envia e Shift+Enter quebra linha; desligado, Enter quebra linha e só a setinha envia' },
       { type: 'test', title: 'Testar conexão', subtitle: 'Consulta GET /models com a URL, a chave e os cabeçalhos atuais' },
     ],
     extraNote: 'Tudo fala o padrão OpenAI (POST {URL base}/chat/completions). Sem chave configurada, nenhum cabeçalho Authorization é enviado — é assim que Ollama e LM Studio rodam sem token.',
@@ -363,7 +364,54 @@ function buildRow(settings, row) {
       max_content_height: 320,
     })
     scroller.set_size_request(260, -1)
-    popover.set_child(scroller)
+
+    // Alguns provedores devolvem centenas de modelos: o filtro encurta a lista
+    // antes de escolher ("free", "70b"…).
+    const filter = new Gtk.SearchEntry({
+      placeholder_text: _('Filtrar modelos…'),
+      margin_start: 6,
+      margin_end: 6,
+      margin_top: 6,
+      margin_bottom: 6,
+    })
+
+    const popoverBox = new Gtk.Box({ orientation: Gtk.Orientation.VERTICAL })
+    popoverBox.append(filter)
+    popoverBox.append(scroller)
+    popover.set_child(popoverBox)
+
+    let discovered = []
+
+    const refill = () => {
+      const query = filter.get_text().trim().toLowerCase()
+      const matches = query
+        ? discovered.filter((id) => id.toLowerCase().includes(query))
+        : discovered
+
+      while (list.get_first_child()) list.remove(list.get_first_child())
+
+      if (matches.length === 0) {
+        const empty = new Gtk.Label({ label: _('Nenhum modelo com esse filtro'), wrap: true, xalign: 0 })
+        empty.add_css_class('dim-label')
+        list.append(new Gtk.ListBoxRow({ child: empty, activatable: false, selectable: false }))
+        return
+      }
+
+      for (const id of matches) {
+        const item = new Gtk.Button({
+          label: id,
+          halign: Gtk.Align.FILL,
+          css_classes: ['flat'],
+        })
+        item.connect('clicked', () => {
+          settings.set_string('ai-model', id)
+          popover.popdown()
+        })
+        list.append(new Gtk.ListBoxRow({ child: item }))
+      }
+    }
+
+    filter.connect('search-changed', refill)
 
     button.connect('clicked', () => {
       button.set_sensitive(false)
@@ -379,26 +427,14 @@ function buildRow(settings, row) {
       }).then((models) => {
         settings.set_strv('ai-models', models)
 
-        while (list.get_first_child()) list.remove(list.get_first_child())
-
         if (models.length === 0) {
           showMessage(button, _('Nenhum modelo listado'), _('O endpoint respondeu, mas não devolveu modelos. Digite o ID manualmente no campo ao lado.'))
           return
         }
 
-        for (const id of models) {
-          const item = new Gtk.Button({
-            label: id,
-            halign: Gtk.Align.FILL,
-            css_classes: ['flat'],
-          })
-          item.connect('clicked', () => {
-            settings.set_string('ai-model', id)
-            popover.popdown()
-          })
-          list.append(new Gtk.ListBoxRow({ child: item }))
-        }
-
+        discovered = models
+        filter.set_text('')
+        refill()
         popover.popup()
       }).catch((error) => {
         showMessage(button, _('Não foi possível buscar modelos'), describeAiError(error, {

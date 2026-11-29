@@ -115,6 +115,10 @@
       <default>true</default>
       <summary>Pedir a resposta em streaming (SSE, stream: true) e escrevê-la palavra por palavra</summary>
     </key>
+    <key type="b" name="ai-send-on-enter">
+      <default>true</default>
+      <summary>Enter envia a mensagem; desligado, Enter quebra linha e só o botão de enviar manda</summary>
+    </key>
     <key type="b" name="ai-migrated">
       <default>false</default>
       <summary>Marca que as chaves antigas (ai-provider + ai-api-key-*) já viraram preset/URL/chave única</summary>
