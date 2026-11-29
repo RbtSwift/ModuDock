@@ -32,6 +32,11 @@ import { colorsFromFile } from './musicColors.js'
 import { http } from './httpClient.js'
 import { LyricsClient } from './musicLyrics.js'
 import { PillProgress } from './musicProgress.js'
+
+/* O anel anda a cada 200 ms, lendo o relógio interpolado do serviço. */
+const PROGRESS_TICK_MS = 200
+/* A última posição do MPRIS costuma chegar antes do fim: fechar o anel aqui. */
+const PROGRESS_END_TOLERANCE_MS = 500
 import { MusicPlayerService } from './musicPlayerService.js'
 
 const COVER_SMALL = 140
@@ -70,6 +75,7 @@ export class MusicPlayerModule extends BaseModule {
     this._destroyed = false
     this._lyricLayoutId = 0
     this._lyricMarqueeId = 0
+    this._progressTickId = 0
 
     this._cacheDir = GLib.build_filenamev([
       GLib.get_user_cache_dir(),
@@ -762,6 +768,7 @@ export class MusicPlayerModule extends BaseModule {
     this._updateShuffleState()
 
     if (!isPlaying) this._setLyricsMode(false)
+    else this._ensureProgressTicker()
 
     if (artUrl !== this._artUrl) this._loadArtwork(artUrl)
   }
@@ -771,18 +778,42 @@ export class MusicPlayerModule extends BaseModule {
   }
 
   _onPosition(positionMs) {
+    this._updateProgress(positionMs)
+  }
+
+  /**
+   * O MPRIS entrega a posição em saltos (uma consulta a cada ~250 ms, com o
+   * atraso do D-Bus). Um tique curto lê o relógio interpolado do serviço, então
+   * o anel avança 5 vezes por segundo e acompanha o tempo real da faixa.
+   */
+  _ensureProgressTicker() {
+    if (this._progressTickId || this._destroyed) return
+    this._progressTickId = this.runOnce(PROGRESS_TICK_MS, () => this._tickProgress())
+  }
+
+  _tickProgress() {
+    this._progressTickId = 0
+    if (this._destroyed || !this._service?.isPlaying) return
+
+    this._updateProgress(this._service.positionMs)
+    this._ensureProgressTicker()
+  }
+
+  _updateProgress(positionMs) {
     const duration = this._service?.duration ?? 0
     if (duration <= 0) return
 
-    const ratio = Math.max(0, Math.min(1, positionMs / (duration * 1000)))
+    const durationMs = duration * 1000
+    const ratio = Math.max(0, Math.min(1, positionMs / durationMs))
+    const shown = durationMs - positionMs <= PROGRESS_END_TOLERANCE_MS ? 1 : ratio
 
     if (!this._dragging) {
-      this._slider.value = ratio
+      this._slider.value = shown
       this._elapsedLabel.text = formatDuration(positionMs / 1000)
       this._totalLabel.text = formatDuration(duration)
     }
 
-    this._progress?.setProgress(ratio)
+    this._progress?.setProgress(shown)
     this._syncLyrics(positionMs)
   }
 
