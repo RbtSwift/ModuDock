@@ -44,8 +44,13 @@ for arg in "$@"; do
 done
 
 # Chamado de dentro de um checkout, ele é o alvo — não faz sentido clonar de novo.
-SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-if [[ -z "$TARGET" && -d "$SCRIPT_DIR/../extension" ]]; then
+# Em "curl ... | bash" não existe arquivo (BASH_SOURCE fica vazio), por isso a
+# checagem: aí o alvo é PAD2PS_DIR ou ~/Pad2PS-Dock-Beta, que o script clona.
+SCRIPT_DIR=""
+if [[ -n "${BASH_SOURCE[0]:-}" ]]; then
+    SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+fi
+if [[ -z "$TARGET" && -n "$SCRIPT_DIR" && -d "$SCRIPT_DIR/../extension" ]]; then
     TARGET="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 fi
 TARGET="${TARGET:-${PAD2PS_DIR:-$HOME/Pad2PS-Dock-Beta}}"
