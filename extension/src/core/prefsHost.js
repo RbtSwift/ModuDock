@@ -21,6 +21,7 @@ import { gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensio
 
 /* Symbolic icon per page name, all from the stock Adwaita icon theme. */
 const PAGE_ICONS = {
+  ZorinAppearancePage: 'preferences-desktop-theme-symbolic',
   GeneralPage: 'go-home-symbolic',
   MenuPage: 'view-app-grid-symbolic',
   MenuButtonPage: 'applications-system-symbolic',

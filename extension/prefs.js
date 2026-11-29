@@ -25,6 +25,7 @@ import { MenuButtonPage } from './src/menu/settings/menuButtonPage.js'
 import { MenuPage } from './src/menu/settings/menuPage.js'
 import { Preferences as PanelPreferences } from './src/panel/prefs.js'
 import { buildModulesPage } from './src/modules/settingsPage.js'
+import { ZorinAppearancePage } from './src/zorin/appearancePage.js'
 
 export default class Pad2PSDockPreferences extends ArcMenuPrefs {
   constructor(metadata) {
@@ -45,6 +46,11 @@ export default class Pad2PSDockPreferences extends ArcMenuPrefs {
 
     const host = new PreferencesHost(window)
     this._prefsHost = host
+
+    // --- Zorin OS: a janela "Aparência do Zorin" ----------------------
+    // Layout, Tema, Efeitos, Área de trabalho, Janelas, Interface e Fontes,
+    // as mesmas sete seções do app oficial do Zorin OS 18.
+    host.add(new ZorinAppearancePage(panelSettings))
 
     // --- ArcMenu: the application menu and the start button ------------
     // One sidebar entry per existing page, with its own title.

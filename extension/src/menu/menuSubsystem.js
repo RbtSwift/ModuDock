@@ -18,6 +18,9 @@ import { SearchProviderEmitter } from './searchProviders/searchProviderEmitter.j
 import { CustomStylesheet } from './theming.js'
 import { UpdateNotification } from './updateNotifier.js'
 
+/* UUID do menu oficial do Zorin OS, instalado como extensão companheira. */
+const ZORIN_MENU_UUID = 'zorin-menu@zorinos.com'
+
 export class MenuSubsystem {
   constructor(extension) {
     this.extension = extension
@@ -122,7 +125,22 @@ export class MenuSubsystem {
     this._enableButtons()
   }
 
+  /**
+   * O menu oficial do Zorin (extensão zorin-menu@zorinos.com) também cria o seu
+   * botão na barra. Com os dois ativos ficariam dois botões de iniciar lado a
+   * lado, então o botão do ArcMenu só existe quando o menu do Zorin está
+   * desligado — desativar aquela extensão devolve o menu do Pad2PS.
+   */
+  _zorinMenuActive() {
+    return Main.extensionManager.lookup(ZORIN_MENU_UUID)?.state === 1
+  }
+
   _enableButtons() {
+    if (this._zorinMenuActive()) {
+      this.menuControllers = []
+      return
+    }
+
     const panels = this._getValidPanels()
     let isFirstPanel = true
 

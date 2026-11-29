@@ -115,8 +115,52 @@ else
     fi
 fi
 
+# --------------------------------------------- menu oficial do Zorin OS 18
+# O menu que aparece no Zorin (categorias, "Todos os aplicativos", busca,
+# locais e botões de sessão) é uma extensão separada: zorin-menu@zorinos.com.
+# O código é o do pacote oficial, copiado da ISO para zorin/extensions/ e
+# ensinado a reconhecer este dock como barra (constants.js/utils.js).
+MENU_UUID='zorin-menu@zorinos.com'
+LAMP_UUID='zorin-magic-lamp-effect@zorinos.com'
+
+install_bundled_extension() {
+    local uuid="$1"
+    local src="$ROOT/zorin/extensions/$uuid"
+    local dest="$DATA_HOME/gnome-shell/extensions/$uuid"
+
+    [[ -d "$src" ]] || return 0
+
+    echo "→ Instalando extensão do Zorin: $uuid"
+    rm -rf "$dest"
+    mkdir -p "$dest"
+    cp -R "$src/." "$dest/"
+
+    if [[ -d "$dest/schemas" && -n "$(ls -A "$dest/schemas")" ]]; then
+        glib-compile-schemas --strict "$dest/schemas"
+    fi
+}
+
+install_bundled_extension "$MENU_UUID"
+install_bundled_extension "$LAMP_UUID"
+
+# Tradução do menu (domínio "zorinmenu"), a mesma .mo do Zorin OS.
+MENU_MO="$ROOT/zorin/extensions/$MENU_UUID/locale/pt_BR/LC_MESSAGES/zorinmenu.mo"
+if [[ -f "$MENU_MO" ]]; then
+    install -Dm644 "$MENU_MO" "$DATA_HOME/locale/pt_BR/LC_MESSAGES/zorinmenu.mo"
+fi
+
+# Layout "Todos os aplicativos" e o logo do Zorin no botão — os padrões do
+# Zorin OS 18 (50_zorin-desktop-session.gschema.override).
+if [[ -f "$DATA_HOME/gnome-shell/extensions/$MENU_UUID/schemas/gschemas.compiled" ]]; then
+    gsettings --schemadir "$DATA_HOME/gnome-shell/extensions/$MENU_UUID/schemas" \
+        set org.gnome.shell.extensions.zorin-menu layout "'ALL'" >/dev/null 2>&1 || true
+    gsettings --schemadir "$DATA_HOME/gnome-shell/extensions/$MENU_UUID/schemas" \
+        set org.gnome.shell.extensions.zorin-menu logo-icon true >/dev/null 2>&1 || true
+fi
+
 if command -v gnome-extensions >/dev/null 2>&1; then
     gnome-extensions enable "$UUID" >/dev/null 2>&1 || true
+    gnome-extensions enable "$MENU_UUID" >/dev/null 2>&1 || true
 fi
 
 # The running Shell only discovers new extensions after a restart, so enable the
@@ -127,7 +171,7 @@ fi
 # rodam junto.
 OTHERS="pad2ps-dock@rbtswift pad2ps-dock-beta@rbtswift"
 if command -v gjs >/dev/null 2>&1; then
-    gjs -c "const Gio = imports.gi.Gio; const s = new Gio.Settings({schema_id: 'org.gnome.shell'}); const others = '$OTHERS'.split(' '); const list = s.get_strv('enabled-extensions').filter(u => !others.includes(u)); for (const uuid of ['$UUID', '${USER_THEME_UUID:-}']) if (uuid && !list.includes(uuid)) list.push(uuid); s.set_strv('enabled-extensions', list);" >/dev/null 2>&1 || true
+    gjs -c "const Gio = imports.gi.Gio; const s = new Gio.Settings({schema_id: 'org.gnome.shell'}); const others = '$OTHERS'.split(' '); const list = s.get_strv('enabled-extensions').filter(u => !others.includes(u)); for (const uuid of ['$UUID', '$MENU_UUID', '${USER_THEME_UUID:-}']) if (uuid && !list.includes(uuid)) list.push(uuid); s.set_strv('enabled-extensions', list);" >/dev/null 2>&1 || true
 fi
 
 VERSION_NAME="$(python3 -c "import json,sys; print(json.load(open(sys.argv[1]))['version-name'])" "$ROOT/extension/metadata.json")"
@@ -156,4 +200,10 @@ e registram os mesmos tipos GObject, então não podem rodar na mesma sessão.
 
 Aparência: tema, ícones e fontes do Zorin OS foram instalados em ~/.local/share e
 aplicados. PAD2PS_SKIP_THEME=1 instala só a extensão, sem tocar no tema.
+
+Menu do Zorin: a extensão zorin-menu@zorinos.com foi instalada junto (é o menu
+oficial do Zorin OS 18) e se encaixa nesta barra como se fosse o zorin-taskbar.
+As preferências agora têm a página "Aparência do Zorin" com Layout, Tema,
+Efeitos, Área de trabalho, Janelas, Interface e Fontes — as mesmas sete seções do
+app do Zorin.
 EOF

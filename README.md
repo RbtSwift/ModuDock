@@ -168,6 +168,45 @@ depende da extensão **User Themes** instalada; sem ela a barra fica com o tema 
 `.zip`, `.rpm` e `.deb` continuam levando só a extensão — `zorin/` é usado pelo instalador
 local.
 
+### O menu oficial do Zorin (`zorin/extensions/zorin-menu@zorinos.com`)
+
+O menu do Zorin não é uma cópia visual: é o **código oficial** do pacote
+`zorin-menu` da ISO (`/usr/share/gnome-shell/extensions/zorin-menu@zorinos.com`,
+6.394 linhas, GPL-2+, © Zorin OS Technologies), copiado para
+`zorin/extensions/` e instalado por `scripts/install-local.sh` como uma extensão
+companheira. Ele é o menu da primeira imagem: categorias à esquerda, locais do
+usuário à direita, "Todos os aplicativos", busca e os botões de sessão.
+
+O menu procura a barra por UUID. O Zorin Menu conhece `zorin-taskbar`,
+`dash-to-panel` e `aztaskbar`; o nosso dock entra como um quarto caso em
+`constants.js`/`utils.js`/`extension.js`, usando a mesma API que o Dash to Panel
+publica (`global.dashToPanel.panels`, `panel.addToStatusArea`) — por isso ele
+encaixa sem alterar o motor do menu. O layout padrão é `ALL`, o mesmo do
+`50_zorin-desktop-session.gschema.override`, e o botão usa o logo do Zorin
+(`zorin-icon-symbolic.svg`). A tradução pt-BR é a `zorinmenu.mo` do próprio ISO.
+
+Também vai junto o **Modo Gelatina** (`zorin-magic-lamp-effect`, GPL-2+), que é
+a extensão de efeito de janelas do Zorin.
+
+### Aparência do Zorin (preferências)
+
+`extension/src/zorin/appearancePage.js` reproduz a janela do **Zorin Appearance**
+do Zorin OS 18, com a mesma barra lateral de sete seções e as mesmas chaves
+gsettings do app oficial:
+
+| Seção | O que controla |
+| --- | --- |
+| Layout | quatro layouts da barra (Zorin, Windows, GNOME, Compacta) escrevendo `panel-position`, `panel-size`, margens e `group-apps` |
+| Tema | as oito cores de realce do Zorin e Claro/Escuro/Automático, aplicando `Zorin<Cor>-<Claro\|Escuro>` em `gtk-theme`, `icon-theme` e no tema do Shell |
+| Efeitos | animações, Modo Gelatina e, se estiverem instalados, Cubo da Área de Trabalho e Alternador de Janela Espacial |
+| Área de trabalho | ajustamento do fundo (`picture-options`) e os ícones do desktop |
+| Janelas | centralizar novas janelas, anexar diálogos modais, lado dos botões da barra de título, clique duplo e clique do meio |
+| Interface | cantos quentes, escala do texto, tema do cursor, sons de eventos e de digitação |
+| Fontes | fonte da interface, de documentos, monoespaçada e da barra de título |
+
+Créditos dos arquivos copiados da ISO estão em `zorin/doc/`; o menu e o Modo
+Gelatina mantêm o cabeçalho GPL-2+ original em cada arquivo.
+
 ## Pacotes
 
 ```bash
@@ -194,6 +233,13 @@ msgfmt --check -o /dev/null po/pt_BR.po
 - **Dash to Panel** — © 2016 Jason DeRose (jderose9) e Charles Gagnon (charlesg99),
   GPL-2.0-or-later.
 - **ArcMenu** — © ArcMenu contributors, GPL-2.0-or-later.
+- **Zorin Menu** (`zorin/extensions/zorin-menu@zorinos.com`) — © 2016-2025 Zorin OS
+  Technologies Ltd., GPL-2.0-or-later; código oficial do pacote `zorin-menu` da ISO.
+- **Zorin Magic Lamp Effect** (`zorin/extensions/zorin-magic-lamp-effect@zorinos.com`) —
+  © Zorin OS Technologies Ltd., GPL-2.0-or-later.
+- **Zorin Appearance** — a janela de sete seções é uma reimplementação em
+  `extension/src/zorin/appearancePage.js` sobre as mesmas chaves gsettings; a interface
+  do app oficial do Zorin OS serviu de referência visual.
 - **gnome-shell-extension-rss-feed** — © todevelopers, GPL-3.0-or-later: base do
   leitor RSS (parsers por tipo de feed, cache por assinatura, OPML).
 - **gfeeds** — © gfeeds contributors, GPL-3.0-or-later: base do modelo de artigo
