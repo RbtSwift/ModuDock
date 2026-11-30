@@ -161,12 +161,12 @@ function placementRows(moduleId) {
       type: 'combo',
       key: `${moduleId}-bar-position`,
       title: 'Posição na barra',
-      subtitle: 'Segue o layout da barra, mesmo com o menu centralizado',
-      choices: ['right', 'center', 'left'],
+      subtitle: 'Antes do menu, depois dele ou junto dos indicadores',
+      choices: ['left', 'center', 'right'],
       labels: [
-        'Direita (antes da bandeja)',
-        'Meio (depois do menu, no centro da barra)',
-        'Esquerda (canto esquerdo, antes do menu)',
+        'Antes do menu (canto esquerdo)',
+        'Depois do menu (entre o menu e os apps)',
+        'Junto do volume, internet e energia',
       ],
     },
     {

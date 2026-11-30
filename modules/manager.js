@@ -6,9 +6,9 @@
  * _rightBox) em vez do global.pad2psDock — o resto do contrato com os módulos é
  * o mesmo: um módulo só existe enquanto a chave `<id>-enabled` estiver ligada,
  * e o botão vai para a caixa da barra escolhida em `<id>-bar-position`
- * (direita: antes da bandeja e do relógio; meio: depois dos ícones dos apps;
- * esquerda: depois do botão Aplicativos). Sem essas chaves — só o player de
- * música as tem — o módulo cai na caixa direita, no primeiro monitor.
+ * (antes do menu, depois do menu entre ele e os apps, ou junto dos
+ * indicadores do sistema). Sem essas chaves — só o player de música as tem —
+ * o módulo fica junto dos indicadores, no primeiro monitor.
  *
  * Desligado, o módulo é destruído por inteiro: nenhum timeout, sinal ou ator
  * fica para trás.
@@ -61,6 +61,10 @@ export class ZorinModules {
     this._monitorsId = 0
     this._retryId = 0
     this._layoutRetries = 0
+    this._heightWatchers = new Map()
+    this._lastHeights = new Map()
+    this._builtHeights = new Map()
+    this._heightRebuildId = 0
     this._enabled = false
   }
 
@@ -96,6 +100,14 @@ export class ZorinModules {
       GLib.source_remove(this._retryId)
       this._retryId = 0
     }
+    if (this._heightRebuildId) {
+      GLib.source_remove(this._heightRebuildId)
+      this._heightRebuildId = 0
+    }
+    for (const [panel, id] of this._heightWatchers) panel.disconnect(id)
+    this._heightWatchers.clear()
+    this._lastHeights.clear()
+    this._builtHeights.clear()
 
     this._destroyAll()
     this._panel = null
@@ -253,7 +265,13 @@ export class ZorinModules {
   }
 
   _panelHeightFor(entry) {
-    return entry.panel?.height || 48
+    const height = entry.panel?.height || 48
+
+    // Guardado para comparar depois: se a barra crescer no login, os módulos
+    // são recriados com a altura definitiva (senão a pílula fica fina).
+    this._builtHeights.set(entry.panel, height)
+
+    return height
   }
 
   /* --------------------------------------------------------------- barra */
@@ -345,14 +363,13 @@ export class ZorinModules {
     // janelas e a bandeja.
     const own = panel.pad2psModuleBoxes
     if (own)
-      return ['left', 'center', 'right']
-        .filter((side) => !!own[side])
-        .map((side) => ({
-          name: side,
-          box: own[side],
-          side,
-          x: own[side].x ?? 0,
-        }))
+      return [
+        { name: 'left', box: own.left, side: 'left' },
+        { name: 'center', box: own.center, side: 'center' },
+        { name: 'right', box: panel._rightBox, side: 'right' },
+      ]
+        .filter((item) => !!item.box)
+        .map((item) => ({ ...item, x: item.box.x ?? 0 }))
 
     return [
       ['left', panel._leftBox],
@@ -382,6 +399,47 @@ export class ZorinModules {
     // Sem grupo central na barra: o meio fica junto do menu, onde o Zorin
     // coloca o conteúdo do centro.
     return boxes.find((item) => item.name === 'left')?.box ?? byX[0]?.box ?? null
+  }
+
+  /**
+   * A pílula de música (e o resto dos módulos) usa a altura da barra para se
+   * desenhar. No login a barra começa mais baixa e cresce depois; quando isso
+   * acontece os módulos são recriados com a altura certa, senão a pílula fica
+   * espremida e o texto cortado.
+   */
+  _watchPanelHeight(panel) {
+    if (!panel || this._heightWatchers.has(panel)) return
+
+    this._lastHeights.set(panel, panel.height)
+
+    const id = panel.connect('notify::height', () => {
+      if (!this._enabled || !panel.height) return
+      if (panel.height === this._lastHeights.get(panel)) return
+
+      this._lastHeights.set(panel, panel.height)
+      this._scheduleHeightRebuild()
+    })
+
+    this._heightWatchers.set(panel, id)
+  }
+
+  _checkHeightMismatch(panel) {
+    if (!panel || !panel.height) return
+
+    const built = this._builtHeights.get(panel)
+    if (built === undefined || built === panel.height) return
+
+    this._scheduleHeightRebuild()
+  }
+
+  _scheduleHeightRebuild() {
+    if (this._heightRebuildId || !this._modules.size) return
+
+    this._heightRebuildId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 400, () => {
+      this._heightRebuildId = 0
+      if (this._enabled) this._rebuildAll()
+      return GLib.SOURCE_REMOVE
+    })
   }
 
   /** Reinsere os botões na caixa escolhida de cada painel. */
@@ -423,6 +481,9 @@ export class ZorinModules {
     let attached = false
 
     for (const [entry, items] of groups) {
+      this._watchPanelHeight(entry.panel)
+      this._checkHeightMismatch(entry.panel)
+
       const boxes = this._panelBoxes(entry.panel)
       if (!boxes.length) continue
 

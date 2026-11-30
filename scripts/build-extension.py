@@ -34,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 82,
-  "version-name": "5.2.0-zorin.12",
+  "version": 83,
+  "version-name": "5.2.0-zorin.13",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -1008,7 +1008,6 @@ MODULES_PANEL_PAIRS = [
       this._pad2psModuleBoxes = {
         left: Utils.createBoxLayout({ name: 'pad2psModulesLeft' }),
         center: Utils.createBoxLayout({ name: 'pad2psModulesCenter' }),
-        right: Utils.createBoxLayout({ name: 'pad2psModulesRight' }),
       }
 
       for (const box of Object.values(this._pad2psModuleBoxes))
@@ -1025,43 +1024,44 @@ MODULES_PANEL_PAIRS = [
       setMap(Pos.DESKTOP_BTN, this._showDesktopButton)
       setMap('pad2psLeftBox', this._pad2psModuleBoxes.left)
       setMap('pad2psCenterBox', this._pad2psModuleBoxes.center)
-      setMap('pad2psRightBox', this._pad2psModuleBoxes.right)
 """),
     ("""    updateElementPositions() {
 """,
      """    /**
      * Posições das caixas dos módulos, encaixadas na lista da barra: a da
-     * esquerda abre a lista, a do meio vem logo depois das janelas e a da
-     * direita entra no grupo da bandeja, antes dela. Assim os três lados não
-     * dependem do layout que o usuário escolheu para os elementos do Zorin.
+     * esquerda abre a lista, a do meio entra entre o menu e os apps (no mesmo
+     * grupo deles) e a da direita entra no grupo da bandeja, antes dela. Assim
+     * os três lados não dependem do layout escolhido para os elementos do
+     * Zorin.
      */
     _withPad2psModulePositions(positions) {
       if (!this._pad2psModuleBoxes) return positions
 
-      const own = {
-        pad2psLeftBox: Pos.STACKED_TL,
-        pad2psCenterBox: Pos.CENTERED,
-        pad2psRightBox: Pos.STACKED_BR,
-      }
+      const own = ['pad2psLeftBox', 'pad2psCenterBox']
+      const result = positions.filter((pos) => !own.includes(pos.element))
 
-      const result = positions.filter((pos) => !(pos.element in own))
-      const insertAt = (element, index) => {
-        const entry = { element, visible: true, position: own[element] }
+      const insertAt = (element, position, index) => {
+        const entry = { element, visible: true, position }
         if (index < 0) result.push(entry)
         else result.splice(index, 0, entry)
       }
 
-      insertAt('pad2psLeftBox', 0)
+      // Esquerda: abre a barra, no canto, antes do menu.
+      insertAt('pad2psLeftBox', Pos.STACKED_TL, 0)
 
+      // Meio: entre o botão Aplicativos e os apps (favoritos/janelas), no mesmo
+      // grupo deles. No layout centralizado o grupo inteiro (menu + módulo +
+      // apps) é que fica no centro, então o meio continua no meio.
       const taskbarIndex = result.findIndex(
         (pos) => pos.element === Pos.TASKBAR,
       )
-      insertAt('pad2psCenterBox', taskbarIndex < 0 ? -1 : taskbarIndex + 1)
-
-      const trayIndex = result.findIndex(
-        (pos) => pos.element === Pos.RIGHT_BOX,
+      const taskbarPosition =
+        taskbarIndex < 0 ? null : result[taskbarIndex].position
+      insertAt(
+        'pad2psCenterBox',
+        taskbarPosition ?? Pos.CENTERED,
+        taskbarIndex < 0 ? -1 : taskbarIndex,
       )
-      insertAt('pad2psRightBox', trayIndex < 0 ? -1 : trayIndex)
 
       return result
     }

@@ -48,10 +48,11 @@ para trás). Cada módulo escolhe o lado da barra (`right`, `center`, `left`) e 
 quais monitores aparece (`-1` em todos, `0` no primeiro…), nas linhas
 **Posição na barra** e **Monitores** de Preferências → Módulos Extras.
 
-Os três lados têm caixa própria na barra (canto esquerdo, centro e antes da
-bandeja), então não dependem do layout escolhido no Zorin para o menu, as
-janelas e a bandeja: mesmo com o menu e as janelas centralizados, esquerda
-continua no canto e direita continua antes da bandeja.
+As três posições são relativas ao menu e à bandeja, não ao layout escolhido no
+Zorin: **antes do menu** (canto esquerdo), **depois do menu** (entre o menu e os
+apps) e **junto dos indicadores** do sistema (volume, internet, energia). Com o
+menu e as janelas centralizados, o conjunto todo é que fica no centro, mas a
+ordem se mantém.
 O padrão é a direita, antes da bandeja e do relógio. Nada de cor fixa: os
 módulos usam os widgets nativos
 (`.panel-button`, `.system-status-icon`, `PopupMenu`), então seguem o tema
