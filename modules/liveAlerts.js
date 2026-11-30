@@ -2,7 +2,9 @@
  * Pad2PS Dock (Beta) — Módulo 7: alertas de live (Twitch + YouTube).
  *
  * Twitch pela Helix API (Client ID + Client Secret, com token de aplicativo
- * gerado e renovado aqui) e YouTube pelo Data API v3.
+ * gerado e renovado aqui), YouTube pelo Data API v3 e Kick pela API pública do
+ * próprio site (sem chave). No popover, um botão lê o link copiado
+ * (twitch.tv/canal, youtube.com/@handle, kick.com/canal) e cadastra o canal.
  * O ícone da barra fica neutro quando ninguém está ao vivo e acende com um
  * contador quando algum canal favorito entra. Lista no popover, separada em
  * "Ao Vivo Agora" e "Offline", com abertura no navegador padrão.
@@ -23,6 +25,78 @@ const TWITCH_STREAMS = 'https://api.twitch.tv/helix/streams'
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
 const YOUTUBE_SEARCH = 'https://www.googleapis.com/youtube/v3/search'
 const YOUTUBE_CHANNELS = 'https://www.googleapis.com/youtube/v3/channels'
+const KICK_CHANNEL = 'https://kick.com/api/v2/channels'
+
+const PLATFORMS = ['twitch', 'youtube', 'kick']
+
+/* ------------------------------------------------------- links de canal */
+
+/** Segmentos da Twitch que são páginas do site, não nome de canal. */
+const TWITCH_RESERVED = new Set([
+  'directory', 'videos', 'settings', 'subscriptions', 'search', 'downloads',
+  'inventory', 'wallet', 'drops', 'friends', 'p', 'turbo', 'jobs', 'login',
+])
+
+/** Segmentos do YouTube que são páginas do site, não canal. */
+const YOUTUBE_RESERVED = new Set([
+  'watch', 'results', 'feed', 'playlist', 'shorts', 'live', 'embed', 'gaming',
+])
+
+function tidy(value) {
+  return (value ?? '').trim().replace(/^@+/, '').replace(/\/+$/, '')
+}
+
+function fromTwitchPath(path) {
+  const segment = path.split('/').filter(Boolean)[0]?.toLowerCase()
+  if (!segment || TWITCH_RESERVED.has(segment)) return null
+  return { platform: 'twitch', name: segment }
+}
+
+function fromKickPath(path) {
+  const segment = path.split('/').filter(Boolean)[0]?.toLowerCase()
+  if (!segment || ['browse', 'following', 'search', 'categories'].includes(segment)) return null
+  return { platform: 'kick', name: segment }
+}
+
+function fromYouTubePath(path) {
+  const [first, second] = path.split('/').filter(Boolean)
+  if (!first) return null
+
+  const head = first.toLowerCase()
+
+  if (first.startsWith('@')) return { platform: 'youtube', name: tidy(first) }
+  if ((head === 'c' || head === 'user') && second) return { platform: 'youtube', name: tidy(second) }
+  // /channel/UC… — o próprio id do canal serve de identificador na API.
+  if (head === 'channel' && second) return { platform: 'youtube', name: second }
+  if (YOUTUBE_RESERVED.has(head)) return null
+  return { platform: 'youtube', name: tidy(first) }
+}
+
+/**
+ * Entende o texto colado: link da Twitch, do YouTube ou da Kick, ou o formato
+ * antigo `plataforma:nome`. Devolve `{ platform, name }` ou null.
+ */
+export function parseChannelInput(text) {
+  const raw = (text ?? '').trim()
+  if (!raw) return null
+
+  const tagged = raw.match(/^(twitch|youtube|kick)\s*[:/]\s*(\S+)/i)
+  if (tagged) {
+    const name = tidy(tagged[2])
+    return name ? { platform: tagged[1].toLowerCase(), name } : null
+  }
+
+  const url = raw.match(/^(?:https?:\/\/)?([a-z0-9.-]+\.[a-z]{2,})(\/[^\s?#]*)?/i)
+  if (!url) return null
+
+  const host = url[1].toLowerCase().replace(/^(www|m)\./, '')
+  const path = url[2] ?? ''
+
+  if (host === 'twitch.tv') return fromTwitchPath(path)
+  if (host === 'kick.com') return fromKickPath(path)
+  if (host === 'youtube.com') return fromYouTubePath(path)
+  return null
+}
 
 export class LiveAlertsModule extends BaseModule {
   static get moduleId() {
@@ -96,6 +170,10 @@ export class LiveAlertsModule extends BaseModule {
     refreshItem.connect('activate', () => this._refresh())
     menu.addMenuItem(refreshItem)
 
+    const pasteItem = new PopupMenu.PopupMenuItem('Colar link do canal')
+    pasteItem.connect('activate', () => this._pasteChannelLink())
+    menu.addMenuItem(pasteItem)
+
     this._renderStatus('Verificando canais…')
   }
 
@@ -114,13 +192,13 @@ export class LiveAlertsModule extends BaseModule {
         const [platform, name] = entry.split(':')
         return { platform: platform?.trim().toLowerCase(), name: name?.trim() }
       })
-      .filter((entry) => entry.name && ['twitch', 'youtube'].includes(entry.platform))
+      .filter((entry) => entry.name && PLATFORMS.includes(entry.platform))
   }
 
   async _refresh() {
     const channels = this._channels
     if (channels.length === 0) {
-      this._renderStatus('Nenhum canal monitorado. Adicione twitch:nome ou youtube:handle nas preferências.', 'dialog-warning-symbolic')
+      this._renderStatus('Nenhum canal monitorado. Use "Colar link do canal" aqui ou preencha twitch:nome, youtube:@handle ou kick:nome nas preferências.', 'dialog-warning-symbolic')
       this._render()
       return
     }
@@ -131,6 +209,7 @@ export class LiveAlertsModule extends BaseModule {
 
     const twitch = channels.filter((channel) => channel.platform === 'twitch')
     const youtube = channels.filter((channel) => channel.platform === 'youtube')
+    const kick = channels.filter((channel) => channel.platform === 'kick')
 
     if (twitch.length > 0) {
       const result = await this.attempt(() => this._fetchTwitch(twitch))
@@ -144,6 +223,12 @@ export class LiveAlertsModule extends BaseModule {
       const result = await this.attempt(() => this._fetchYouTube(youtube))
       if (result.ok) live.push(...result.value.live), offline.push(...result.value.offline)
       else errors.push(`YouTube: ${formatError(result.error)}`)
+    }
+
+    if (kick.length > 0) {
+      const result = await this.attempt(() => this._fetchKick(kick))
+      if (result.ok) live.push(...result.value.live), offline.push(...result.value.offline)
+      else errors.push(`Kick: ${formatError(result.error)}`)
     }
 
     this._live = live
@@ -285,8 +370,14 @@ export class LiveAlertsModule extends BaseModule {
 
     for (const channel of channels) {
       const handle = channel.name.startsWith('@') ? channel.name : `@${channel.name}`
+      // Link /channel/UC… traz o id do canal, não o @handle.
+      const byId = /^UC[\w-]{16,}$/.test(channel.name)
       const info = await http.fetchJson(
-        `${YOUTUBE_CHANNELS}${queryString({ part: 'id', forHandle: handle, key: apiKey })}`,
+        `${YOUTUBE_CHANNELS}${queryString(
+          byId
+            ? { part: 'id', id: channel.name, key: apiKey }
+            : { part: 'id', forHandle: handle, key: apiKey },
+        )}`,
         { ttl: 3600 },
       )
       const channelId = info?.items?.[0]?.id
@@ -326,7 +417,67 @@ export class LiveAlertsModule extends BaseModule {
     return { live, offline }
   }
 
+  /**
+   * Kick: a API pública do site devolve `livestream` com `is_live`, título,
+   * audiência e categoria — sem chave, ao contrário da API oficial. Canal
+   * inexistente responde 404, que aqui é só "offline".
+   */
+  async _fetchKick(channels) {
+    const live = []
+    const offline = []
+    const failures = []
+
+    for (const channel of channels) {
+      const slug = tidy(channel.name)
+      if (!slug) continue
+
+      const data = await this.attempt(() =>
+        http.fetchJson(`${KICK_CHANNEL}/${encodeURIComponent(slug)}`, { ttl: 60 }),
+      )
+
+      if (!data.ok) {
+        if (data.error?.status === 404) {
+          offline.push({ platform: 'kick', channel: slug, url: `https://kick.com/${slug}` })
+          continue
+        }
+        failures.push(`${slug}: ${formatError(data.error)}`)
+        continue
+      }
+
+      const info = data.value
+      const stream = info?.livestream
+      const name = info?.user?.username ?? slug
+      const url = `https://kick.com/${info?.slug ?? slug}`
+
+      if (stream?.is_live) {
+        live.push({
+          id: `kick:${stream.id ?? slug}`,
+          platform: 'kick',
+          channel: name,
+          title: stream.session_title ?? '',
+          game: stream.categories?.[0]?.name ?? 'Kick',
+          viewers: stream.viewer_count ?? null,
+          url,
+        })
+      } else {
+        offline.push({ platform: 'kick', channel: name, url })
+      }
+    }
+
+    // Nada respondeu: o erro é da plataforma, vale mostrar no menu.
+    if (failures.length > 0 && live.length === 0 && offline.length === 0)
+      throw new Error(failures.join(' · '))
+
+    return { live, offline }
+  }
+
   /* ------------------------------------------------------------- render */
+
+  _platformIcon(platform) {
+    if (platform === 'twitch') return 'camera-video-symbolic'
+    if (platform === 'kick') return 'camera-web-symbolic'
+    return 'media-playback-start-symbolic'
+  }
 
   _render() {
     const count = this._live.length
@@ -351,7 +502,7 @@ export class LiveAlertsModule extends BaseModule {
     for (const stream of this._live) {
       const item = new PopupMenu.PopupImageMenuItem(
         `${stream.channel} · ${stream.title}`,
-        stream.platform === 'twitch' ? 'camera-video-symbolic' : 'media-playback-start-symbolic',
+        this._platformIcon(stream.platform),
       )
       item.connect('activate', () => this._open(stream.url))
       this._liveSection.addMenuItem(item)
@@ -376,6 +527,50 @@ export class LiveAlertsModule extends BaseModule {
 
   _open(url) {
     Gio.AppInfo.launch_default_for_uri(url, null)
+  }
+
+  /* ------------------------------------------------- canais pelo link */
+
+  async _pasteChannelLink() {
+    const text = await this.pasteFromClipboard()
+
+    if (!text?.trim()) {
+      this.notify('Pad2PS Dock (Beta)', 'A área de transferência está vazia — copie o link do canal e tente de novo.')
+      return
+    }
+
+    const parsed = parseChannelInput(text)
+
+    if (!parsed) {
+      this.notify(
+        'Pad2PS Dock (Beta)',
+        'Link não reconhecido. Aceito twitch.tv/canal, youtube.com/@handle e kick.com/canal.',
+      )
+      return
+    }
+
+    this._addChannel(parsed)
+  }
+
+  _addChannel({ platform, name }) {
+    const current = this._settings.get_strv('live-channels')
+
+    const already = current.some((line) => {
+      const existing = parseChannelInput(line)
+      return existing &&
+        existing.platform === platform &&
+        existing.name.toLowerCase() === name.toLowerCase()
+    })
+
+    if (already) {
+      this.notify('Pad2PS Dock (Beta)', `${platform}:${name} já está na lista.`)
+      return false
+    }
+
+    this._settings.set_strv('live-channels', [...current, `${platform}:${name}`])
+    this.notify('Pad2PS Dock (Beta)', `Canal adicionado: ${platform}:${name}`)
+    // `changed::live-channels` já refaz a consulta.
+    return true
   }
 
   onMenuOpen() {

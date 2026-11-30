@@ -229,7 +229,7 @@
     </key>
     <key type="as" name="live-channels">
       <default>[]</default>
-      <summary>Canais no formato twitch:nome ou youtube:handle</summary>
+      <summary>Canais no formato twitch:nome, youtube:@handle ou kick:nome</summary>
     </key>
     <key type="b" name="live-notify">
       <default>false</default>
