@@ -118,7 +118,7 @@ export class AiAssistantModule extends BaseModule {
   }
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 380 })
+    const { menu, manager } = this.makeMenu(this._button, { width: 440 })
     this._menu = menu
     this._menuManager = manager
 
@@ -145,7 +145,7 @@ export class AiAssistantModule extends BaseModule {
       vscrollbar_policy: St.PolicyType.AUTOMATIC,
       style_class: 'vfade',
     })
-    this._scroll.set_style('max-height: 300px;')
+    this._scroll.set_style('max-height: 380px;')
 
     this._chatBox = layout({ vertical: true, x_expand: true, spacing: 6 })
     this._scroll.set_child(this._chatBox)
@@ -424,7 +424,7 @@ export class AiAssistantModule extends BaseModule {
       vertical: true,
       style_class: 'message',
       x_expand: false,
-      style: 'max-width: 290px;',
+      style: 'max-width: 350px;',
       spacing: 4,
     })
     row.add_child(bubble)

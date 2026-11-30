@@ -18,7 +18,12 @@ import St from 'gi://St'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js'
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 
-/** Largura padrão dos popovers de módulo (o mesmo corpo dos menus do Shell). */
+/*
+ * Largura padrão dos popovers de módulo. Cada módulo passa a sua: o que tem
+ * lista de várias colunas (Gerenciador de Tarefas, Clima, Assistente de IA,
+ * Feeds) precisa de bem mais espaço que um menu de poucos itens, então o
+ * tamanho é escolhido por conteúdo, não por um único número para todos.
+ */
 export const MENU_WIDTH = 340
 
 export class BaseModule {
@@ -119,7 +124,11 @@ export class BaseModule {
     return label
   }
 
-  /** Monta o popover nativo e o registra no gerenciador de menus. */
+  /**
+   * Monta o popover nativo e o registra no gerenciador de menus.
+   * `width` é livre por módulo (veja MENU_WIDTH); a altura acompanha o conteúdo
+   * e os limites de cada lista com rolagem.
+   */
   makeMenu(button, { width = MENU_WIDTH } = {}) {
     const menu = new PopupMenu.PopupMenu(button, 0.5, St.Side.BOTTOM)
     menu.actor.style = `width: ${width}px;`

@@ -161,7 +161,7 @@ export class TaskManagerModule extends BaseModule {
   /* ------------------------------------------------------------- popover */
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 360 })
+    const { menu, manager } = this.makeMenu(this._button, { width: 460 })
     this._menu = menu
     this._menuManager = manager
 

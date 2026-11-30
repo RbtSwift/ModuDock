@@ -79,7 +79,7 @@ export class FinanceModule extends BaseModule {
   }
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 360 })
+    const { menu, manager } = this.makeMenu(this._button, { width: 380 })
     this._menu = menu
     this._menuManager = manager
 

@@ -148,16 +148,16 @@
       <summary>Mostrar a temperatura na barra</summary>
     </key>
     <key type="s" name="weather-provider">
-      <default>'openweathermap'</default>
-      <summary>Provedor: openweathermap ou weatherapi</summary>
+      <default>'openmeteo'</default>
+      <summary>Provedor: openmeteo (sem chave), openweathermap ou weatherapi</summary>
     </key>
     <key type="s" name="weather-api-key">
       <default>''</default>
-      <summary>Chave da API do provedor de clima</summary>
+      <summary>Chave do OpenWeatherMap ou do WeatherAPI.com</summary>
     </key>
     <key type="s" name="weather-city">
       <default>'Itapevi, BR'</default>
-      <summary>Cidade usada na consulta</summary>
+      <summary>Cidade pesquisada no Nominatim (OpenStreetMap)</summary>
     </key>
     <key type="b" name="weather-use-coords">
       <default>false</default>

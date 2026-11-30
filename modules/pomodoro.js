@@ -57,7 +57,7 @@ export class PomodoroModule extends BaseModule {
   }
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 330 })
+    const { menu, manager } = this.makeMenu(this._button, { width: 340 })
     this._menu = menu
     this._menuManager = manager
 

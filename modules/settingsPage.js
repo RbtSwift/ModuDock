@@ -68,13 +68,16 @@ const MODULES = [
   {
     id: 'weather',
     title: 'Clima & Previsão',
-    subtitle: 'Temperatura na barra e previsão de 5 dias, pelo GWeather do sistema (sem chave de API)',
+    subtitle: 'Temperatura na barra e previsão de 5 dias pelo Open-Meteo (sem chave) ou por OpenWeatherMap/WeatherAPI.com',
     icon: 'weather-few-clouds-symbolic',
     rows: [
-      { type: 'entry', key: 'weather-city', title: 'Cidade', subtitle: 'Nome como no GNOME; se não existir na base, usamos as coordenadas salvas' },
+      { type: 'combo', key: 'weather-provider', title: 'Fonte dos dados', subtitle: 'Open-Meteo é grátis e não pede chave; os outros dois usam a chave abaixo', choices: ['openmeteo', 'openweathermap', 'weatherapi'], labels: ['Open-Meteo (sem chave)', 'OpenWeatherMap (One Call 3.0)', 'WeatherAPI.com'] },
+      { type: 'password', key: 'weather-api-key', title: 'Chave da API', subtitle: 'Só para OpenWeatherMap ou WeatherAPI.com' },
+      { type: 'entry', key: 'weather-city', title: 'Cidade', subtitle: 'Qualquer lugar do mundo: o nome é pesquisado no OpenStreetMap (ex.: Itapevi, SP)' },
       { type: 'combo', key: 'weather-unit', title: 'Unidade', choices: ['metric', 'imperial'], labels: ['Celsius (°C)', 'Fahrenheit (°F)'] },
       { type: 'spin', key: 'weather-refresh-minutes', title: 'Atualizar a cada', subtitle: 'Minutos', min: 5, max: 240 },
     ],
+    extraNote: 'A cidade vem de Preferências e é pesquisada no Nominatim (OpenStreetMap), então o menu mostra o lugar digitado — antes o libgweather trocava Itapevi por Barueri. Também aceita coordenadas no campo da cidade, como -23.55, -46.93.',
   },
   {
     id: 'finance',

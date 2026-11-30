@@ -128,7 +128,7 @@ export class ClipboardModule extends BaseModule {
   }
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 360 })
+    const { menu, manager } = this.makeMenu(this._button, { width: 400 })
     this._menu = menu
     this._menuManager = manager
 
@@ -150,7 +150,7 @@ export class ClipboardModule extends BaseModule {
       vscrollbar_policy: St.PolicyType.AUTOMATIC,
       style_class: 'vfade',
     })
-    this._scroll.set_style('max-height: 320px;')
+    this._scroll.set_style('max-height: 380px;')
 
     this._listBox = layout({ vertical: true, x_expand: true })
     this._scroll.set_child(this._listBox)

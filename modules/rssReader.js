@@ -152,7 +152,7 @@ export class RssReaderModule extends BaseModule {
   }
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 380 })
+    const { menu, manager } = this.makeMenu(this._button, { width: 420 })
     this._menu = menu
     this._menuManager = manager
 
@@ -178,7 +178,7 @@ export class RssReaderModule extends BaseModule {
       vscrollbar_policy: St.PolicyType.AUTOMATIC,
       style_class: 'vfade',
     })
-    this._scroll.set_style('max-height: 340px;')
+    this._scroll.set_style('max-height: 400px;')
 
     this._listBox = layout({ vertical: true, x_expand: true })
     this._scroll.set_child(this._listBox)
@@ -715,14 +715,14 @@ export class RssReaderModule extends BaseModule {
       submenu.icon.icon_name = 'application-rss+xml-symbolic'
 
       const urlLabel = makeTextLabel({ text: source.url, dim: true, wrap: true })
-      urlLabel.style = 'max-width: 300px; font-size: 0.85em;'
+      urlLabel.style = 'max-width: 340px; font-size: 0.85em;'
       const urlItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
       urlItem.add_child(urlLabel)
       submenu.menu.addMenuItem(urlItem)
 
       if (record.error) {
         const errorLabel = makeTextLabel({ text: record.error, dim: true, wrap: true })
-        errorLabel.style = 'max-width: 300px; font-size: 0.85em;'
+        errorLabel.style = 'max-width: 340px; font-size: 0.85em;'
         const errorItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
         errorItem.add_child(errorLabel)
         submenu.menu.addMenuItem(errorItem)
@@ -856,10 +856,10 @@ export class RssReaderModule extends BaseModule {
     if (!item.read) row.setOrnament(PopupMenu.Ornament.DOT)
 
     const box = layout({ vertical: true, x_expand: true, spacing: 2 })
-    box.style = 'max-width: 296px;'
+    box.style = 'max-width: 336px;'
 
     const title = makeTextLabel({ text: item.title, wrap: true, heading: !item.read })
-    title.style = 'max-width: 292px;'
+    title.style = 'max-width: 332px;'
     box.add_child(title)
 
     const meta = makeTextLabel({
@@ -867,12 +867,12 @@ export class RssReaderModule extends BaseModule {
       dim: true,
       ellipsize: true,
     })
-    meta.style = 'max-width: 292px;'
+    meta.style = 'max-width: 332px;'
     box.add_child(meta)
 
     if (item.summary) {
       const summary = makeTextLabel({ text: item.summary, dim: true, ellipsize: true })
-      summary.style = 'max-width: 292px; font-size: 0.9em;'
+      summary.style = 'max-width: 332px; font-size: 0.9em;'
       box.add_child(summary)
     }
 

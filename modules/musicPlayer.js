@@ -531,7 +531,7 @@ export class MusicPlayerModule extends BaseModule {
   /* -------------------------------------------------------------- popover */
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 340 })
+    const { menu, manager } = this.makeMenu(this._button, { width: 380 })
     this._menu = menu
     this._menuManager = manager
 
