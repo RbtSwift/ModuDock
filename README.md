@@ -27,7 +27,17 @@ Technologies, sem tradução intermediária.
 
 ## Instalar
 
-Dentro da VM de testes:
+Dentro da VM de testes, se ainda não existe checkout (primeira vez, ou a pasta
+foi apagada junto com o canal antigo):
+
+```bash
+git clone --depth 1 https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin.git ~/Pad2PS-Dock-Beta-Zorin
+cd ~/Pad2PS-Dock-Beta-Zorin
+bash scripts/purge-legacy-zorin.sh   # se o canal antigo já esteve instalado aqui
+bash scripts/install-local.sh
+```
+
+Com o checkout no lugar, as próximas rodadas são só:
 
 ```bash
 ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh
