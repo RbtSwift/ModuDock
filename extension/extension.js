@@ -85,13 +85,12 @@ export default class ZorinTaskbarExtension extends Extension {
 
     DTP_EXTENSION = this
     SETTINGS = this.getSettings('org.gnome.shell.extensions.zorin-taskbar')
-    try {
-      TILINGSETTINGS = new Gio.Settings({
-        schema_id: 'org.gnome.shell.extensions.zorin-tiling-shell',
-      })
-    } catch (e) {
-      console.log(e)
-    }
+    const tilingSchema = Gio.SettingsSchemaSource.get_default()?.lookup(
+      'org.gnome.shell.extensions.zorin-tiling-shell',
+      true,
+    )
+    if (tilingSchema)
+      TILINGSETTINGS = new Gio.Settings({ settings_schema: tilingSchema })
     SHELLSETTINGS = new Gio.Settings({
       schema_id: 'org.gnome.shell',
     })

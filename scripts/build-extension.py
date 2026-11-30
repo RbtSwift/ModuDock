@@ -32,8 +32,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 71,
-  "version-name": "5.2.0-zorin.1",
+  "version": 72,
+  "version-name": "5.2.0-zorin.2",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -103,6 +103,24 @@ DISABLE_GLUE = ("""    panelManager?.disable()
 
     panelManager?.disable()
     PanelSettings.clearCache()
+""")
+
+# O schema é da extensão zorin-tiling-shell, que esta instalação não traz (só os
+# dois da barra e do menu). O original imprimia o erro no journal a cada start;
+# aqui ele é procurado antes, e panel.js já trata TILINGSETTINGS == null.
+TILING_GLUE = ("""    try {
+      TILINGSETTINGS = new Gio.Settings({
+        schema_id: 'org.gnome.shell.extensions.zorin-tiling-shell',
+      })
+    } catch (e) {
+      console.log(e)
+    }
+""", """    const tilingSchema = Gio.SettingsSchemaSource.get_default()?.lookup(
+      'org.gnome.shell.extensions.zorin-tiling-shell',
+      true,
+    )
+    if (tilingSchema)
+      TILINGSETTINGS = new Gio.Settings({ settings_schema: tilingSchema })
 """)
 
 INTELLIHIDE_IMPORT = (
@@ -364,7 +382,8 @@ def main():
     (OUT / "pointerWatcher.js").write_text(POINTER_WATCHER)
 
     patch(OUT / "extension.js",
-          [TASKBAR_GLUE, ENABLE_GLUE, HELPER_GLUE, COMPLETE_GLUE, DISABLE_GLUE])
+          [TASKBAR_GLUE, ENABLE_GLUE, HELPER_GLUE, TILING_GLUE, COMPLETE_GLUE,
+           DISABLE_GLUE])
     patch(OUT / "intellihide.js", [INTELLIHIDE_IMPORT])
     patch(OUT / "menu" / "extension.js", MENU_EXT_PAIRS)
 
