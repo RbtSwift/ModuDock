@@ -954,12 +954,18 @@ MODULES_PREFS_PAIRS = [
      """    let pageStyle = this._builder.get_object('style')
     window._pad2psAddPage(pageStyle)
 
+    // O construtor de Preferences não tem getSettings (quem tem é a classe da
+    // extensão): as chaves dos módulos chegam pelo window.
     pageStyle.add(
-      buildPad2psIconsGroup(
-        this.getSettings('org.gnome.shell.extensions.zorin-modules'),
-      ),
+      buildPad2psIconsGroup(window._pad2psModulesSettings),
     )
 """),
+    ("    new Preferences(window, window._settings, window._gnomeInterfaceSettings, this.path)\n",
+     "    window._pad2psModulesSettings = this.getSettings(\n"
+     "      'org.gnome.shell.extensions.zorin-modules',\n"
+     "    )\n"
+     "\n"
+     "    new Preferences(window, window._settings, window._gnomeInterfaceSettings, this.path)\n"),
     ("""    window._pad2psAddPage(
       buildMenuPage(
         this.getSettings('org.gnome.shell.extensions.zorin-menu'),

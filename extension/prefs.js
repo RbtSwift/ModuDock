@@ -304,10 +304,10 @@ const Preferences = class {
     let pageStyle = this._builder.get_object('style')
     window._pad2psAddPage(pageStyle)
 
+    // O construtor de Preferences não tem getSettings (quem tem é a classe da
+    // extensão): as chaves dos módulos chegam pelo window.
     pageStyle.add(
-      buildPad2psIconsGroup(
-        this.getSettings('org.gnome.shell.extensions.zorin-modules'),
-      ),
+      buildPad2psIconsGroup(window._pad2psModulesSettings),
     )
 
     this._builder.add_from_file(this._path + '/ui/SettingsPosition.ui')
@@ -1992,6 +1992,10 @@ export default class ZorinTaskbarPreferences extends ExtensionPreferences {
     window.set_default_size(900, 640)
 
     installSidebar(window)
+
+    window._pad2psModulesSettings = this.getSettings(
+      'org.gnome.shell.extensions.zorin-modules',
+    )
 
     new Preferences(window, window._settings, window._gnomeInterfaceSettings, this.path)
 
