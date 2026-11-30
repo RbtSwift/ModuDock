@@ -1,17 +1,19 @@
 /*
  * Pad2PS Dock Beta Zorin — Preferências: página "Pad2PS".
  *
- * Duas coisas que não são módulo da barra e por isso não cabem em "Módulos
- * Extras": o tema de ícones e pastas (Reversal, com as 12 versões de cor) e o
- * silenciamento dos avisos de ArcMenu, Dash to Panel e outros projetos que
- * ocupavam o mesmo lugar do menu e da barra.
+ * Sobrou aqui o que não é módulo da barra e não é aparência: a lista dos
+ * avisos de ArcMenu, Dash to Panel e outros projetos que ocupavam o mesmo
+ * lugar do menu e da barra. O silenciamento é sempre ligado — o Pad2PS Dock é
+ * o único menu/barra do desktop, então não existe interruptor para desligar.
+ *
+ * O tema de ícones e pastas (Reversal) fica em Estilo, junto das outras
+ * escolhas de aparência (buildPad2psIconsGroup).
  *
  * A página só escreve nas chaves pad2ps-* do schema zorin-modules; quem aplica
  * são Pad2psIconTheme e Pad2psNotificationFilter, no lado da Shell.
  */
 
 import Adw from 'gi://Adw'
-import Gio from 'gi://Gio'
 import GLib from 'gi://GLib'
 import Gtk from 'gi://Gtk'
 
@@ -31,13 +33,13 @@ export function buildPad2psPage(settings) {
     name: 'Pad2psPage',
   })
 
-  page.add(buildIconsGroup(settings))
   page.add(buildNotificationsGroup(settings))
 
   return page
 }
 
-function buildIconsGroup(settings) {
+/* Vai para a página Estilo, que é onde ficam tema, fontes e afins. */
+export function buildPad2psIconsGroup(settings) {
   const group = new Adw.PreferencesGroup({
     title: _('Ícones e pastas'),
     description: _(
@@ -114,20 +116,11 @@ function buildNotificationsGroup(settings) {
     title: _('Avisos de outros projetos'),
     description: _(
       'ArcMenu, Dash to Panel, Dash to Dock e os docks Pad2PS anteriores ' +
-      'avisam pela área de notificações mesmo quando não estão em uso. Com ' +
-      'isto ligado, os avisos desses nomes não aparecem nem como banner nem ' +
-      'na lista.',
+      'avisam pela área de notificações mesmo quando não estão em uso. Os ' +
+      'avisos desses nomes são sempre descartados — nem como banner nem na ' +
+      'lista —, porque o menu e a barra do desktop são só os do Pad2PS Dock.',
     ),
   })
-
-  const silenceSwitch = new Adw.SwitchRow({
-    title: _('Ocultar avisos de outros menus e docks'),
-    subtitle: _('Vale para os nomes listados abaixo, sem diferenciar maiúsculas'),
-  })
-  settings.bind(
-    'pad2ps-silence-enabled', silenceSwitch, 'active',
-    Gio.SettingsBindFlags.DEFAULT)
-  group.add(silenceSwitch)
 
   const buffer = new Gtk.TextBuffer()
   buffer.set_text(settings.get_strv('pad2ps-silenced-projects').join('\n'), -1)

@@ -27,8 +27,6 @@ const MODULES = [
       { type: 'switch', key: 'music-show-progress', title: 'Progresso em volta da pílula', subtitle: 'Anel na cor da capa que avança com a música' },
       { type: 'switch', key: 'music-show-inline-buttons', title: 'Anterior e próxima sempre visíveis', subtitle: 'Sem isso, os botões só aparecem com o mouse em cima' },
       { type: 'spin', key: 'music-title-width', title: 'Largura da área de texto', subtitle: 'Título e letra, em pixels', min: 90, max: 320 },
-      { type: 'combo', key: 'music-bar-position', title: 'Posição na barra', subtitle: 'Meio fica entre o botão Aplicativos e os apps favoritos', choices: ['right', 'center', 'left'], labels: ['Direita (antes da bandeja)', 'Meio (entre o Aplicativos e os favoritos)', 'Esquerda (canto esquerdo)'] },
-      { type: 'monitor', key: 'music-monitor', title: 'Monitores', subtitle: 'Em todos ou só em um monitor' },
     ],
   },
   {
@@ -152,6 +150,34 @@ const MODULES = [
   },
 ]
 
+/*
+ * Posição e monitores valem para todos os módulos, então as duas linhas são
+ * geradas a partir do id (as chaves são `<id>-bar-position` e `<id>-monitor`,
+ * as mesmas que o gerenciador lê).
+ */
+function placementRows(moduleId) {
+  return [
+    {
+      type: 'combo',
+      key: `${moduleId}-bar-position`,
+      title: 'Posição na barra',
+      subtitle: 'Meio fica entre o botão Aplicativos e os apps favoritos',
+      choices: ['right', 'center', 'left'],
+      labels: [
+        'Direita (antes da bandeja)',
+        'Meio (entre o Aplicativos e os favoritos)',
+        'Esquerda (canto esquerdo)',
+      ],
+    },
+    {
+      type: 'monitor',
+      key: `${moduleId}-monitor`,
+      title: 'Monitores',
+      subtitle: 'Em todos os monitores ou só em um',
+    },
+  ]
+}
+
 export function buildModulesPage(settings) {
   const page = new Adw.PreferencesPage({
     title: _('Módulos Extras'),
@@ -162,7 +188,7 @@ export function buildModulesPage(settings) {
   const intro = new Adw.PreferencesGroup({
     title: _('Módulos Extras (Beta)'),
     description: _(
-      'Todos os módulos começam desligados. Ao ligar, o botão aparece na barra; o player de música pode ficar à direita (antes da bandeja), no meio ou à esquerda.',
+      'Todos os módulos começam desligados. Ao ligar, o botão aparece na barra; cada módulo escolhe se fica à direita (antes da bandeja), no meio ou à esquerda, e em quais monitores aparece.',
     ),
   })
   page.add(intro)
@@ -185,7 +211,8 @@ function buildExpander(settings, module) {
 
   settings.bind(`${module.id}-enabled`, expander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
 
-  for (const row of module.rows ?? []) {
+  const rows = [...(module.rows ?? []), ...placementRows(module.id)]
+  for (const row of rows) {
     if (row.skipEnable) continue
     expander.add_row(buildRow(settings, row))
   }

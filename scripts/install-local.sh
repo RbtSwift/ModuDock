@@ -98,12 +98,17 @@ SHELL_MAJOR="${SHELL_MAJOR:-0}"
 # Aparência precisa também do user-theme (tema do Shell) e do dele próprio.
 # O schema dos Módulos Extras não vem da ISO: é do Pad2PS e vive em modules/.
 MODULES_SCHEMA="$ROOT/modules/schemas/org.gnome.shell.extensions.zorin-modules.gschema.xml"
+# O schema do menu sai do build, não da cópia da ISO: o builder acrescenta o
+# layout Windows 11 (WIN11) ao enum de layouts.
+MENU_SCHEMA="$ROOT/extension/schemas/org.gnome.shell.extensions.zorin-menu.gschema.xml"
+[[ -f "$MENU_SCHEMA" ]] || MENU_SCHEMA="$ROOT/zorin/schemas/org.gnome.shell.extensions.zorin-menu.gschema.xml"
 if [[ "$MODE" == "full" ]]; then
-    SCHEMA_FILES=("$ROOT"/zorin/schemas/*.gschema.xml "$MODULES_SCHEMA")
+    # O schema do menu entra por último para valer o do build (com o WIN11).
+    SCHEMA_FILES=("$ROOT"/zorin/schemas/*.gschema.xml "$MODULES_SCHEMA" "$MENU_SCHEMA")
 elif [[ "$MODE" == "appearance" ]]; then
     SCHEMA_FILES=(
         "$ROOT/zorin/schemas/org.gnome.shell.extensions.zorin-taskbar.gschema.xml"
-        "$ROOT/zorin/schemas/org.gnome.shell.extensions.zorin-menu.gschema.xml"
+        "$MENU_SCHEMA"
         "$ROOT/zorin/schemas/org.gnome.shell.extensions.user-theme.gschema.xml"
         "$ROOT/zorin/schemas/com.zorin.desktop.appearance.gschema.xml"
         "$MODULES_SCHEMA"
@@ -111,7 +116,7 @@ elif [[ "$MODE" == "appearance" ]]; then
 else
     SCHEMA_FILES=(
         "$ROOT/zorin/schemas/org.gnome.shell.extensions.zorin-taskbar.gschema.xml"
-        "$ROOT/zorin/schemas/org.gnome.shell.extensions.zorin-menu.gschema.xml"
+        "$MENU_SCHEMA"
         "$MODULES_SCHEMA"
     )
 fi

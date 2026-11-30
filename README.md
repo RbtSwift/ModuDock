@@ -13,7 +13,7 @@ exatamente como está.
 
 | O quê | Onde | Origem |
 | --- | --- | --- |
-| **Uma** extensão com barra + menu | `zorin-taskbar@zorinos.com` (v71) | `extension/`, montada das duas da ISO |
+| **Uma** extensão com barra + menu, "**Pad2PS Dock Config**" em Extensões | `zorin-taskbar@zorinos.com` (v71) | `extension/`, montada das duas da ISO |
 | Barra de tarefas | `extension/` (raiz) | `zorin-taskbar@zorinos.com` v70 da ISO |
 | Menu de aplicativos | `extension/menu/` | `zorin-menu@zorinos.com` da ISO |
 | Schemas dos dois | `org.gnome.shell.extensions.zorin-{taskbar,menu}` | `/usr/share/glib-2.0/schemas/` da ISO |
@@ -44,9 +44,11 @@ em Preferências → **Módulos Extras**.
 | Preferências → Módulos Extras | interruptor de cada módulo e as configurações dele |
 
 Desligado, o módulo é destruído por inteiro (nenhum timeout, sinal ou ator fica
-para trás). O botão entra na caixa direita da barra, antes da bandeja e do
-relógio; o player de música tem também a chave de posição (`right`, `center`,
-`left`) e de monitor. Nada de cor fixa: os módulos usam os widgets nativos
+para trás). Cada módulo escolhe em que caixa da barra fica (`right`, `center`,
+`left`) e em quais monitores aparece (`-1` em todos, `0` no primeiro…), nas
+linhas **Posição na barra** e **Monitores** de Preferências → Módulos Extras.
+O padrão é a direita, antes da bandeja e do relógio. Nada de cor fixa: os
+módulos usam os widgets nativos
 (`.panel-button`, `.system-status-icon`, `PopupMenu`), então seguem o tema
 claro/escuro e a cor de destaque do sistema. Os textos são em pt-BR.
 
@@ -70,7 +72,7 @@ bash scripts/install-local.sh --icons      # baixa e monta as 12 versões
 ```
 
 Os arquivos vão para `~/.local/share/icons/Reversal*` e **nada é aplicado**
-sozinho. A escolha fica em Preferências → **Pad2PS**: um interruptor ("Usar o
+sozinho. A escolha fica em Preferências → **Estilo**: um interruptor ("Usar o
 Reversal") e a lista das 12 cores. Ao ligar, o tema entra na hora
 (`org.gnome.desktop.interface icon-theme`); ao desligar, volta o tema que estava
 em uso antes, guardado em `pad2ps-icons-previous`.
@@ -92,10 +94,11 @@ base, em todos os tamanhos (scalable, 16, 22, 24 e symbolic).
 ## Avisos de outros projetos
 
 ArcMenu, Dash to Panel, Dash to Dock e os docks Pad2PS anteriores avisam pela
-área de notificações mesmo quando não estão em uso. A página **Pad2PS** das
-preferências tem um interruptor (ligado por padrão) que descarta as
-notificações dessas fontes antes do banner e tira da lista as que já estavam
-lá, inclusive as que chegam com a extensão já ligada. Os nomes ficam numa lista
+área de notificações mesmo quando não estão em uso. Como o Pad2PS Dock é o
+único menu e a única barra do desktop, os avisos dessas fontes são **sempre**
+descartados — não há interruptor. O filtro descarta a notificação antes do
+banner e tira da lista as que já estavam lá, inclusive as que chegam com a
+extensão já ligada. Os nomes ficam numa lista
 editável (`ArcMenu`, `Dash to Panel`, `Dash to Dock`, `Ubuntu Dock`, `Pad2PS`,
 `Zorin Menu`, `Zorin Taskbar`, `Clipboard Indicator`, `Blur my Shell`,
 `Just Perfection`), comparados sem diferenciar maiúsculas e por trecho — por
@@ -103,6 +106,27 @@ isso `Pad2PS` cobre todas as versões do dock.
 
 O filtro é aplicado em `MessageTray.Source.showNotification/addNotification` e
 é desfeito ao desabilitar a extensão: nenhum método da Shell fica alterado.
+
+## Layout do menu de apps
+
+O menu usa o layout do Zorin (`layout = 'ALL'`: categorias, locais e botões de
+energia) e tem os outros do projeto original — só apps, só atalhos, grade e o
+clássico do Mint —, além de um **layout Windows 11**, com o arranjo do menu
+Iniciar do Windows 11 (o mesmo do dock Dhruva):
+
+- busca no topo;
+- **Fixados**: grade de seis colunas com os mesmos favoritos da barra
+  (`favorite-apps`), e o botão **Todos os aplicativos** para a grade completa,
+  com **Voltar**;
+- **Recomendados**: os últimos aplicativos abertos pelo menu, em duas colunas
+  (`win11-recent`);
+- rodapé com o usuário, bloqueio, sair e energia.
+
+O desenho é o do Windows 11, o tema é o do Zorin: os itens são os mesmos
+`AppMenuItem` e `PopupMenu` do menu oficial, então claro/escuro, cor de destaque
+e fonte continuam vindo do sistema. O CSS só mexe em largura, espaçamento e
+alinhamento (`menuextras/stylesheet.css`), e o layout fica em
+`menuextras/win11Layout.js`, copiado para `extension/menu/layouts/` no build.
 
 ## Categorias do menu de apps
 
@@ -153,7 +177,7 @@ Com o checkout no lugar, as próximas rodadas são só:
 | *(nada)* | barra + menu, nada mais |
 | `--appearance` | o acima + 16 temas, 17 temas de ícones, fontes Inter/JetBrains Mono, wallpapers, tema de sons e o app **Zorin Appearance** (para escolher tema e layout). Não aplica nada disso sozinho. |
 | `--full` | o desktop inteiro do Zorin: as demais extensões da ISO (o menu já vem dentro da barra) e os padrões de gsettings da sessão (tema, fontes, atalhos, wallpaper, Nautilus, mouse) |
-| `--icons` | instala também o tema **Reversal** (ícones e pastas) nas 12 cores, sem aplicar nenhuma — a escolha fica na página **Pad2PS** das preferências. Pode ser combinado com os modos acima. |
+| `--icons` | instala também o tema **Reversal** (ícones e pastas) nas 12 cores, sem aplicar nenhuma — a escolha fica na página **Estilo** das preferências. Pode ser combinado com os modos acima. |
 | `--no-settings` | copia os arquivos e não escreve em gsettings |
 
 ## O que muda no sistema
@@ -236,6 +260,8 @@ zorin/wallpapers/   wallpapers do Zorin               (só com --appearance)
 zorin/sounds/       tema de sons                      (só com --appearance)
 zorin/locale/       traduções do app Aparência
 assets/categories/  ícones das 12 categorias do menu (SVG colorido)
+menuextras/         layout Windows 11 do menu (win11Layout.js) e o CSS dele,
+                    copiados para extension/ no build
 modules/            Módulos Extras (código do Pad2PS Dock Beta), com o schema,
                     mais iconTheme.js (Reversal) e notificationFilter.js
                     e o CSS deles

@@ -1,0 +1,97 @@
+/*
+ * Pad2PS Dock Beta Zorin — layout "Windows 11" do menu de aplicativos.
+ *
+ * Só arranjo: largura, espaçamento e alinhamento. Nenhuma cor, fonte ou raio
+ * fixos — o fundo do popup, o texto, o hover e a cor de destaque continuam
+ * vindo do tema do Zorin, então claro e escuro seguem o sistema.
+ */
+
+.zorin-menu .win11-layout-box {
+    padding: 10px;
+}
+
+.zorin-menu .win11-box {
+    width: 46em;
+}
+
+.zorin-menu .win11-layout-box .search-entry {
+    margin: 0 0 10px 0;
+}
+
+.zorin-menu .win11-header {
+    spacing: 8px;
+    margin: 0 0 8px 0;
+}
+
+.zorin-menu .win11-section-title {
+    font-weight: bold;
+    font-size: 1.05em;
+}
+
+.zorin-menu .win11-header-button {
+    border-radius: 999px;
+    padding: 4px 12px;
+    spacing: 6px;
+    font-size: 0.9em;
+}
+
+.zorin-menu .win11-home {
+    spacing: 8px;
+    padding: 0 2px 8px 2px;
+}
+
+.zorin-menu .win11-section {
+    spacing: 4px;
+}
+
+/* Fixados: mesma arte do item da grade do Zorin, um pouco mais compacta. */
+.zorin-menu .win11-layout-box .win11-pins .app-item {
+    width: 6.4em;
+    height: 6.2em;
+    padding: 8px;
+    spacing: 4px;
+    margin: 0;
+    border: none;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.zorin-menu .win11-layout-box .win11-recents .app-item {
+    width: 20.5em;
+    height: 3em;
+    padding: 6px 10px;
+    margin: 0;
+    border: none;
+    border-radius: 8px;
+    spacing: 10px;
+}
+
+.zorin-menu .win11-empty {
+    padding: 12px 4px;
+}
+
+.zorin-menu .win11-footer {
+    spacing: 4px;
+    margin-top: 6px;
+}
+
+.zorin-menu .win11-footer .system-menu-action {
+    -st-icon-style: symbolic;
+    border-radius: 999px;
+    padding: 10px 12px !important;
+    margin: 0 !important;
+    spacing: 0 !important;
+    box-shadow: none;
+}
+
+.zorin-menu .win11-footer .system-menu-action > StIcon {
+    icon-size: 16px;
+}
+
+.zorin-menu .win11-footer .user-menu-item:ltr {
+    padding-left: 2px;
+}
+
+.zorin-menu .win11-footer .user-menu-item:rtl {
+    padding-right: 2px;
+}

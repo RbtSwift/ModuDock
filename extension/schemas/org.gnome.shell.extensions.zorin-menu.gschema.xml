@@ -6,6 +6,7 @@
     <value value='2' nick='SYSTEM_ONLY'/>
     <value value='3' nick='APP_GRID'/>
     <value value='4' nick='MINT'/>
+    <value value='5' nick='WIN11'/>
   </enum>
   <schema path="/org/gnome/shell/extensions/zorin-menu/" id="org.gnome.shell.extensions.zorin-menu">
     <key name="layout" enum="org.gnome.shell.extensions.zorin-menu.layouts">

@@ -1053,7 +1053,12 @@ export const TaskbarAppIcon = GObject.registerClass(
         this._launchNewInstance()
       }
 
-      global.display.emit('grab-op-begin', null, null)
+      // O emit de grab-op-begin existia para o painel se recolher, mas no
+      // Shell 51 o sinal MetaDisplay::grab-op-begin mudou de assinatura (passou
+      // a exigir um ClutterSprite além da janela e da operação). Com os dois
+      // argumentos antigos o emit lançava erro e o hide() abaixo nunca rodava:
+      // o app abria e o overview continuava na tela. O que importa é esconder
+      // o overview, e é só isso que fica.
       Main.overview.hide()
     }
 

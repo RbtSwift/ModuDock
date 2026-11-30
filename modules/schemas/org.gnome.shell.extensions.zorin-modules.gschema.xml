@@ -325,6 +325,151 @@
     </key>
 
     <!-- Ícones e pastas (Reversal) e avisos de outros projetos -->
+    <!-- Posição e monitores de cada módulo. -->
+    <key type="s" name="clipboard-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="clipboard-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="emoji-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="emoji-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="ai-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="ai-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="weather-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="weather-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="finance-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="finance-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="live-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="live-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="qr-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="qr-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="pomodoro-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="pomodoro-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="rss-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="rss-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="taskmanager-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="taskmanager-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="as" name="win11-recent">
+      <default>[]</default>
+      <summary>Aplicativos abertos recentemente pelo menu no layout Windows 11</summary>
+    </key>
     <key type="b" name="pad2ps-icons-enabled">
       <default>false</default>
       <summary>Usar o tema de ícones Reversal nos ícones e nas pastas</summary>
@@ -336,10 +481,6 @@
     <key type="s" name="pad2ps-icons-previous">
       <default>''</default>
       <summary>Tema de ícones que estava em uso antes do Reversal</summary>
-    </key>
-    <key type="b" name="pad2ps-silence-enabled">
-      <default>true</default>
-      <summary>Ocultar avisos de outros menus, docks e projetos antigos</summary>
     </key>
     <key type="as" name="pad2ps-silenced-projects">
       <default>['ArcMenu', 'Dash to Panel', 'Dash to Dock', 'Ubuntu Dock', 'Pad2PS', 'Zorin Menu', 'Zorin Taskbar', 'Clipboard Indicator', 'Blur my Shell', 'Just Perfection']</default>

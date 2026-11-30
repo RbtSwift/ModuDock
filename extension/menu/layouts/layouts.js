@@ -23,6 +23,7 @@ import * as Constants from '../constants.js';
 import * as MintLayout from './mintLayout.js'
 import * as ShortcutsLayout from './shortcutsLayout.js'
 import * as StandardLayout from './standardLayout.js'
+import * as Win11Layout from './win11Layout.js'
 
 export function getLayout(layoutSetting, appsBackend, panelInfo) {
     switch(layoutSetting) {
@@ -36,6 +37,8 @@ export function getLayout(layoutSetting, appsBackend, panelInfo) {
             return new AppGridLayout.AppGridLayout(appsBackend, panelInfo);
         case Constants.LAYOUTS.MINT:
             return new MintLayout.MintLayout(appsBackend, panelInfo);
+        case Constants.LAYOUTS.WIN11:
+            return new Win11Layout.Win11Layout(appsBackend, panelInfo);
         default:
             return new StandardLayout.StandardLayout(appsBackend, panelInfo);
     }

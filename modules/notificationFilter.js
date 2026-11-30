@@ -14,6 +14,9 @@
  *
  * Os nomes vêm da chave pad2ps-silenced-projects (texto livre, comparação sem
  * diferenciar maiúsculas: "Pad2PS" cobre "Pad2PS Dock Beta" e "Pad2PS Dock").
+ *
+ * Não há interruptor: como o Pad2PS Dock é o único menu e a única barra do
+ * desktop, os avisos de outros menus/docks são descartados sempre.
  */
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js'
@@ -110,8 +113,6 @@ export class Pad2psNotificationFilter {
 
   enable() {
     this._settings.connectObject(
-      'changed::pad2ps-silence-enabled', () => this._refresh(), this)
-    this._settings.connectObject(
       'changed::pad2ps-silenced-projects', () => this._refresh(), this)
 
     this._refresh()
@@ -135,11 +136,6 @@ export class Pad2psNotificationFilter {
         .map((name) => name.trim().toLowerCase())
         .filter((name) => name.length > 0),
     )
-
-    if (!this._settings.get_boolean('pad2ps-silence-enabled')) {
-      removePatch()
-      return
-    }
 
     if (!installPatch()) {
       console.error('Pad2PS Dock (Beta): não foi possível filtrar notificações')

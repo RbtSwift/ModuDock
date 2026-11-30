@@ -33,7 +33,7 @@ import Gdk from 'gi://Gdk'
 import * as PanelSettings from './panelSettings.js'
 import * as Pos from './panelPositions.js'
 import { buildModulesPage } from './modules/settingsPage.js'
-import { buildPad2psPage } from './modules/pad2psPage.js'
+import { buildPad2psPage, buildPad2psIconsGroup } from './modules/pad2psPage.js'
 
 import {
   ExtensionPreferences,
@@ -147,7 +147,7 @@ function checkHotkeyPrefix(settings) {
 }
 
 
-const MENU_LAYOUTS = ['ALL', 'APPS_ONLY', 'SYSTEM_ONLY', 'APP_GRID', 'MINT']
+const MENU_LAYOUTS = ['ALL', 'APPS_ONLY', 'SYSTEM_ONLY', 'APP_GRID', 'MINT', 'WIN11']
 
 function buildMenuPage(settings) {
   const layoutTitles = [
@@ -156,6 +156,7 @@ function buildMenuPage(settings) {
     _('System shortcuts'),
     _('Application grid'),
     _('Classic (Mint)'),
+    _('Windows 11 (Dhruva)'),
   ]
 
   const page = new Adw.PreferencesPage({
@@ -302,6 +303,12 @@ const Preferences = class {
     this._builder.add_from_file(this._path + '/ui/SettingsStyle.ui')
     let pageStyle = this._builder.get_object('style')
     window._pad2psAddPage(pageStyle)
+
+    pageStyle.add(
+      buildPad2psIconsGroup(
+        this.getSettings('org.gnome.shell.extensions.zorin-modules'),
+      ),
+    )
 
     this._builder.add_from_file(this._path + '/ui/SettingsPosition.ui')
     let pagePosition = this._builder.get_object('position')

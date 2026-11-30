@@ -29,13 +29,13 @@ OUT = ROOT / "extension"
 
 METADATA = """{
   "uuid": "zorin-taskbar@zorinos.com",
-  "name": "Zorin Taskbar e Menu",
+  "name": "Pad2PS Dock Config",
   "description": "Barra de tarefas e menu de aplicativos do Zorin OS 18 numa extensão só: zorin-taskbar v70 e zorin-menu da ISO oficial, fundidos por Pad2PS.",
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 80,
-  "version-name": "5.2.0-zorin.10",
+  "version": 81,
+  "version-name": "5.2.0-zorin.11",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -946,7 +946,20 @@ MODULES_PREFS_PAIRS = [
     ("import * as Pos from './panelPositions.js'\n",
      "import * as Pos from './panelPositions.js'\n"
      "import { buildModulesPage } from './modules/settingsPage.js'\n"
-     "import { buildPad2psPage } from './modules/pad2psPage.js'\n"),
+     "import { buildPad2psPage, buildPad2psIconsGroup } from './modules/pad2psPage.js'\n"),
+    # Tema de ícones e pastas (Reversal): é aparência, então mora em Estilo.
+    ("""    let pageStyle = this._builder.get_object('style')
+    window._pad2psAddPage(pageStyle)
+""",
+     """    let pageStyle = this._builder.get_object('style')
+    window._pad2psAddPage(pageStyle)
+
+    pageStyle.add(
+      buildPad2psIconsGroup(
+        this.getSettings('org.gnome.shell.extensions.zorin-modules'),
+      ),
+    )
+"""),
     ("""    window._pad2psAddPage(
       buildMenuPage(
         this.getSettings('org.gnome.shell.extensions.zorin-menu'),
@@ -995,6 +1008,21 @@ MODULES_PANEL_PAIRS = [
         ) {
           return
         }
+"""),
+]
+
+# O sinal MetaDisplay::grab-op-begin mudou de assinatura no GNOME Shell 51.
+APPICONS_PAIRS = [
+    ("""      global.display.emit('grab-op-begin', null, null)
+      Main.overview.hide()
+""",
+     """      // O emit de grab-op-begin existia para o painel se recolher, mas no
+      // Shell 51 o sinal MetaDisplay::grab-op-begin mudou de assinatura (passou
+      // a exigir um ClutterSprite além da janela e da operação). Com os dois
+      // argumentos antigos o emit lançava erro e o hide() abaixo nunca rodava:
+      // o app abria e o overview continuava na tela. O que importa é esconder
+      // o overview, e é só isso que fica.
+      Main.overview.hide()
 """),
 ]
 
@@ -1096,6 +1124,28 @@ MENU_FILE_PAIRS = {
         # O botão do menu usa o logo colorido do Pad2PS Dock, não o do Zorin.
         ("    _setIcon() {\n        const menu_icon = EXTENSION_PATH + (\n            SETTINGS.get_boolean('logo-icon') ?\n            '/zorin-icon-symbolic.svg' :\n            '/app-grid-symbolic.svg'\n        );\n        this._icon.set_gicon(Gio.icon_new_for_string(menu_icon));\n    }\n",
          "    _setIcon() {\n        const useLogo = SETTINGS.get_boolean('logo-icon');\n        const menu_icon = EXTENSION_PATH + (\n            useLogo ? '/pad2ps-logo.svg' : '/app-grid-symbolic.svg'\n        );\n\n        // O logo do Pad2PS é colorido: a classe tira o estilo simbólico do St,\n        // que recolore SVGs com a cor do tema. A grade do Zorin segue simbólica.\n        this._icon.set_style_class_name(\n            useLogo ? 'popup-menu-icon pad2ps-logo-icon' : 'popup-menu-icon',\n        );\n        this._icon.set_gicon(Gio.icon_new_for_string(menu_icon));\n    }\n"),
+    ],
+    "menu/layouts/layouts.js": [
+        ("import * as StandardLayout from './standardLayout.js'\n",
+         "import * as StandardLayout from './standardLayout.js'\n"
+         "import * as Win11Layout from './win11Layout.js'\n"),
+        ("""        case Constants.LAYOUTS.MINT:
+            return new MintLayout.MintLayout(appsBackend, panelInfo);
+""",
+         """        case Constants.LAYOUTS.MINT:
+            return new MintLayout.MintLayout(appsBackend, panelInfo);
+        case Constants.LAYOUTS.WIN11:
+            return new Win11Layout.Win11Layout(appsBackend, panelInfo);
+"""),
+    ],
+    "menu/constants.js": [
+        ("""    APP_GRID: 3,
+    MINT: 4
+};""",
+         """    APP_GRID: 3,
+    MINT: 4,
+    WIN11: 5
+};"""),
     ],
     "menu/widgets/widgets.js": [
         ("import Clutter from 'gi://Clutter';\n",
@@ -1221,7 +1271,7 @@ MENU_EXT_PAIRS = [
 # configuração: no Zorin quem mexe nele é o app Zorin Appearance. Aqui as três
 # chaves do schema dele ganham uma página dentro da janela da extensão única.
 MENU_PREFS_PAGE = """
-const MENU_LAYOUTS = ['ALL', 'APPS_ONLY', 'SYSTEM_ONLY', 'APP_GRID', 'MINT']
+const MENU_LAYOUTS = ['ALL', 'APPS_ONLY', 'SYSTEM_ONLY', 'APP_GRID', 'MINT', 'WIN11']
 
 function buildMenuPage(settings) {
   const layoutTitles = [
@@ -1230,6 +1280,7 @@ function buildMenuPage(settings) {
     _('System shortcuts'),
     _('Application grid'),
     _('Classic (Mint)'),
+    _('Windows 11 (Dhruva)'),
   ]
 
   const page = new Adw.PreferencesPage({
@@ -1555,11 +1606,16 @@ def main():
         patch(OUT / name, pairs)
     for name, pairs in MENU_CATEGORY_ICONS.items():
         patch(OUT / name, pairs)
+    patch(OUT / "appIcons.js", APPICONS_PAIRS)
+    (OUT / "menu" / "layouts" / "win11Layout.js").write_text(
+        (ROOT / "menuextras" / "win11Layout.js").read_text())
 
     # CSS: a Shell carrega só o stylesheet.css da raiz da extensão.
     css = (TASKBAR / "stylesheet.css").read_text()
     css += "\n\n/* ---- Zorin Menu (zorin-menu@zorinos.com/stylesheet.css) ---- */\n\n"
     css += (MENU / "stylesheet.css").read_text()
+    css += "\n\n/* ---- Layout Windows 11 do menu (menuextras/stylesheet.css) ---- */\n\n"
+    css += (ROOT / "menuextras" / "stylesheet.css").read_text()
     css += PAD2PS_CSS
     css += "\n\n" + (MODULES / "stylesheet.css").read_text()
     (OUT / "stylesheet.css").write_text(css)
@@ -1571,6 +1627,19 @@ def main():
     for name in ("org.gnome.shell.extensions.zorin-taskbar.gschema.xml",
                  "org.gnome.shell.extensions.zorin-menu.gschema.xml"):
         shutil.copy2(ROOT / "zorin" / "schemas" / name, schemas / name)
+
+    # O layout Windows 11 é um valor a mais no enum do menu (5 = WIN11).
+    menu_schema = schemas / "org.gnome.shell.extensions.zorin-menu.gschema.xml"
+    schema_text = menu_schema.read_text()
+    mint_value = "    <value value='4' nick='MINT'/>\n"
+    if "nick='WIN11'" not in schema_text:
+        if mint_value not in schema_text:
+            sys.exit("enum de layouts do menu sem o valor MINT")
+        schema_text = schema_text.replace(
+            mint_value,
+            mint_value + "    <value value='5' nick='WIN11'/>\n",
+        )
+        menu_schema.write_text(schema_text)
     shutil.copy2(
         MODULES / "schemas" / "org.gnome.shell.extensions.zorin-modules.gschema.xml",
         schemas / "org.gnome.shell.extensions.zorin-modules.gschema.xml",

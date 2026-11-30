@@ -47,7 +47,8 @@ export const LAYOUTS = {
     APPS_ONLY: 1,
     SYSTEM_ONLY: 2,
     APP_GRID: 3,
-    MINT: 4
+    MINT: 4,
+    WIN11: 5
 };
 
 export const APPS_ONLY_MENU_HEIGHT = 542;
