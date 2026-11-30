@@ -1,7 +1,7 @@
 {
   "name": "pad2ps-dock-beta-zorin",
-  "version": "5.0.0-zorin.1",
-  "description": "Canal Pad2PS Dock Beta Zorin: instala o desktop do Zorin OS 18.1 (GNOME 46) a partir da ISO oficial — as 16 extensões do Shell, o Zorin Appearance com os 4 layouts pré-criados, 16 temas, 16 temas de ícones, fontes, wallpapers, sons e os schemas — sem camada própria de barra ou menu.",
+  "version": "5.1.0-zorin.1",
+  "description": "Canal Pad2PS Dock Beta Zorin: instala a barra de tarefas e o menu de aplicativos do Zorin OS 18 a partir da ISO oficial — só as duas extensões (zorin-taskbar e zorin-menu) e três chaves de configuração; temas, ícones, fontes, wallpapers, sons e o app Zorin Appearance são opcionais (--appearance / --full).",
   "private": true,
   "license": "MIT",
   "homepage": "https://pad2ps.com.br/dock",

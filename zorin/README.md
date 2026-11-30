@@ -2,9 +2,15 @@
 
 Tudo aqui saiu da ISO oficial `Zorin-OS-18.1-Core-64-bit.iso`
 (3.909.091.328 bytes, `casper/filesystem.squashfs`), extraída com
-`unsquashfs`. Os arquivos são cópias fiéis, com uma única exceção: o app
-Aparência, que precisou de patches de portabilidade — todos listados em
-[`appearance/PATCHES.md`](appearance/PATCHES.md).
+`unsquashfs`. Os arquivos são cópias fiéis, com duas exceções documentadas:
+
+1. o app Aparência, que precisou de patches de portabilidade — todos em
+   [`appearance/PATCHES.md`](appearance/PATCHES.md);
+2. um diretório `locale/` dentro de `zorin-menu@zorinos.com` e de
+   `zorin-taskbar@zorinos.com`, com os `.mo` que a ISO instala em
+   `/usr/share/locale`. O GNOME procura as traduções de uma extensão primeiro
+   em `<extensão>/locale/`; sem essa pasta o menu e a barra só apareceriam em
+   inglês fora do Zorin OS (no Zorin eles acham o `.mo` do sistema).
 
 ## Proveniência
 
@@ -24,6 +30,7 @@ Aparência, que precisou de patches de portabilidade — todos listados em
 | `sounds/` | `usr/share/sounds/zorin` | zorin-os-artwork | 18.1 | CC-BY-SA-4.0 |
 | `locale/` | `usr/share/locale/*/LC_MESSAGES/zorin-appearance.mo` | zorin-appearance | 5.3 | GPL-2.0+ |
 | `doc/` | `usr/share/doc/*/copyright` | — | — | textos de licença |
+| `extensions/*/locale/` | `usr/share/locale/*/LC_MESSAGES/{zorinmenu,zorin-taskbar}.mo` | zorin-menu, zorin-taskbar | — | GPL-2.0+ |
 
 ## Extensões incluídas (16)
 

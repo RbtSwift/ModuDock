@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Aplica, salva e restaura as chaves de gsettings do Zorin OS 18.
 
-Os valores abaixo foram transcritos dos dois arquivos de override da ISO
-oficial (copiados para zorin/schemas/):
+Dois conjuntos:
 
-    usr/share/glib-2.0/schemas/50_zorin-desktop-session.gschema.override
-    usr/share/glib-2.0/schemas/25_zorin-os-default-settings.gschema.override
+  bar   (padrão)  só o que é da barra e do menu: o layout do menu e o visual
+                  flutuante da barra (margem 4, raio 3). É o que o instalador
+                  padrão aplica — o resto do desktop fica intocado.
+  full            os padrões da sessão do Zorin, transcritos de
+                  50_zorin-desktop-session.gschema.override e
+                  25_zorin-os-default-settings.gschema.override (tema, fontes,
+                  atalhos, wallpaper, Nautilus, mouse...). Só com --full.
 
-O Zorin aplica o primeiro por perfil de sessão (`[org.gnome.shell:zorin]`), o
+O Zorin aplica o override por perfil de sessão (`[org.gnome.shell:zorin]`), o
 que só vale numa sessão chamada "zorin" — um perfil que o Fedora não usa. Por
 isso os mesmos valores são gravados aqui na sessão do usuário.
 
-O que é de propósito deixado de fora:
+O que fica de fora de propósito, nos dois modos:
 
   • org.gnome.desktop.session session-name = 'zorin'  (renomearia a sessão)
   • greeter, plymouth, dconf/profile                  (são da instalação do SO)
@@ -23,9 +27,9 @@ Zorin tem chaves que o GNOME do Fedora não tem (por exemplo
 zorin-display-overview-on-startup) e o script as ignora em vez de falhar.
 
 Uso:
-    zorin-settings.py apply     # salva o estado atual e aplica o padrão do Zorin
-    zorin-settings.py restore   # volta o estado salvo
-    zorin-settings.py show      # mostra o que seria aplicado
+    zorin-settings.py apply [--mode bar|full]
+    zorin-settings.py restore     # volta o estado salvo antes da instalação
+    zorin-settings.py show [--mode bar|full]
 """
 
 import json
@@ -50,10 +54,19 @@ BACKUP_FILE = BACKUP_DIR / "gsettings.json"
 WALLPAPER_LIGHT = (DATA_HOME / "backgrounds/Zorin.jpg").as_uri()
 WALLPAPER_DARK = (DATA_HOME / "backgrounds/Zorin-Dark.jpg").as_uri()
 
+# --- modo bar: a barra e o menu, nada além disso ---------------------------
+# O layout do menu já é 'ALL' no schema, mas o override da ISO o fixa em 'ALL'
+# e é isso que o Zorin usa; a margem e o raio (4 e 3) são o que dão o visual
+# flutuante da barra do Zorin — no schema os dois nascem 0.
+BAR_SETTINGS = [
+    ("org.gnome.shell.extensions.zorin-menu", "layout", "'ALL'"),
+    ("org.gnome.shell.extensions.zorin-taskbar", "panel-margin", "4"),
+    ("org.gnome.shell.extensions.zorin-taskbar", "global-border-radius", "3"),
+]
+
+# --- modo full: os padrões da sessão do Zorin ------------------------------
 # (schema, chave, valor em texto GVariant)
-# Ordem de leitura: primeiro o que o 50_zorin-desktop-session define para a
-# sessão, depois o que o 25_zorin-os-default-settings define globalmente.
-SETTINGS = [
+FULL_SETTINGS = [
     # --- tema e fontes (50_zorin + 25_zorin) -----------------------------
     ("org.gnome.desktop.interface", "gtk-theme", "'ZorinBlue-Light'"),
     ("org.gnome.desktop.interface", "icon-theme", "'ZorinBlue-Light'"),
@@ -128,6 +141,8 @@ SETTINGS = [
     ("org.gnome.shell.extensions.zorin-desktop-icons", "show-volumes", "false"),
 ]
 
+MODES = {"bar": BAR_SETTINGS, "full": FULL_SETTINGS}
+
 SOURCE = Gio.SettingsSchemaSource.get_default()
 
 
@@ -150,10 +165,15 @@ def variant_for(schema_id, key, text):
     return GLib.Variant.parse(value_type, text, None, None)
 
 
-def backup_current():
+def backup_current(entries):
     BACKUP_DIR.mkdir(parents=True, exist_ok=True)
+    # Só sobrescreve um backup anterior depois que o novo está completo: rodar
+    # o instalador duas vezes não apaga o estado original do sistema.
+    if BACKUP_FILE.exists():
+        print(f"   backup existente mantido: {BACKUP_FILE}")
+        return
     saved = {"version": 1, "values": []}
-    for schema_id, key, _text in SETTINGS:
+    for schema_id, key, _text in entries:
         if not available(schema_id, key):
             continue
         settings = Gio.Settings.new(schema_id)
@@ -162,19 +182,16 @@ def backup_current():
             "key": key,
             "value": settings.get_value(key).print_(True),
         })
-    # Só sobrescreve um backup anterior depois que o novo está completo: assim
-    # rodar o instalador duas vezes não apaga o estado original do sistema.
-    if BACKUP_FILE.exists():
-        print(f"   backup existente mantido: {BACKUP_FILE}")
-        return
     BACKUP_FILE.write_text(json.dumps(saved, indent=2, ensure_ascii=False) + "\n")
-    print(f"   backup do estado atual: {BACKUP_FILE} ({len(saved['values'])} chaves)")
+    print(f"   backup do estado atual: {BACKUP_FILE} "
+          f"({len(saved['values'])} chaves)")
 
 
-def apply():
-    backup_current()
+def apply(mode):
+    entries = MODES[mode]
+    backup_current(entries)
     touched, skipped, failed = 0, [], []
-    for schema_id, key, text in SETTINGS:
+    for schema_id, key, text in entries:
         if not available(schema_id, key):
             skipped.append(f"{schema_id} {key}")
             continue
@@ -216,8 +233,8 @@ def restore():
     return 0
 
 
-def show():
-    for schema_id, key, text in SETTINGS:
+def show(mode):
+    for schema_id, key, text in MODES[mode]:
         if available(schema_id, key):
             current = Gio.Settings.new(schema_id).get_value(key).print_(True)
             marker = "=" if current == text else "→"
@@ -228,10 +245,25 @@ def show():
 
 
 def main(argv):
-    if len(argv) != 2 or argv[1] not in {"apply", "restore", "show"}:
+    args = argv[1:]
+    if not args or args[0] not in {"apply", "restore", "show"}:
         print(__doc__, file=sys.stderr)
         return 2
-    return {"apply": apply, "restore": restore, "show": show}[argv[1]]()
+
+    mode = "bar"
+    if "--mode" in args:
+        index = args.index("--mode")
+        try:
+            mode = args[index + 1]
+        except IndexError:
+            print("--mode precisa de bar ou full", file=sys.stderr)
+            return 2
+        if mode not in MODES:
+            print(f"modo desconhecido: {mode}", file=sys.stderr)
+            return 2
+
+    return {"apply": apply, "restore": restore, "show": show}[args[0]](mode) \
+        if args[0] != "restore" else restore()
 
 
 if __name__ == "__main__":

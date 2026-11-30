@@ -4,7 +4,7 @@
 # Uso (na VM):
 #   ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh           # puxa o main e reinstala
 #   ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh --check   # só relata o estado
-#   ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh --lite    # reinstala em modo leve
+#   ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh --full    # desktop inteiro
 #
 # O primeiro uso sem checkout clona o repositório em ~/Pad2PS-Dock-Beta-Zorin.
 #
@@ -22,14 +22,14 @@ TARGET=""
 
 usage() {
     cat <<EOF
-Uso: $(basename "$0") [--check] [--lite|--full] [diretório]
+Uso: $(basename "$0") [--check] [--appearance|--full] [diretório]
 
-Atualiza o checkout, reinstala a base do Zorin em ~/.local/share e relata o que
-está instalado e se bate com o checkout.
+Atualiza o checkout, reinstala a barra e o menu do Zorin em ~/.local/share e
+relata o que está instalado e se bate com o checkout.
 
   --check        não altera nada: só relata o estado atual
-  --lite         reinstala sem zorin-desktop-icons e zorin-tiling-shell
-  --full         reinstala com a lista completa do Zorin (padrão)
+  --appearance   reinstala com temas, ícones, fontes, wallpapers e o app
+  --full         reinstala o desktop inteiro do Zorin (16 extensões)
   diretório      checkout a usar (padrão: o deste script ou ~/Pad2PS-Dock-Beta-Zorin)
 
 Variáveis: PAD2PS_REPO_URL, PAD2PS_BRANCH, PAD2PS_DIR.
@@ -39,8 +39,9 @@ EOF
 for arg in "$@"; do
     case "$arg" in
         --check|-n) CHECK_ONLY=1 ;;
-        --lite) INSTALL_ARGS+=(--lite) ;;
+        --appearance) INSTALL_ARGS+=(--appearance) ;;
         --full) INSTALL_ARGS+=(--full) ;;
+        --bar) INSTALL_ARGS+=(--bar) ;;
         --help|-h) usage; exit 0 ;;
         -*) echo "Opção desconhecida: $arg" >&2; usage >&2; exit 2 ;;
         *) TARGET="$arg" ;;
@@ -109,7 +110,7 @@ fi
 echo
 echo "Extensões instaladas:"
 if [[ -d "$EXT_DIR" ]]; then
-    for src in "$TARGET"/zorin/extensions/*/; do
+    for src in "$TARGET"/zorin/extensions/zorin-*/; do
         uuid="$(basename "$src")"
         if [[ -d "$EXT_DIR/$uuid" ]]; then
             state="$(gnome-extensions info "$uuid" 2>/dev/null | awk -F': *' '/^ *State/{print $2}' || true)"
