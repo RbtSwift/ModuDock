@@ -238,6 +238,12 @@ export class BaseModule {
     // open() falha em set_child_above_sibling (o mesmo padrão de appIcons.js).
     Main.uiGroup.add_child(menu.actor)
 
+    // Nasce escondido. O ator entra na uiGroup visível e só ganha posição no
+    // open(); sem este hide() cada módulo deixava o próprio popover desenhado
+    // em (0,0) — o `superior esquerdo` — desde o login e a cada módulo ligado,
+    // e o fantasma só saía quando o menu daquele módulo era aberto e fechado.
+    menu.actor.hide()
+
     const manager = new PopupMenu.PopupMenuManager(button)
     manager.addMenu(menu)
 

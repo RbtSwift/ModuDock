@@ -161,6 +161,9 @@ export class LiveAlertsModule extends BaseModule {
     this._offlineSection = new PopupMenu.PopupMenuSection()
     menu.addMenuItem(this._offlineSection)
 
+    this._channelsSection = new PopupMenu.PopupMenuSection()
+    menu.addMenuItem(this._channelsSection)
+
     this._statusBox = layout({ x_expand: true })
     const statusItem = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false })
     statusItem.add_child(this._statusBox)
@@ -523,6 +526,83 @@ export class LiveAlertsModule extends BaseModule {
       item.connect('activate', () => this._open(channel.url))
       this._offlineSection.addMenuItem(item)
     }
+
+    this._renderChannels()
+  }
+
+  /**
+   * Lista dos canais cadastrados, com o que dá para fazer com cada um: abrir,
+   * trocar o link (colando outro no lugar) e remover — sem passar pelo campo
+   * de texto das preferências.
+   */
+  _renderChannels() {
+    this._channelsSection.removeAll()
+
+    const lines = this._settings.get_strv('live-channels')
+    const entries = lines
+      .map((line) => ({ line, parsed: parseChannelInput(line) }))
+      .filter((entry) => !!entry.parsed)
+
+    if (entries.length === 0) return
+
+    this._channelsSection.addMenuItem(
+      new PopupMenu.PopupMenuItem('Canais monitorados', { reactive: false }),
+    )
+
+    for (const { line, parsed } of entries) {
+      const entry = new PopupMenu.PopupSubMenuMenuItem(line, true)
+      entry.icon.icon_name = this._platformIcon(parsed.platform)
+
+      const openItem = new PopupMenu.PopupImageMenuItem('Abrir canal', 'web-browser-symbolic')
+      openItem.connect('activate', () => this._open(this._channelUrl(parsed)))
+      entry.menu.addMenuItem(openItem)
+
+      entry.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem())
+
+      const replaceItem = new PopupMenu.PopupImageMenuItem(
+        'Substituir pelo link copiado',
+        'edit-paste-symbolic',
+      )
+      replaceItem.connect('activate', () => this._replaceChannel(line))
+      entry.menu.addMenuItem(replaceItem)
+
+      const removeItem = new PopupMenu.PopupImageMenuItem('Remover canal', 'user-trash-symbolic')
+      removeItem.connect('activate', () => this._removeChannel(line))
+      entry.menu.addMenuItem(removeItem)
+
+      this._channelsSection.addMenuItem(entry)
+    }
+  }
+
+  _channelUrl({ platform, name }) {
+    if (platform === 'twitch') return `https://twitch.tv/${name}`
+    if (platform === 'kick') return `https://kick.com/${name}`
+    return name.startsWith('UC') ? `https://youtube.com/channel/${name}` : `https://youtube.com/@${name}`
+  }
+
+  _removeChannel(line) {
+    const lines = this._settings.get_strv('live-channels').filter((item) => item !== line)
+    this._settings.set_strv('live-channels', lines)
+    this.notify('Pad2PS Dock (Beta)', `Canal removido: ${line}`)
+  }
+
+  async _replaceChannel(line) {
+    const text = await this.pasteFromClipboard()
+    const parsed = parseChannelInput(text)
+
+    if (!parsed) {
+      this.notify(
+        'Pad2PS Dock (Beta)',
+        'Copie o link do canal novo (twitch.tv, youtube.com ou kick.com) e tente de novo.',
+      )
+      return
+    }
+
+    const novo = `${parsed.platform}:${parsed.name}`
+    const lines = this._settings.get_strv('live-channels').map((item) => (item === line ? novo : item))
+
+    this._settings.set_strv('live-channels', [...new Set(lines)])
+    this.notify('Pad2PS Dock (Beta)', `Canal atualizado: ${line} → ${novo}`)
   }
 
   _open(url) {

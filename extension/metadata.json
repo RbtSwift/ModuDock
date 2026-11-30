@@ -5,7 +5,7 @@
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 89,
-  "version-name": "5.2.0-zorin.19",
+  "version": 90,
+  "version-name": "5.2.0-zorin.20",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
