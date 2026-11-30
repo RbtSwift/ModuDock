@@ -39,7 +39,7 @@ export class QrShortenerModule extends BaseModule {
     const box = this.makePanelBox({ spacing: 0 })
     box.add_child(this.makeIcon('view-grid-symbolic'))
     this._button = this.makePanelButton(box)
-    this._button.connect('clicked', () => this._menu.toggle())
+    this._button.connect('clicked', () => this.toggleMenu())
   }
 
   _buildMenu() {

@@ -75,7 +75,7 @@ export class FinanceModule extends BaseModule {
     box.add_child(this._tickerLabel)
 
     this._button = this.makePanelButton(box)
-    this._button.connect('clicked', () => this._menu.toggle())
+    this._button.connect('clicked', () => this.toggleMenu())
   }
 
   _buildMenu() {

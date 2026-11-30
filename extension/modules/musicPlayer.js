@@ -252,7 +252,7 @@ export class MusicPlayerModule extends BaseModule {
     this._button.set_style(
       'padding: 0 2px; background-color: transparent; border: none; box-shadow: none;',
     )
-    this._button.connect('clicked', () => this._menu.toggle())
+    this._button.connect('clicked', () => this.toggleMenu())
     this._button.connect('notify::hover', () => {
       this._hovered = this._button.hover
       this._setSideButtonsVisible(this._hovered)

@@ -114,7 +114,7 @@ export class AiAssistantModule extends BaseModule {
     this._buttonIcon = this.makeIcon('starred-symbolic')
     box.add_child(this._buttonIcon)
     this._button = this.makePanelButton(box)
-    this._button.connect('clicked', () => this._menu.toggle())
+    this._button.connect('clicked', () => this.toggleMenu())
   }
 
   _buildMenu() {

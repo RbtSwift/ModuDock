@@ -62,8 +62,9 @@ export class BaseModule {
     return this._manager
   }
 
+  /** Painel vivo da barra (o do Zorin, não o substituto do login). */
   get panel() {
-    return this._manager.panel
+    return this._manager.livePanel?.() ?? this._manager.panel ?? null
   }
 
   get cancellable() {
@@ -125,12 +126,51 @@ export class BaseModule {
   }
 
   /**
+   * Lado da seta do popover conforme a barra estar em cima ou embaixo.
+   *
+   * A barra do Zorin é configurável (`panel-position`), mas o popover era
+   * sempre criado com a seta embaixo — com a barra no topo o menu nasce fora
+   * da tela e o Shell o encosta no canto superior esquerdo.
+   */
+  _menuArrowSide() {
+    const panel = this.panel
+    if (!panel) return St.Side.BOTTOM
+
+    const monitor = Main.layoutManager.findMonitorForActor(panel)
+    if (!monitor) return St.Side.BOTTOM
+
+    const [, y] = panel.get_transformed_position()
+    const top = y + panel.height / 2 < monitor.y + monitor.height / 2
+    return top ? St.Side.TOP : St.Side.BOTTOM
+  }
+
+  /**
+   * Abre/fecha o popover do módulo.
+   *
+   * Fecha o popover dos outros módulos antes (cada um tem o próprio
+   * PopupMenuManager, então dois ficavam abertos um sobre o outro). O botão
+   * não é reinserido aqui: remontar a caixa logo antes do open() deixa o ator
+   * sem alocação e o menu nasce no canto da tela.
+   */
+  toggleMenu() {
+    if (!this._menu) return
+
+    if (this._menu.isOpen) {
+      this._menu.close()
+      return
+    }
+
+    this._manager?.closeMenus?.(this)
+    this._menu.open()
+  }
+
+  /**
    * Monta o popover nativo e o registra no gerenciador de menus.
    * `width` é livre por módulo (veja MENU_WIDTH); a altura acompanha o conteúdo
    * e os limites de cada lista com rolagem.
    */
   makeMenu(button, { width = MENU_WIDTH } = {}) {
-    const menu = new PopupMenu.PopupMenu(button, 0.5, St.Side.BOTTOM)
+    const menu = new PopupMenu.PopupMenu(button, 0.5, this._menuArrowSide())
     menu.actor.style = `width: ${width}px;`
 
     // O PopupMenu do Shell não se adiciona sozinho à uiGroup: sem isto o

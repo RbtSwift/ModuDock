@@ -148,7 +148,7 @@ export class RssReaderModule extends BaseModule {
     box.add_child(this._badge)
 
     this._button = this.makePanelButton(box)
-    this._button.connect('clicked', () => this._menu.toggle())
+    this._button.connect('clicked', () => this.toggleMenu())
   }
 
   _buildMenu() {

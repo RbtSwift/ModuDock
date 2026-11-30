@@ -241,7 +241,7 @@ export class EmojiPickerModule extends BaseModule {
   _buildButton() {
     const label = makeTextLabel({ text: '😊' })
     this._button = this.makePanelButton(label)
-    this._button.connect('clicked', () => this._menu.toggle())
+    this._button.connect('clicked', () => this.toggleMenu())
   }
 
   _buildMenu() {

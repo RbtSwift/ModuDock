@@ -127,7 +127,7 @@ export class TaskManagerModule extends BaseModule {
     box.add_child(this._memoryValue)
 
     this._button = this.makePanelButton(box)
-    this._button.connect('clicked', () => this._menu.toggle())
+    this._button.connect('clicked', () => this.toggleMenu())
     this._button.accessible_name = 'Gerenciador de Tarefas'
   }
 

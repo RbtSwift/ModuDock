@@ -65,6 +65,7 @@ export class ZorinModules {
     this._lastHeights = new Map()
     this._builtHeights = new Map()
     this._heightRebuildId = 0
+    this._settleId = 0
     this._enabled = false
   }
 
@@ -85,6 +86,23 @@ export class ZorinModules {
       this._panel = null
       this._rebuildAll()
     })
+
+    // A barra termina de se montar depois do enable (tema, tamanho do painel e
+    // caixas dos módulos): uma conferida tardia garante que a pílula e os
+    // popovers usem a altura e as caixas definitivas.
+    this._settleId = GLib.timeout_add_seconds(
+      GLib.PRIORITY_DEFAULT,
+      3,
+      () => {
+        this._settleId = 0
+        if (!this._enabled) return GLib.SOURCE_REMOVE
+        for (const entry of this._panelEntries())
+          this._checkHeightMismatch(entry.panel)
+        this._panel = null
+        this._reorder()
+        return GLib.SOURCE_REMOVE
+      },
+    )
   }
 
   disable() {
@@ -99,6 +117,10 @@ export class ZorinModules {
     if (this._retryId) {
       GLib.source_remove(this._retryId)
       this._retryId = 0
+    }
+    if (this._settleId) {
+      GLib.source_remove(this._settleId)
+      this._settleId = 0
     }
     if (this._heightRebuildId) {
       GLib.source_remove(this._heightRebuildId)
@@ -261,11 +283,54 @@ export class ZorinModules {
       panelHeight: this._panelHeightFor(entry),
       attach: (button, module) => this._attach(button, module, entry),
       refresh: () => this._reorder(),
+      closeMenus: (module) => this.closeMenus(module),
+      livePanel: () => this._livePanelFor(entry),
     }
   }
 
+  /**
+   * Painel vivo equivalente a uma entrada.
+   *
+   * No login o módulo pode nascer antes de `global.zorinTaskbar.panels`
+   * existir e ficar preso ao substituto (`Main.panel`, a barra padrão do
+   * GNOME, escondida no topo). Nesse caso devolvemos o painel de verdade do
+   * mesmo monitor: sem isso o popover do módulo abre colado no canto superior
+   * esquerdo, abaixo de uma barra que não é a do Zorin.
+   */
+  _livePanelFor(entry) {
+    const panels = this._panelEntries()
+    if (!panels.length) return entry?.panel ?? null
+    if (panels.some((candidate) => candidate.panel === entry?.panel))
+      return entry.panel
+
+    const sameIndex = panels.find((candidate) => candidate.index === entry?.index)
+    return (sameIndex ?? panels[0]).panel
+  }
+
+  /**
+   * Um popover por vez: sem isso um módulo podia ficar aberto por baixo do
+   * outro (cada módulo tem o próprio PopupMenuManager).
+   */
+  closeMenus(except = null) {
+    for (const module of this._modules.values()) {
+      if (module === except) continue
+      if (module._menu?.isOpen) module._menu.close()
+    }
+  }
+
+  /**
+   * Altura real da barra.
+   *
+   * `panel.height` sozinho mentia no login: o painel do Zorin nasce com 32 px
+   * e só depois o tema aplica os 48 px, então a pílula era desenhada para uma
+   * barra que não existia mais (ficava fina e com o texto apertado). A caixa
+   * do painel (`Main.layoutManager.panelBox`) é a que carrega o tamanho final,
+   * então usamos a maior das duas.
+   */
   _panelHeightFor(entry) {
-    const height = entry.panel?.height || 48
+    const box = Main.layoutManager.panelBox
+    const height =
+      Math.max(entry.panel?.height ?? 0, box?.height ?? 0) || 48
 
     // Guardado para comparar depois: se a barra crescer no login, os módulos
     // são recriados com a altura definitiva (senão a pílula fica fina).
@@ -284,7 +349,9 @@ export class ZorinModules {
 
   get panelHeight() {
     const panel = this.panel
-    return panel?.height ?? 48
+    return (
+      Math.max(panel?.height ?? 0, Main.layoutManager.panelBox?.height ?? 0) || 48
+    )
   }
 
   _findPanel() {
@@ -424,10 +491,15 @@ export class ZorinModules {
   }
 
   _checkHeightMismatch(panel) {
-    if (!panel || !panel.height) return
+    if (!panel) return
 
+    // A mesma conta de _panelHeightFor: comparar com `panel.height` cru fazia
+    // a barra (32) parecer sempre diferente do que foi montado (48) e os
+    // módulos eram recriados sem parar.
+    const box = Main.layoutManager.panelBox
+    const height = Math.max(panel.height ?? 0, box?.height ?? 0) || 48
     const built = this._builtHeights.get(panel)
-    if (built === undefined || built === panel.height) return
+    if (built === undefined || built === height) return
 
     this._scheduleHeightRebuild()
   }
@@ -448,9 +520,8 @@ export class ZorinModules {
 
     // O módulo pode ter sido anexado antes de o painel definitivo existir;
     // nesse caso a entrada guardada é só um substituto sem as caixas da barra.
-    const liveByPanel = new Map(
-      this._panelEntries().map((entry) => [entry.panel, entry]),
-    )
+    const entries = this._panelEntries()
+    const liveByPanel = new Map(entries.map((entry) => [entry.panel, entry]))
     const groups = new Map()
 
     for (const moduleClass of MODULE_CLASSES) {
@@ -464,7 +535,11 @@ export class ZorinModules {
         const record = this._buttons.get(module)
         if (!record?.entry?.panel) continue
 
-        const entry = liveByPanel.get(record.entry.panel) ?? record.entry
+        const entry =
+          liveByPanel.get(record.entry.panel) ??
+          entries[record.entry.index] ??
+          entries[0] ??
+          record.entry
         if (entry !== record.entry) this._buttons.set(module, { ...record, entry })
 
         const list = groups.get(entry) ?? []

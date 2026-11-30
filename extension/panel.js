@@ -582,7 +582,6 @@ export const Panel = GObject.registerClass(
     _withPad2psModulePositions(positions) {
       if (!this._pad2psModuleBoxes) return positions
 
-      console.log(`Pad2PS posicoes: ${positions.length} com caixas`)
       const own = ['pad2psLeftBox', 'pad2psCenterBox']
       const result = positions.filter((pos) => !own.includes(pos.element))
 
