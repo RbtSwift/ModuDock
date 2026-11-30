@@ -8,6 +8,7 @@ import * as Config from 'resource:///org/gnome/shell/misc/config.js';
 import * as Params from 'resource:///org/gnome/shell/misc/params.js';
 
 import {ScrollView} from './widgets.js';
+import {createClick, createPanScroll, LongPressState} from '../gestures.js';
 import * as Tooltip from './tooltip.js';
 import * as Utils from '../utils.js';
 
@@ -57,17 +58,16 @@ export const BaseMenuItem = GObject.registerClass({
         this._activatable = params.reactive && params.activate;
         this._sensitive = true;
 
-        this._panAction = new Clutter.PanAction({interpolate: true});
-        this._panAction.connectObject('pan', this._onPan.bind(this), this);
-        this.add_action(this._panAction);
+        // Clutter 49+ não tem mais PanAction (ver gestures.js).
+        this._panAction = createPanScroll(this, dy => this._onPan(dy));
 
-        this._clickAction = new Clutter.ClickAction({
+        // Clutter 49+ trocou ClickAction por ClickGesture (ver gestures.js).
+        this._clickAction = createClick(this, {
             enabled: this._activatable,
+            onClick: this._onClicked.bind(this),
+            onLongPress: this._onLongPress.bind(this),
+            onPressed: this._onPressed.bind(this),
         });
-        this._clickAction.connectObject('clicked', this._onClicked.bind(this), this);
-        this._clickAction.connectObject('long-press', this._onLongPress.bind(this), this);
-        this._clickAction.connectObject('notify::pressed', this._onPressed.bind(this), this);
-        this.add_action(this._clickAction);
 
         if (!this._activatable)
             this.add_style_class_name('popup-inactive-menu-item');
@@ -118,7 +118,7 @@ export const BaseMenuItem = GObject.registerClass({
         }
     }
 
-    _onPan(action) {
+    _onPan(dy) {
         let parent = this.get_parent();
         while (!(parent instanceof ScrollView)) {
             if (!parent)
@@ -130,7 +130,7 @@ export const BaseMenuItem = GObject.registerClass({
 
         this._clickAction.release();
 
-        return scrollview.onPan(action);
+        return scrollview.onPan(dy);
     }
 
     _onPressed() {
@@ -161,10 +161,10 @@ export const BaseMenuItem = GObject.registerClass({
 
     _onLongPress(action, theActor, state) {
         const isPrimaryOrTouch = action.get_button() === Clutter.BUTTON_PRIMARY || action.get_button() === 0;
-        if (state === Clutter.LongPressState.QUERY)
+        if (state === LongPressState.QUERY)
             return isPrimaryOrTouch && this.hasContextMenu;
 
-        if (state === Clutter.LongPressState.ACTIVATE && isPrimaryOrTouch) {
+        if (state === LongPressState.ACTIVATE && isPrimaryOrTouch) {
             Utils.blockHover(false);
             this.sync_hover();
             this.emit('popup-menu');

@@ -52,7 +52,8 @@ const ApplicationsMenu = class extends PopupMenu.PopupMenu {
 
         SETTINGS.connectObject('changed::layout', this._reloadLayout.bind(this), this);
 
-        this.actor.connectObject('captured-event', this._onCapturedEvent.bind(this), this);
+        if (Main.keyboard?.maybeHandleEvent)
+            this.actor.connectObject('captured-event', this._onCapturedEvent.bind(this), this);
         this.actor.add_style_class_name('panel-menu');
         this.actor.add_style_class_name('zorin-menu');
         this.actor.accessible_role = Atk.Role.MENU;

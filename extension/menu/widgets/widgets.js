@@ -23,6 +23,8 @@
  */
 
 import Clutter from 'gi://Clutter';
+
+import {createPanScroll} from '../gestures.js';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
@@ -112,17 +114,13 @@ export const ScrollView = GObject.registerClass({
                 child.z_position = 1;
         });
 
-        let panAction = new Clutter.PanAction({ interpolate: true });
-        panAction.connect('pan', (action) => {
-            this.onPan(action);
-        });
-        this.add_action(panAction);
+        // Clutter 49+ não tem mais PanAction (ver gestures.js).
+        createPanScroll(this, dy => this.onPan(dy));
     }
 
-    onPan(action) {
+    onPan(dy) {
         Utils.blockHover();
-        let [dist_, dx_, dy] = action.get_motion_delta(0);
-        this.vadjustment.value -=  dy;
+        this.vadjustment.value -= dy;
         return false;
     }
 

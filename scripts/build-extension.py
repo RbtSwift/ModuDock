@@ -32,8 +32,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 72,
-  "version-name": "5.2.0-zorin.2",
+  "version": 73,
+  "version-name": "5.2.0-zorin.3",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -270,6 +270,198 @@ MENU_PANEL_NEW = """    // A barra é esta extensão: não há o que procurar.
         this._panelExtension = "zorinTaskbar";
     }"""
 
+# --- compatibilidade do menu com o Clutter/Shell 51 ---
+
+MENU_GESTURES = """/*
+ * Compatibilidade dos gestos de rolagem entre gerações do Clutter.
+ *
+ * Até o Clutter 48 existiam as ClutterActions (PanAction, ClickAction). Da 49
+ * em diante viraram ClutterGestures e PanAction deixou de existir: na 51
+ * Clutter.PanAction é undefined, e o menu morria ao construir a lista de
+ * categorias (TypeError: (intermediate value).PanAction is not a constructor).
+ *
+ * A escolha é por detecção de recurso, não por versão, e o callback recebe só
+ * o deslocamento vertical em pixels — o que os dois modelos têm em comum depois
+ * de normalizados. Mesmo padrão usado no Pad2PS Dock Beta (createAction).
+ */
+
+import Clutter from 'gi://Clutter';
+
+/**
+ * O enum de pressionar-longo (Clutter.LongPressState) saiu junto com as
+ * ClutterActions. Com o LongPressGesture só existe o reconhecimento, que
+ * equivale ao ACTIVATE; QUERY fica null e nunca casa.
+ */
+export const LongPressState = {
+    QUERY: Clutter.LongPressState?.QUERY ?? null,
+    ACTIVATE: Clutter.LongPressState?.ACTIVATE ?? 'activate',
+};
+
+/**
+ * Substitui o Clutter.ClickAction (clique, pressionar-longo e 'pressed').
+ *
+ * Na Clutter 49+ o clique virou Clutter.ClickGesture, que emite 'recognize' em
+ * vez de 'clicked' e não tem release(); o pressionar-longo virou um
+ * Clutter.LongPressGesture separado. O objeto devolvido mantém a superfície que
+ * o menu usa: release(), pressed e get_button().
+ */
+export function createClick(actor, {enabled = true, onClick, onLongPress, onPressed} = {}) {
+    if (Clutter.ClickAction) {
+        const action = new Clutter.ClickAction({enabled});
+
+        if (onClick)
+            action.connect('clicked', onClick);
+        if (onLongPress)
+            action.connect('long-press', onLongPress);
+        if (onPressed)
+            action.connect('notify::pressed', onPressed);
+
+        actor.add_action(action);
+
+        return action;
+    }
+
+    const gesture = new Clutter.ClickGesture();
+
+    if (enabled) {
+        if (onClick)
+            gesture.connect('recognize', () => onClick(gesture));
+        if (onPressed)
+            gesture.connect('notify::pressed', () => onPressed());
+
+        if (onLongPress) {
+            const longPress = new Clutter.LongPressGesture();
+            longPress.connect('recognize', () =>
+                onLongPress(gesture, actor, LongPressState.ACTIVATE));
+            actor.add_action(longPress);
+        }
+    }
+
+    actor.add_action(gesture);
+
+    return {
+        gesture,
+        get pressed() {
+            return gesture.get_pressed();
+        },
+        get_button() {
+            return gesture.get_button();
+        },
+        // ClickAction.release() cancelava o clique em curso; no gesto não há
+        // equivalente necessário (o Pad2PS Dock Beta também o dispensa na 49+).
+        release() {},
+    };
+}
+
+/**
+ * Liga a rolagem por arrasto num ator.
+ *
+ * @param {Clutter.Actor} actor ator que recebe o gesto
+ * @param {(dy: number) => void} onPan deslocamento vertical, em pixels
+ * @returns {Clutter.Action} a ação ou gesto adicionado ao ator
+ */
+export function createPanScroll(actor, onPan) {
+    const isAction = !!Clutter.PanAction;
+    const action = isAction
+        ? new Clutter.PanAction({interpolate: true})
+        : new Clutter.PanGesture();
+
+    const onPanSignal = () => {
+        const dy = action.get_delta
+            ? action.get_delta().get_y()
+            : action.get_motion_delta(0)[2];
+        onPan(dy);
+    };
+
+    // PanAction emite 'pan'; PanGesture emite 'pan-update'.
+    action.connect(isAction ? 'pan' : 'pan-update', onPanSignal);
+
+    actor.add_action(action);
+
+    return action;
+}
+"""
+
+MENU_FILE_PAIRS = {
+    "menu/widgets/widgets.js": [
+        ("import Clutter from 'gi://Clutter';\n",
+         "import Clutter from 'gi://Clutter';\n"
+         "\nimport {createPanScroll} from '../gestures.js';\n"),
+        ("""        let panAction = new Clutter.PanAction({ interpolate: true });
+        panAction.connect('pan', (action) => {
+            this.onPan(action);
+        });
+        this.add_action(panAction);
+""",
+         """        // Clutter 49+ não tem mais PanAction (ver gestures.js).
+        createPanScroll(this, dy => this.onPan(dy));
+"""),
+        ("""    onPan(action) {
+        Utils.blockHover();
+        let [dist_, dx_, dy] = action.get_motion_delta(0);
+        this.vadjustment.value -=  dy;
+        return false;
+    }
+""",
+         """    onPan(dy) {
+        Utils.blockHover();
+        this.vadjustment.value -= dy;
+        return false;
+    }
+"""),
+    ],
+    "menu/widgets/baseMenuItem.js": [
+        ("import {ScrollView} from './widgets.js';\n",
+         "import {ScrollView} from './widgets.js';\n"
+         "import {createClick, createPanScroll, LongPressState} from "
+         "'../gestures.js';\n"),
+        ("""        this._panAction = new Clutter.PanAction({interpolate: true});
+        this._panAction.connectObject('pan', this._onPan.bind(this), this);
+        this.add_action(this._panAction);
+""",
+         """        // Clutter 49+ não tem mais PanAction (ver gestures.js).
+        this._panAction = createPanScroll(this, dy => this._onPan(dy));
+"""),
+        ("""    _onPan(action) {
+        let parent = this.get_parent();
+""",
+         """    _onPan(dy) {
+        let parent = this.get_parent();
+"""),
+        ("        return scrollview.onPan(action);\n",
+         "        return scrollview.onPan(dy);\n"),
+        ("""        this._clickAction = new Clutter.ClickAction({
+            enabled: this._activatable,
+        });
+        this._clickAction.connectObject('clicked', this._onClicked.bind(this), this);
+        this._clickAction.connectObject('long-press', this._onLongPress.bind(this), this);
+        this._clickAction.connectObject('notify::pressed', this._onPressed.bind(this), this);
+        this.add_action(this._clickAction);
+""",
+         """        // Clutter 49+ trocou ClickAction por ClickGesture (ver gestures.js).
+        this._clickAction = createClick(this, {
+            enabled: this._activatable,
+            onClick: this._onClicked.bind(this),
+            onLongPress: this._onLongPress.bind(this),
+            onPressed: this._onPressed.bind(this),
+        });
+"""),
+        ("        if (state === Clutter.LongPressState.QUERY)\n",
+         "        if (state === LongPressState.QUERY)\n"),
+        ("        if (state === Clutter.LongPressState.ACTIVATE && isPrimaryOrTouch) {\n",
+         "        if (state === LongPressState.ACTIVATE && isPrimaryOrTouch) {\n"),
+    ],
+    "menu/menu.js": [
+        # A Shell 51 removeu Main.keyboard.maybeHandleEvent; o PopupMenu do
+        # próprio Shell passou a tratar as teclas.
+        ("        this.actor.connectObject('captured-event', "
+         "this._onCapturedEvent.bind(this), this);\n",
+         "        if (Main.keyboard?.maybeHandleEvent)\n"
+         "            this.actor.connectObject('captured-event', "
+         "this._onCapturedEvent.bind(this), this);\n"),
+    ],
+}
+
 MENU_EXT_PAIRS = [
     ("import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';\n", ""),
     ("import * as Constants from './constants.js';\n", ""),
@@ -386,6 +578,9 @@ def main():
            DISABLE_GLUE])
     patch(OUT / "intellihide.js", [INTELLIHIDE_IMPORT])
     patch(OUT / "menu" / "extension.js", MENU_EXT_PAIRS)
+    (OUT / "menu" / "gestures.js").write_text(MENU_GESTURES)
+    for name, pairs in MENU_FILE_PAIRS.items():
+        patch(OUT / name, pairs)
 
     # CSS: a Shell carrega só o stylesheet.css da raiz da extensão.
     css = (TASKBAR / "stylesheet.css").read_text()
