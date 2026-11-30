@@ -32,8 +32,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 73,
-  "version-name": "5.2.0-zorin.3",
+  "version": 74,
+  "version-name": "5.2.0-zorin.4",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -451,6 +451,19 @@ MENU_FILE_PAIRS = {
         ("        if (state === Clutter.LongPressState.ACTIVATE && isPrimaryOrTouch) {\n",
          "        if (state === LongPressState.ACTIVATE && isPrimaryOrTouch) {\n"),
     ],
+    "menu/widgets/searchEntry.js": [
+        # Clutter 51 passou a lançar TypeError em contains(null); no fechamento
+        # do menu o key focus fica nulo.
+        ("        let focus = global.stage.get_key_focus();\n"
+         "        let appearFocused = this.contains(focus) || "
+         "this._searchResults.contains(focus);\n",
+         "        let focus = global.stage.get_key_focus();\n"
+         "        // Clutter 51 lança TypeError em contains(null): no fechamento o\n"
+         "        // key focus é nulo.\n"
+         "        let appearFocused = !!focus &&\n"
+         "            (this.contains(focus) || "
+         "this._searchResults.contains(focus));\n"),
+    ],
     "menu/menu.js": [
         # A Shell 51 removeu Main.keyboard.maybeHandleEvent; o PopupMenu do
         # próprio Shell passou a tratar as teclas.
@@ -459,6 +472,14 @@ MENU_FILE_PAIRS = {
          "        if (Main.keyboard?.maybeHandleEvent)\n"
          "            this.actor.connectObject('captured-event', "
          "this._onCapturedEvent.bind(this), this);\n"),
+        # Na Shell 51 o keyboardBox pode já não estar em uiGroup, e aí o
+        # set_child_below_sibling dispara asserção na Clutter.
+        ("        Main.uiGroup.set_child_below_sibling(this.actor, "
+         "Main.layoutManager.keyboardBox);\n",
+         "        if (Main.layoutManager.keyboardBox?.get_parent() === "
+         "Main.uiGroup)\n"
+         "            Main.uiGroup.set_child_below_sibling(this.actor, "
+         "Main.layoutManager.keyboardBox);\n"),
     ],
 }
 

@@ -147,7 +147,10 @@ export const SearchEntry = GObject.registerClass({
         }
 
         let focus = global.stage.get_key_focus();
-        let appearFocused = this.contains(focus) || this._searchResults.contains(focus);
+        // Clutter 51 lança TypeError em contains(null): no fechamento o
+        // key focus é nulo.
+        let appearFocused = !!focus &&
+            (this.contains(focus) || this._searchResults.contains(focus));
 
         this._text.set_cursor_visible(appearFocused);
 

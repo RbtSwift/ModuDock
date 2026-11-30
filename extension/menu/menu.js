@@ -101,7 +101,8 @@ const ApplicationsMenu = class extends PopupMenu.PopupMenu {
     open(animate) {
         this._maybeShowPanel();
         super.open(animate);
-        Main.uiGroup.set_child_below_sibling(this.actor, Main.layoutManager.keyboardBox);
+        if (Main.layoutManager.keyboardBox?.get_parent() === Main.uiGroup)
+            Main.uiGroup.set_child_below_sibling(this.actor, Main.layoutManager.keyboardBox);
         if (!this._layout) {
             this._loadLayout();
         }
