@@ -178,7 +178,7 @@ function buildMenuPage(settings) {
   const buttonGroup = new Adw.PreferencesGroup({ title: _('Menu button') })
 
   const logoRow = new Adw.SwitchRow({
-    title: _('Use the Zorin logo as the menu icon'),
+    title: _('Use the Pad2PS Dock logo as the menu icon'),
   })
   settings.bind('logo-icon', logoRow, 'active', Gio.SettingsBindFlags.DEFAULT)
   buttonGroup.add(logoRow)
@@ -193,6 +193,80 @@ function buildMenuPage(settings) {
   page.add(buttonGroup)
 
   return page
+}
+
+
+function installSidebar(window) {
+  const title = window.get_title?.() || _('Settings')
+
+  const stack = new Adw.ViewStack({ vhomogeneous: false })
+  const list = new Gtk.ListBox({
+    selection_mode: Gtk.SelectionMode.SINGLE,
+    css_classes: ['navigation-sidebar'],
+  })
+  const rows = []
+
+  const splitView = new Adw.NavigationSplitView({
+    min_sidebar_width: 220,
+    max_sidebar_width: 260,
+    sidebar: new Adw.NavigationPage({ child: list, title }),
+    content: new Adw.NavigationPage({ child: stack, title }),
+  })
+
+  const toolbar = new Adw.ToolbarView()
+  toolbar.add_top_bar(new Adw.HeaderBar())
+  toolbar.set_content(splitView)
+  window.set_content(toolbar)
+  window.set_search_enabled(false)
+
+  const selectRow = row => {
+    if (row)
+      stack.set_visible_child_name(row.pageName)
+  }
+  list.connect('row-selected', (_list, row) => selectRow(row))
+
+  window._pad2psAddPage = page => {
+    const name = page.name || page.title.toLowerCase()
+    const scrolled = new Gtk.ScrolledWindow({
+      hscrollbar_policy: Gtk.PolicyType.NEVER,
+      hexpand: true,
+      vexpand: true,
+    })
+    scrolled.set_child(page)
+    stack.add_titled(scrolled, name, page.title)
+
+    const box = new Gtk.Box({
+      spacing: 12,
+      margin_top: 8,
+      margin_bottom: 8,
+      margin_start: 12,
+      margin_end: 12,
+    })
+    box.append(new Gtk.Image({
+      icon_name: page.icon_name || 'emblem-system-symbolic',
+      pixel_size: 16,
+    }))
+    box.append(new Gtk.Label({ label: page.title, xalign: 0, hexpand: true }))
+
+    const row = new Gtk.ListBoxRow({ child: box })
+    row.pageName = name
+    list.append(row)
+    rows.push(row)
+    if (rows.length === 1)
+      selectRow(row)
+    return page
+  }
+
+  window._pad2psShowPage = name => {
+    const row = rows.find(r => r.pageName === name)
+    if (row)
+      list.select_row(row)
+  }
+
+  // A Shell só mantém a janela aberta se houver uma página registrada nela
+  // (visible-page não nulo), senão fecha com "Extension did not provide any
+  // UI". Esta fica registrada mas não aparece: o conteúdo da janela é o acima.
+  window.add(new Adw.PreferencesPage({ name: 'pad2ps' }))
 }
 
 const Preferences = class {
@@ -225,19 +299,19 @@ const Preferences = class {
     // pages
     this._builder.add_from_file(this._path + '/ui/SettingsStyle.ui')
     let pageStyle = this._builder.get_object('style')
-    window.add(pageStyle)
+    window._pad2psAddPage(pageStyle)
 
     this._builder.add_from_file(this._path + '/ui/SettingsPosition.ui')
     let pagePosition = this._builder.get_object('position')
-    window.add(pagePosition)
+    window._pad2psAddPage(pagePosition)
 
     this._builder.add_from_file(this._path + '/ui/SettingsBehavior.ui')
     let pageBehavior = this._builder.get_object('behavior')
-    window.add(pageBehavior)
+    window._pad2psAddPage(pageBehavior)
 
     this._builder.add_from_file(this._path + '/ui/SettingsAction.ui')
     let pageAction = this._builder.get_object('action')
-    window.add(pageAction)
+    window._pad2psAddPage(pageAction)
 
     let listbox = this._builder.get_object('taskbar_display_listbox')
     let provider = new Gtk.CssProvider()
@@ -263,7 +337,7 @@ const Preferences = class {
         let targetPageName = settings.get_string('target-prefs-page')
 
         if (targetPageName) {
-          window.set_visible_page_name(targetPageName)
+          window._pad2psShowPage?.(targetPageName)
           settings.set_string('target-prefs-page', '')
         }
       }
@@ -1906,11 +1980,13 @@ export default class ZorinTaskbarPreferences extends ExtensionPreferences {
     })
 
     // use default width or window
-    window.set_default_size(600, 625)
+    window.set_default_size(900, 640)
+
+    installSidebar(window)
 
     new Preferences(window, window._settings, window._gnomeInterfaceSettings, this.path)
 
-    window.add(
+    window._pad2psAddPage(
       buildMenuPage(
         this.getSettings('org.gnome.shell.extensions.zorin-menu'),
       ),

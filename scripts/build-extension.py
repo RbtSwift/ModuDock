@@ -32,8 +32,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 75,
-  "version-name": "5.2.0-zorin.5",
+  "version": 76,
+  "version-name": "5.2.0-zorin.6",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -382,7 +382,27 @@ export function createPanScroll(actor, onPan) {
 }
 """
 
+# O ícone do botão do menu era o logo do Zorin (menu/zorin-icon-symbolic.svg,
+# da ISO). No Pad2PS ele é o logo do Pad2PS Dock, desenhado com currentColor
+# para o St recolorir como ícone simbólico.
+PAD2PS_ICON = """<svg xmlns="http://www.w3.org/2000/svg" height="16" width="16" viewBox="0 0 512 512" fill="#333"><g color="currentColor">
+<path d="M137 249 256 149l119 100v105q0 20-20 20H157q-20 0-20-20z" fill="currentColor" opacity=".3" transform="translate(0 11)"/>
+<path d="m137 239 119-100 119 100v105q0 20-20 20H157q-20 0-20-20z" fill="currentColor"/>
+<path d="m119 241 137-116 137 116" fill="none" stroke="currentColor" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M211 364v-81q0-18 18-18h54q18 0 18 18v81z" fill="currentColor"/>
+<path d="M221 364v-78q0-12 12-12h46q12 0 12 12v78" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="7"/>
+<rect x="178" y="385" width="156" height="23" rx="11.5" fill="currentColor"/>
+<path d="M201 389h110" stroke="currentColor" stroke-opacity=".78" stroke-width="5" stroke-linecap="round"/>
+<path d="M376 162c3 13 7 17 20 20-13 3-17 7-20 20-3-13-7-17-20-20 13-3 17-7 20-20z" fill="currentColor"/>
+</g></svg>
+"""
+
 MENU_FILE_PAIRS = {
+    "menu/widgets/menuButton.js": [
+        # O botão do menu usa o logo do Pad2PS Dock, não o do Zorin.
+        ("            '/zorin-icon-symbolic.svg' :\n",
+         "            '/pad2ps-icon-symbolic.svg' :\n"),
+    ],
     "menu/widgets/widgets.js": [
         ("import Clutter from 'gi://Clutter';\n",
          "import Clutter from 'gi://Clutter';\n"
@@ -540,7 +560,7 @@ function buildMenuPage(settings) {
   const buttonGroup = new Adw.PreferencesGroup({ title: _('Menu button') })
 
   const logoRow = new Adw.SwitchRow({
-    title: _('Use the Zorin logo as the menu icon'),
+    title: _('Use the Pad2PS Dock logo as the menu icon'),
   })
   settings.bind('logo-icon', logoRow, 'active', Gio.SettingsBindFlags.DEFAULT)
   buttonGroup.add(logoRow)
@@ -559,14 +579,110 @@ function buildMenuPage(settings) {
 
 """
 
+# A Shell entrega um AdwPreferencesWindow, que mostra as páginas como abas no
+# cabeçalho (a barra lateral dele não existe). Para as categorias ficarem à
+# esquerda, como no Pad2PS Dock Beta, a janela recebe um conteúdo próprio:
+# lista lateral + pilha de páginas. As páginas continuam sendo as mesmas
+# AdwPreferencesPage dos .ui.
+PREFS_SIDEBAR = """
+function installSidebar(window) {
+  const title = window.get_title?.() || _('Settings')
+
+  const stack = new Adw.ViewStack({ vhomogeneous: false })
+  const list = new Gtk.ListBox({
+    selection_mode: Gtk.SelectionMode.SINGLE,
+    css_classes: ['navigation-sidebar'],
+  })
+  const rows = []
+
+  const splitView = new Adw.NavigationSplitView({
+    min_sidebar_width: 220,
+    max_sidebar_width: 260,
+    sidebar: new Adw.NavigationPage({ child: list, title }),
+    content: new Adw.NavigationPage({ child: stack, title }),
+  })
+
+  const toolbar = new Adw.ToolbarView()
+  toolbar.add_top_bar(new Adw.HeaderBar())
+  toolbar.set_content(splitView)
+  window.set_content(toolbar)
+  window.set_search_enabled(false)
+
+  const selectRow = row => {
+    if (row)
+      stack.set_visible_child_name(row.pageName)
+  }
+  list.connect('row-selected', (_list, row) => selectRow(row))
+
+  window._pad2psAddPage = page => {
+    const name = page.name || page.title.toLowerCase()
+    const scrolled = new Gtk.ScrolledWindow({
+      hscrollbar_policy: Gtk.PolicyType.NEVER,
+      hexpand: true,
+      vexpand: true,
+    })
+    scrolled.set_child(page)
+    stack.add_titled(scrolled, name, page.title)
+
+    const box = new Gtk.Box({
+      spacing: 12,
+      margin_top: 8,
+      margin_bottom: 8,
+      margin_start: 12,
+      margin_end: 12,
+    })
+    box.append(new Gtk.Image({
+      icon_name: page.icon_name || 'emblem-system-symbolic',
+      pixel_size: 16,
+    }))
+    box.append(new Gtk.Label({ label: page.title, xalign: 0, hexpand: true }))
+
+    const row = new Gtk.ListBoxRow({ child: box })
+    row.pageName = name
+    list.append(row)
+    rows.push(row)
+    if (rows.length === 1)
+      selectRow(row)
+    return page
+  }
+
+  window._pad2psShowPage = name => {
+    const row = rows.find(r => r.pageName === name)
+    if (row)
+      list.select_row(row)
+  }
+
+  // A Shell só mantém a janela aberta se houver uma página registrada nela
+  // (visible-page não nulo), senão fecha com "Extension did not provide any
+  // UI". Esta fica registrada mas não aparece: o conteúdo da janela é o acima.
+  window.add(new Adw.PreferencesPage({ name: 'pad2ps' }))
+}
+
+"""
+
 PREFS_PAIRS = [
     ("const Preferences = class {\n",
-     MENU_PREFS_PAGE + "const Preferences = class {\n"),
+     MENU_PREFS_PAGE + PREFS_SIDEBAR + "const Preferences = class {\n"),
+    # As páginas vão para a lista lateral, não para as abas do cabeçalho.
+    ("    window.add(pageStyle)\n", "    window._pad2psAddPage(pageStyle)\n"),
+    ("    window.add(pagePosition)\n", "    window._pad2psAddPage(pagePosition)\n"),
+    ("    window.add(pageBehavior)\n", "    window._pad2psAddPage(pageBehavior)\n"),
+    ("    window.add(pageAction)\n", "    window._pad2psAddPage(pageAction)\n"),
+    ("          window.set_visible_page_name(targetPageName)\n",
+     "          window._pad2psShowPage?.(targetPageName)\n"),
+    # Janela mais larga para a lista lateral e a coluna de conteúdo caberem.
+    ("    window.set_default_size(600, 625)\n",
+     "    window.set_default_size(900, 640)\n"),
+    ("    // use default width or window\n"
+     "    window.set_default_size(900, 640)\n",
+     "    // use default width or window\n"
+     "    window.set_default_size(900, 640)\n\n"
+     "    installSidebar(window)\n"),
     ("    new Preferences(window, window._settings, "
      "window._gnomeInterfaceSettings, this.path)\n",
      "    new Preferences(window, window._settings, "
      "window._gnomeInterfaceSettings, this.path)\n\n"
-     "    window.add(\n"
+     "    window._pad2psAddPage(\n"
      "      buildMenuPage(\n"
      "        this.getSettings('org.gnome.shell.extensions.zorin-menu'),\n"
      "      ),\n"
@@ -671,6 +787,7 @@ def main():
     patch(OUT / "menu" / "extension.js", MENU_EXT_PAIRS)
     patch(OUT / "prefs.js", PREFS_PAIRS)
     (OUT / "menu" / "gestures.js").write_text(MENU_GESTURES)
+    (OUT / "menu" / "pad2ps-icon-symbolic.svg").write_text(PAD2PS_ICON)
     for name, pairs in MENU_FILE_PAIRS.items():
         patch(OUT / name, pairs)
 

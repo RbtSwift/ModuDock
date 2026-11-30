@@ -61,7 +61,7 @@ export const MenuButton = GObject.registerClass({
     _setIcon() {
         const menu_icon = EXTENSION_PATH + (
             SETTINGS.get_boolean('logo-icon') ?
-            '/zorin-icon-symbolic.svg' :
+            '/pad2ps-icon-symbolic.svg' :
             '/app-grid-symbolic.svg'
         );
         this._icon.set_gicon(Gio.icon_new_for_string(menu_icon));
