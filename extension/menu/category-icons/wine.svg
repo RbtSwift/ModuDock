@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 448 448" role="img" aria-label="Wine (Windows no Linux)">
+<defs>
+ <linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#7c3aed"/><stop offset="1" stop-color="#db2777"/></linearGradient>
+ <linearGradient id="white" x1="155" y1="128" x2="355" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1efff"/></linearGradient>
+ <linearGradient id="sub" x1="150" y1="140" x2="365" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity=".30"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+ <clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+ <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+ 
+<!-- wine glass over a subtle desktop app window to denote Windows compatibility -->
+<rect x="124" y="147" width="264" height="218" rx="31" fill="url(#sub)"/>
+<path d="M155 147h202q31 0 31 31v18H124v-18q0-31 31-31z" fill="#ffffff" fill-opacity=".24"/>
+<circle cx="158" cy="169" r="6" fill="#ffffff"/><circle cx="178" cy="169" r="6" fill="#ffffff" fill-opacity=".6"/>
+<path d="M202 132h108l-10 113c-3 39-22 65-48 79v37h57v25H203v-25h57v-37c-26-14-45-40-48-79z" fill="url(#white)"/>
+<path d="M208 207h96l-4 38c-3 31-18 51-44 65-26-14-41-34-44-65z" fill="#ec4899"/>
+<path d="M216 218h80l-2 20h-76z" fill="#ff85ad" fill-opacity=".74"/>
+<path d="M241 361h30" stroke="#ffffff" stroke-opacity=".55" stroke-width="7" stroke-linecap="round"/>
+
+ <rect x="32" y="32" width="448" height="448" fill="url(#shine)"/>
+ <rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#ffffff" stroke-opacity=".20" stroke-width="3"/>
+</g></svg>

@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 448 448" role="img" aria-label="Jogos">
+<defs>
+ <linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#facc15"/><stop offset="1" stop-color="#f97316"/></linearGradient>
+ <linearGradient id="white" x1="155" y1="128" x2="355" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1efff"/></linearGradient>
+ <linearGradient id="sub" x1="150" y1="140" x2="365" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity=".30"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+ <clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+ <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+ 
+<!-- unmistakable gamepad with d-pad and action buttons -->
+<path d="M145 214c7-34 29-55 62-55h98c33 0 55 21 62 55l20 91c6 28-14 48-39 48-20 0-35-15-47-38-8-14-17-18-31-13-12 4-24 6-34 6s-22-2-34-6c-14-5-23-1-31 13-12 23-27 38-47 38-25 0-45-20-39-48z" fill="#a34016" opacity=".27" transform="translate(0 10)"/>
+<path d="M145 204c7-34 29-55 62-55h98c33 0 55 21 62 55l20 91c6 28-14 48-39 48-20 0-35-15-47-38-8-14-17-18-31-13-12 4-24 6-34 6s-22-2-34-6c-14-5-23-1-31 13-12 23-27 38-47 38-25 0-45-20-39-48z" fill="url(#white)"/>
+<path d="M185 246h58m-29-29v58" stroke="#e8790c" stroke-width="15" stroke-linecap="round"/>
+<circle cx="326" cy="225" r="11" fill="#ef4444"/><circle cx="350" cy="250" r="11" fill="#8b5cf6"/><circle cx="326" cy="275" r="11" fill="#22c55e"/><circle cx="302" cy="250" r="11" fill="#0ea5e9"/>
+
+ <rect x="32" y="32" width="448" height="448" fill="url(#shine)"/>
+ <rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#ffffff" stroke-opacity=".20" stroke-width="3"/>
+</g></svg>

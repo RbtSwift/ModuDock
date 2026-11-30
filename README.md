@@ -98,12 +98,16 @@ O filtro é aplicado em `MessageTray.Source.showNotification/addNotification` e
 
 ## Categorias do menu de apps
 
-As 9 categorias do menu usam os ícones coloridos do projeto de logos do Pad2PS
+As 12 categorias do menu usam os ícones coloridos do projeto de logos do Pad2PS
 (`assets/categories/*.svg`, copiados para `extension/menu/category-icons/`):
-Acessórios, Desenvolvimento, Escritório, Ferramentas de Sistema, Gráficos,
-Internet, Multimídia, Utilitários e Outros. O mapeamento é por id de menu do
-XDG (`internet`, `office`, `graphics`, `multimedia`, `system`…); Educação e
-Jogos, que não têm arte, continuam com o ícone do sistema.
+Acessórios, Desenvolvimento, Educação, Escritório, Ferramentas de Sistema,
+Gráficos, Internet, Jogos, Multimídia, Utilitários, Aplicativos do Windows
+(Wine) e Outros. O mapeamento é pelo id que o gnome-menus entrega ao menu
+(`Accessories`, `Development`, `Education`, `Office`, `System`, `Graphics`,
+`Internet`, `Games`, `Multimedia`, `Utilities`, `wine-wine`, `Other`),
+comparado sem diferenciar maiúsculas e por trecho — então `Wine`, `Windows` e
+menus de outras distros também caem na arte certa. Categoria fora da lista
+continua com o ícone do sistema.
 
 Mais três chaves, para a barra e o menu ficarem como no Zorin:
 
@@ -223,7 +227,7 @@ zorin/fonts/        Inter, JetBrains Mono             (só com --appearance)
 zorin/wallpapers/   wallpapers do Zorin               (só com --appearance)
 zorin/sounds/       tema de sons                      (só com --appearance)
 zorin/locale/       traduções do app Aparência
-assets/categories/  ícones das 9 categorias do menu (SVG colorido)
+assets/categories/  ícones das 12 categorias do menu (SVG colorido)
 modules/            Módulos Extras (código do Pad2PS Dock Beta), com o schema,
                     mais iconTheme.js (Reversal) e notificationFilter.js
                     e o CSS deles

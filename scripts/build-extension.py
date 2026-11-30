@@ -34,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 79,
-  "version-name": "5.2.0-zorin.9",
+  "version": 80,
+  "version-name": "5.2.0-zorin.10",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -1016,10 +1016,12 @@ import St from 'gi://St';
          "\n"
          "/* ---- Pad2PS: ícones das categorias do menu de aplicativos ----\n"
          " *\n"
-         " * Cada <Menu> do XDG tem um id (internet, office, graphics…) e um ícone\n"
-         " * próprio. Aqui o id vira a arte do Pad2PS que veio do projeto de logos\n"
-         " * (SVG colorido, na pasta category-icons/ desta extensão). Categoria sem\n"
-         " * arte — Educação, Jogos — continua com o ícone do sistema.\n"
+         " * Cada <Menu> do XDG chega com um id do gnome-menus — 'Accessories',\n"
+         " * 'Games', 'wine-wine'… — e um ícone próprio. Aqui o id vira a arte do\n"
+         " * Pad2PS que veio do projeto de logos (SVG colorido, na pasta\n"
+         " * category-icons/ desta extensão). O id é comparado sem caixa e sem o\n"
+         " * caminho do menu; o que não estiver na lista continua com o ícone do\n"
+         " * sistema.\n"
          " */\n"
          "const CATEGORY_ICON_DIR = GLib.build_filenamev([\n"
          "    GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]),\n"
@@ -1034,13 +1036,41 @@ import St from 'gi://St';
          "    internet: 'internet',\n"
          "    multimedia: 'multimidia',\n"
          "    system: 'ferramentas-de-sistema',\n"
+         "    education: 'educacao',\n"
+         "    educacao: 'educacao',\n"
+         "    game: 'jogos',\n"
+         "    games: 'jogos',\n"
+         "    jogos: 'jogos',\n"
+         "    wine: 'wine',\n"
+         "    'wine-wine': 'wine',\n"
          "    other: 'outros',\n"
          "};\n"
+         "// Menus de outras distros e menus traduzidos: procura pela palavra.\n"
+         "const CATEGORY_ICON_KEYWORDS = [\n"
+         "    ['educa', 'educacao'],\n"
+         "    ['jogo', 'jogos'],\n"
+         "    ['game', 'jogos'],\n"
+         "    ['wine', 'wine'],\n"
+         "    ['windows', 'wine'],\n"
+         "];\n"
          "\n"
-         "function pad2psCategoryIcon(menuId) {\n"
-         "    const name = CATEGORY_ICONS[menuId];\n"
-         "    if (!name) return null;\n"
-         "    return Gio.icon_new_for_string(`${CATEGORY_ICON_DIR}/${name}.svg`);\n"
+         "function pad2psCategorySlug(menuId, menuName) {\n"
+         "    const id = `${menuId ?? ''}`.split('/').pop().toLowerCase();\n"
+         "    if (CATEGORY_ICONS[id])\n"
+         "        return CATEGORY_ICONS[id];\n"
+         "\n"
+         "    const name = `${menuName ?? ''}`.toLowerCase();\n"
+         "    for (const [word, slug] of CATEGORY_ICON_KEYWORDS) {\n"
+         "        if (id.includes(word) || name.includes(word))\n"
+         "            return slug;\n"
+         "    }\n"
+         "    return null;\n"
+         "}\n"
+         "\n"
+         "function pad2psCategoryIcon(menuId, menuName) {\n"
+         "    const slug = pad2psCategorySlug(menuId, menuName);\n"
+         "    if (!slug) return null;\n"
+         "    return Gio.icon_new_for_string(`${CATEGORY_ICON_DIR}/${slug}.svg`);\n"
          "}\n"),
         ("""        this._icon = new St.Icon({
             gicon: this._category?.get_icon(),
@@ -1048,7 +1078,8 @@ import St from 'gi://St';
             icon_size: Constants.APP_LIST_ICON_SIZE
         });
 """,
-         """        const categoryIcon = pad2psCategoryIcon(this._category?.get_menu_id());
+         """        const categoryIcon = pad2psCategoryIcon(
+            this._category?.get_menu_id(), this._category?.get_name());
         this._icon = new St.Icon({
             gicon: categoryIcon ?? this._category?.get_icon(),
             style_class: categoryIcon

@@ -13,10 +13,12 @@ import * as Utils from '../utils.js';
 
 /* ---- Pad2PS: ícones das categorias do menu de aplicativos ----
  *
- * Cada <Menu> do XDG tem um id (internet, office, graphics…) e um ícone
- * próprio. Aqui o id vira a arte do Pad2PS que veio do projeto de logos
- * (SVG colorido, na pasta category-icons/ desta extensão). Categoria sem
- * arte — Educação, Jogos — continua com o ícone do sistema.
+ * Cada <Menu> do XDG chega com um id do gnome-menus — 'Accessories',
+ * 'Games', 'wine-wine'… — e um ícone próprio. Aqui o id vira a arte do
+ * Pad2PS que veio do projeto de logos (SVG colorido, na pasta
+ * category-icons/ desta extensão). O id é comparado sem caixa e sem o
+ * caminho do menu; o que não estiver na lista continua com o ícone do
+ * sistema.
  */
 const CATEGORY_ICON_DIR = GLib.build_filenamev([
     GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]),
@@ -31,13 +33,41 @@ const CATEGORY_ICONS = {
     internet: 'internet',
     multimedia: 'multimidia',
     system: 'ferramentas-de-sistema',
+    education: 'educacao',
+    educacao: 'educacao',
+    game: 'jogos',
+    games: 'jogos',
+    jogos: 'jogos',
+    wine: 'wine',
+    'wine-wine': 'wine',
     other: 'outros',
 };
+// Menus de outras distros e menus traduzidos: procura pela palavra.
+const CATEGORY_ICON_KEYWORDS = [
+    ['educa', 'educacao'],
+    ['jogo', 'jogos'],
+    ['game', 'jogos'],
+    ['wine', 'wine'],
+    ['windows', 'wine'],
+];
 
-function pad2psCategoryIcon(menuId) {
-    const name = CATEGORY_ICONS[menuId];
-    if (!name) return null;
-    return Gio.icon_new_for_string(`${CATEGORY_ICON_DIR}/${name}.svg`);
+function pad2psCategorySlug(menuId, menuName) {
+    const id = `${menuId ?? ''}`.split('/').pop().toLowerCase();
+    if (CATEGORY_ICONS[id])
+        return CATEGORY_ICONS[id];
+
+    const name = `${menuName ?? ''}`.toLowerCase();
+    for (const [word, slug] of CATEGORY_ICON_KEYWORDS) {
+        if (id.includes(word) || name.includes(word))
+            return slug;
+    }
+    return null;
+}
+
+function pad2psCategoryIcon(menuId, menuName) {
+    const slug = pad2psCategorySlug(menuId, menuName);
+    if (!slug) return null;
+    return Gio.icon_new_for_string(`${CATEGORY_ICON_DIR}/${slug}.svg`);
 }
 
 // Menu item to go back to category view
@@ -129,7 +159,8 @@ export const CategoryMenuItem = GObject.registerClass({
         super._init();
         this._category = category;
         let name = this._category?.get_name();
-        const categoryIcon = pad2psCategoryIcon(this._category?.get_menu_id());
+        const categoryIcon = pad2psCategoryIcon(
+            this._category?.get_menu_id(), this._category?.get_name());
         this._icon = new St.Icon({
             gicon: categoryIcon ?? this._category?.get_icon(),
             style_class: categoryIcon
