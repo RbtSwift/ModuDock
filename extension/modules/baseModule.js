@@ -161,7 +161,68 @@ export class BaseModule {
     }
 
     this._manager?.closeMenus?.(this)
+    this._openMenu()
+  }
+
+  /**
+   * Abre o popover com o botão já medido pela barra.
+   *
+   * Módulo ligado agora: o botão acabou de entrar na barra e pode ainda não ter
+   * alocação. O PopupMenu tira a posição do botão uma única vez, no open(), e o
+   * BoxPointer não se reposiciona sozinho — sem medida, o menu nasce no canto
+   * superior esquerdo e fica lá. Nesse caso reencaixamos o botão e tentamos de
+   * novo no ciclo seguinte (com limite, para nunca deixar de abrir).
+   */
+  _openMenu(attempt = 0) {
+    if (!this._menu || this._menu.isOpen) return
+    if (!this._button?.get_parent()) return
+
+    if (!this._button.mapped && attempt < 6) {
+      this._manager?.refresh?.()
+      this.runOnce(120, () => this._openMenu(attempt + 1))
+      return
+    }
+
     this._menu.open()
+
+    // Confere a âncora depois da animação: se a primeira medida pegou um frame
+    // velho da barra, o popover é reancorado no botão em vez de ficar no canto.
+    this.runOnce(180, () => this._repositionMenu())
+  }
+
+  /**
+   * Reancora o popover aberto no botão da barra.
+   *
+   * `_updatePosition()` é o método que o próprio BoxPointer usa ao abrir; chamar
+   * de novo só recalcula a posição a partir do botão, sem mexer no conteúdo.
+   */
+  _repositionMenu() {
+    if (!this._menu?.isOpen) return
+
+    const button = this._button
+    if (!button?.mapped) return
+
+    const pointer = this._menu._boxPointer ?? this._menu.actor
+    if (typeof pointer?._updatePosition !== 'function') return
+
+    const [buttonX, buttonY] = button.get_transformed_position()
+    const [menuX, menuY] = pointer.get_transformed_position()
+    const [menuWidth, menuHeight] = pointer.get_transformed_size()
+
+    // "Longe" = o menu não encosta no botão nem no eixo em que ele vive
+    // (embaixo: o menu termina perto do y do botão; em cima: começa perto).
+    const pertoX = menuX < buttonX + 40 && menuX + menuWidth > buttonX - 40
+    const pertoY =
+      Math.abs(menuY + menuHeight - buttonY) < 80 ||
+      Math.abs(menuY - buttonY) < 120
+
+    if (pertoX && pertoY) return
+
+    console.log(
+      `Pad2PS: popover de ${this.constructor.moduleId} fora do botão ` +
+        `(menu ${menuX},${menuY} ${menuWidth}x${menuHeight} · botão ${buttonX},${buttonY}) — reancorando`,
+    )
+    pointer._updatePosition()
   }
 
   /**

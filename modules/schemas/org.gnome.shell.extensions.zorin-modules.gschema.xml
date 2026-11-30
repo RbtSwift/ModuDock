@@ -215,9 +215,13 @@
       <default>''</default>
       <summary>Client ID da Twitch Helix API</summary>
     </key>
+    <key type="s" name="live-twitch-client-secret">
+      <default>''</default>
+      <summary>Client Secret da Twitch (gera e renova o token da Helix)</summary>
+    </key>
     <key type="s" name="live-twitch-token">
       <default>''</default>
-      <summary>Access Token da Twitch Helix API</summary>
+      <summary>Access Token da Twitch Helix API (opcional, se já existir um)</summary>
     </key>
     <key type="s" name="live-youtube-key">
       <default>''</default>

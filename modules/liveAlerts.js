@@ -1,7 +1,8 @@
 /*
  * Pad2PS Dock (Beta) — Módulo 7: alertas de live (Twitch + YouTube).
  *
- * Twitch pela Helix API (Client ID + Access Token) e YouTube pelo Data API v3.
+ * Twitch pela Helix API (Client ID + Client Secret, com token de aplicativo
+ * gerado e renovado aqui) e YouTube pelo Data API v3.
  * O ícone da barra fica neutro quando ninguém está ao vivo e acende com um
  * contador quando algum canal favorito entra. Lista no popover, separada em
  * "Ao Vivo Agora" e "Offline", com abertura no navegador padrão.
@@ -19,6 +20,7 @@ import { BaseModule, makeTextLabel,
 import { formatError, http, queryString } from './httpClient.js'
 
 const TWITCH_STREAMS = 'https://api.twitch.tv/helix/streams'
+const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
 const YOUTUBE_SEARCH = 'https://www.googleapis.com/youtube/v3/search'
 const YOUTUBE_CHANNELS = 'https://www.googleapis.com/youtube/v3/channels'
 
@@ -31,6 +33,7 @@ export class LiveAlertsModule extends BaseModule {
     this._live = []
     this._offline = []
     this._knownLive = new Set()
+    this._appToken = null
 
     this._buildButton()
     this._buildMenu()
@@ -42,6 +45,13 @@ export class LiveAlertsModule extends BaseModule {
       () => this._restartTimer(),
       'changed::live-channels',
       () => this._restartTimer(),
+      // Credencial nova = token novo: o guardado deixa de valer na hora.
+      'changed::live-twitch-client-id',
+      () => this._forgetToken(),
+      'changed::live-twitch-client-secret',
+      () => this._forgetToken(),
+      'changed::live-twitch-token',
+      () => this._forgetToken(),
       this,
     )
   }
@@ -154,17 +164,94 @@ export class LiveAlertsModule extends BaseModule {
     this._render()
   }
 
+  /* -------------------------------------------------------------- twitch */
+
+  _twitchCredentials() {
+    return {
+      clientId: this._settings.get_string('live-twitch-client-id').trim(),
+      secret: this._settings.get_string('live-twitch-client-secret').trim(),
+      manualToken: this._settings.get_string('live-twitch-token').trim(),
+    }
+  }
+
+  _forgetToken() {
+    this._appToken = null
+    this._restartTimer()
+  }
+
+  /**
+   * Token para a Helix API.
+   *
+   * Antes o módulo só aceitava um token colado à mão e, quando ele vencia (a
+   * Twitch expira em cerca de 60 dias), tudo virava 401 "Invalid OAuth token".
+   * Com o Client Secret o token de aplicativo é pedido ao id.twitch.tv e
+   * renovado quando falta pouco para vencer.
+   */
+  async _twitchToken(clientId, { refresh = false } = {}) {
+    const { secret, manualToken } = this._twitchCredentials()
+
+    if (!secret) {
+      if (manualToken) return manualToken
+      throw new Error(
+        'Configure o Client Secret da Twitch (ou cole um Access Token) nas preferências.',
+      )
+    }
+
+    const validUntil = this._appToken?.expires ?? 0
+    if (!refresh && validUntil > Date.now() + 120000) return this._appToken.token
+
+    const body = [
+      `client_id=${encodeURIComponent(clientId)}`,
+      `client_secret=${encodeURIComponent(secret)}`,
+      'grant_type=client_credentials',
+    ].join('&')
+
+    const data = await http.fetchJson(TWITCH_TOKEN_URL, {
+      method: 'POST',
+      body,
+      contentType: 'application/x-www-form-urlencoded',
+      ttl: 0,
+    })
+
+    const token = data?.access_token
+    if (!token)
+      throw new Error('A Twitch não devolveu um token — confira o Client ID e o Client Secret.')
+
+    this._appToken = {
+      token,
+      expires: Date.now() + (data.expires_in ?? 3600) * 1000,
+    }
+    return token
+  }
+
   async _fetchTwitch(channels) {
-    const clientId = this._settings.get_string('live-twitch-client-id')
-    const token = this._settings.get_string('live-twitch-token')
-    if (!clientId || !token)
-      throw new Error('Configure Client ID e Access Token da Twitch.')
+    const { clientId, secret } = this._twitchCredentials()
+    if (!clientId) throw new Error('Configure o Client ID da Twitch nas preferências.')
 
     const query = channels.map((channel) => `user_login=${encodeURIComponent(channel.name)}`).join('&')
-    const data = await http.fetchJson(`${TWITCH_STREAMS}?${query}`, {
-      headers: { 'Client-Id': clientId, Authorization: `Bearer ${token}` },
-      ttl: 60,
-    })
+    const url = `${TWITCH_STREAMS}?${query}`
+    const request = async (token) =>
+      http.fetchJson(url, {
+        headers: { 'Client-Id': clientId, Authorization: `Bearer ${token}` },
+        ttl: 60,
+      })
+
+    let data
+    try {
+      data = await request(await this._twitchToken(clientId))
+    } catch (error) {
+      if (error?.status !== 401) throw error
+
+      // Token venceu (ou foi revogado): com Client Secret pede outro e tenta
+      // mais uma vez; sem ele só resta avisar o que fazer.
+      if (!secret)
+        throw new Error(
+          'Token da Twitch inválido ou vencido. Informe o Client Secret (ou um Access Token novo) nas preferências.',
+        )
+
+      this._appToken = null
+      data = await request(await this._twitchToken(clientId, { refresh: true }))
+    }
 
     const streams = data?.data ?? []
     const live = streams.map((stream) => ({

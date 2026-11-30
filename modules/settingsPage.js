@@ -97,13 +97,15 @@ const MODULES = [
     subtitle: 'Twitch e YouTube ao vivo',
     icon: 'camera-video-symbolic',
     rows: [
-      { type: 'entry', key: 'live-twitch-client-id', title: 'Twitch — Client ID' },
-      { type: 'password', key: 'live-twitch-token', title: 'Twitch — Access Token' },
+      { type: 'entry', key: 'live-twitch-client-id', title: 'Twitch — Client ID', subtitle: 'dev.twitch.tv/console → seu aplicativo' },
+      { type: 'password', key: 'live-twitch-client-secret', title: 'Twitch — Client Secret', subtitle: 'O módulo gera e renova o token da Helix sozinho com ele' },
+      { type: 'password', key: 'live-twitch-token', title: 'Twitch — Access Token', subtitle: 'Opcional: só se você já tem um token válido' },
       { type: 'password', key: 'live-youtube-key', title: 'YouTube — API Key' },
       { type: 'list', key: 'live-channels', title: 'Canais', subtitle: 'Um por linha: twitch:nome ou youtube:handle' },
       { type: 'switch', key: 'live-notify', title: 'Notificar quando entrar ao vivo' },
       { type: 'spin', key: 'live-refresh-minutes', title: 'Verificar a cada', subtitle: 'Minutos', min: 1, max: 60 },
     ],
+    extraNote: 'A Helix API da Twitch só responde com token: com o Client Secret o módulo pede um token de aplicativo ao id.twitch.tv e o renova quando vence, então não é preciso colar token à mão. O token colado no campo acima é usado apenas quando não há Client Secret.',
   },
   {
     id: 'qr',

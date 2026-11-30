@@ -599,6 +599,11 @@ export class ZorinModules {
       }
     }
 
+    // Módulo ligado com a barra já montada: força a barra a medir os botões
+    // novos no próximo frame, senão o primeiro popover pode ser posicionado com
+    // uma alocação velha (e nascer no canto da tela).
+    for (const entry of groups.keys()) entry.panel?.queue_relayout?.()
+
     if (!attached) this._retryAttach()
     else this._layoutRetries = 0
   }
