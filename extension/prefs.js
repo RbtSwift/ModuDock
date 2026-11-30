@@ -144,6 +144,57 @@ function checkHotkeyPrefix(settings) {
   settings.apply()
 }
 
+
+const MENU_LAYOUTS = ['ALL', 'APPS_ONLY', 'SYSTEM_ONLY', 'APP_GRID', 'MINT']
+
+function buildMenuPage(settings) {
+  const layoutTitles = [
+    _('Complete'),
+    _('Applications only'),
+    _('System shortcuts'),
+    _('Application grid'),
+    _('Classic (Mint)'),
+  ]
+
+  const page = new Adw.PreferencesPage({
+    name: 'menu',
+    title: _('Menu'),
+    icon_name: 'view-app-grid-symbolic',
+  })
+
+  const layoutGroup = new Adw.PreferencesGroup({ title: _('Popup layout') })
+  const layoutRow = new Adw.ComboRow({
+    title: _('Layout'),
+    model: Gtk.StringList.new(layoutTitles),
+  })
+  const current = MENU_LAYOUTS.indexOf(settings.get_string('layout'))
+  layoutRow.selected = current < 0 ? 0 : current
+  layoutRow.connect('notify::selected', () => {
+    settings.set_string('layout', MENU_LAYOUTS[layoutRow.selected])
+  })
+  layoutGroup.add(layoutRow)
+  page.add(layoutGroup)
+
+  const buttonGroup = new Adw.PreferencesGroup({ title: _('Menu button') })
+
+  const logoRow = new Adw.SwitchRow({
+    title: _('Use the Zorin logo as the menu icon'),
+  })
+  settings.bind('logo-icon', logoRow, 'active', Gio.SettingsBindFlags.DEFAULT)
+  buttonGroup.add(logoRow)
+
+  const superRow = new Adw.SwitchRow({
+    title: _('Open the menu with the Super key'),
+    subtitle: _('Takes the Super key from the Activities overview'),
+  })
+  settings.bind('super-hotkey', superRow, 'active', Gio.SettingsBindFlags.DEFAULT)
+  buttonGroup.add(superRow)
+
+  page.add(buttonGroup)
+
+  return page
+}
+
 const Preferences = class {
   constructor(window, settings, gnomeInterfaceSettings, path) {
     // this._settings = ExtensionUtils.getSettings('org.gnome.shell.extensions.zorin-taskbar');
@@ -1858,5 +1909,11 @@ export default class ZorinTaskbarPreferences extends ExtensionPreferences {
     window.set_default_size(600, 625)
 
     new Preferences(window, window._settings, window._gnomeInterfaceSettings, this.path)
+
+    window.add(
+      buildMenuPage(
+        this.getSettings('org.gnome.shell.extensions.zorin-menu'),
+      ),
+    )
   }
 }

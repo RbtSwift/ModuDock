@@ -32,8 +32,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 74,
-  "version-name": "5.2.0-zorin.4",
+  "version": 75,
+  "version-name": "5.2.0-zorin.5",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -503,6 +503,76 @@ MENU_EXT_PAIRS = [
     (MENU_PANEL_OLD, MENU_PANEL_NEW),
 ]
 
+# O menu de apps é uma extensão separada no Zorin OS e não traz tela de
+# configuração: no Zorin quem mexe nele é o app Zorin Appearance. Aqui as três
+# chaves do schema dele ganham uma página dentro da janela da extensão única.
+MENU_PREFS_PAGE = """
+const MENU_LAYOUTS = ['ALL', 'APPS_ONLY', 'SYSTEM_ONLY', 'APP_GRID', 'MINT']
+
+function buildMenuPage(settings) {
+  const layoutTitles = [
+    _('Complete'),
+    _('Applications only'),
+    _('System shortcuts'),
+    _('Application grid'),
+    _('Classic (Mint)'),
+  ]
+
+  const page = new Adw.PreferencesPage({
+    name: 'menu',
+    title: _('Menu'),
+    icon_name: 'view-app-grid-symbolic',
+  })
+
+  const layoutGroup = new Adw.PreferencesGroup({ title: _('Popup layout') })
+  const layoutRow = new Adw.ComboRow({
+    title: _('Layout'),
+    model: Gtk.StringList.new(layoutTitles),
+  })
+  const current = MENU_LAYOUTS.indexOf(settings.get_string('layout'))
+  layoutRow.selected = current < 0 ? 0 : current
+  layoutRow.connect('notify::selected', () => {
+    settings.set_string('layout', MENU_LAYOUTS[layoutRow.selected])
+  })
+  layoutGroup.add(layoutRow)
+  page.add(layoutGroup)
+
+  const buttonGroup = new Adw.PreferencesGroup({ title: _('Menu button') })
+
+  const logoRow = new Adw.SwitchRow({
+    title: _('Use the Zorin logo as the menu icon'),
+  })
+  settings.bind('logo-icon', logoRow, 'active', Gio.SettingsBindFlags.DEFAULT)
+  buttonGroup.add(logoRow)
+
+  const superRow = new Adw.SwitchRow({
+    title: _('Open the menu with the Super key'),
+    subtitle: _('Takes the Super key from the Activities overview'),
+  })
+  settings.bind('super-hotkey', superRow, 'active', Gio.SettingsBindFlags.DEFAULT)
+  buttonGroup.add(superRow)
+
+  page.add(buttonGroup)
+
+  return page
+}
+
+"""
+
+PREFS_PAIRS = [
+    ("const Preferences = class {\n",
+     MENU_PREFS_PAGE + "const Preferences = class {\n"),
+    ("    new Preferences(window, window._settings, "
+     "window._gnomeInterfaceSettings, this.path)\n",
+     "    new Preferences(window, window._settings, "
+     "window._gnomeInterfaceSettings, this.path)\n\n"
+     "    window.add(\n"
+     "      buildMenuPage(\n"
+     "        this.getSettings('org.gnome.shell.extensions.zorin-menu'),\n"
+     "      ),\n"
+     "    )\n"),
+]
+
 
 def patch(path, pairs):
     text = path.read_text()
@@ -599,6 +669,7 @@ def main():
            DISABLE_GLUE])
     patch(OUT / "intellihide.js", [INTELLIHIDE_IMPORT])
     patch(OUT / "menu" / "extension.js", MENU_EXT_PAIRS)
+    patch(OUT / "prefs.js", PREFS_PAIRS)
     (OUT / "menu" / "gestures.js").write_text(MENU_GESTURES)
     for name, pairs in MENU_FILE_PAIRS.items():
         patch(OUT / name, pairs)
