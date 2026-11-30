@@ -1,0 +1,385 @@
+/*
+ * This file is part of the Zorin Taskbar extension for Zorin OS.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ *
+ *
+ * Credits:
+ * This file is based on code from the Dash to Dock extension by micheleg
+ * and code from the Dash to Panel extension
+ * Some code was also adapted from the upstream Gnome Shell source code.
+ */
+
+#zorintaskbarTaskbar .dash-item-container > StWidget,
+.zorintaskbarMainPanel .dash-item-container .show-apps {
+	margin: 0;
+	padding: 0;
+}
+
+#zorintaskbarScrollview .overview-tile,
+.zorintaskbarMainPanel .overview-tile {
+	background: none;
+}
+
+#zorintaskbarScrollview .overview-tile .overview-label {
+	/* must match TITLE_RIGHT_PADDING in apppicons.js */
+	padding-right: 8px;
+	text-align: left;
+}
+
+#zorintaskbarTaskbar .dash-item-container .overview-tile:hover,
+#zorintaskbarTaskbar .dash-item-container .overview-tile .dtp-container .overview-icon,
+.zorintaskbarMainPanel .dash-item-container .show-apps:hover .overview-icon {
+	background: none;
+}
+
+#zorintaskbarScrollview .overview-tile .favorite {
+	/*background-color: rgba(80, 150, 255, 0.4);*/
+}
+
+#zorintaskbarTaskbar .scrollview-fade {
+	background-gradient-end: rgba(0, 0, 0, 0);
+}
+
+.zorintaskbarSecondaryMenu {
+	max-width: 400px;
+}
+
+.zorintaskbarMainPanel.vertical .panel-button {
+	text-align: center;
+}
+
+.zorintaskbarMainPanel.vertical .panel-button.vertical *,
+.zorintaskbarMainPanel.vertical .panel-button.clock-display * {
+	padding: 0;
+	margin: 0;
+}
+
+.zorintaskbarMainPanel.vertical .panel-button > *,
+.zorintaskbarMainPanel.vertical .panel-button.vertical > *,
+.zorintaskbarMainPanel.vertical .panel-button.vertical .system-status-icon,
+.zorintaskbarMainPanel.vertical .panel-button.clock-display > *,
+.zorintaskbarMainPanel.vertical .panel-button.clock-display .clock {
+	padding: 8px 0;
+}
+
+.zorintaskbarMainPanel.vertical .panel-button.clock-display {
+	-natural-hpadding: 0;
+	-minimum-hpadding: 0;
+}
+
+#zorintaskbarThumbnailList {
+	spacing: 0em;
+	padding: 0 1em;
+}
+
+#zorintaskbarThumbnailList .popup-menu-item {
+	padding: 0;
+	border-radius: 5px;
+	spacing: 0;
+}
+
+#zorintaskbarThumbnailList .window-box {
+	padding: 0;
+	spacing: 0;
+}
+
+#zorintaskbarThumbnailList .preview-window-title {
+	padding-top: 1em;
+}
+
+.popup-menu.panel-menu {
+  margin-bottom: 0;
+}
+
+#panel #panelLeft, #panel #panelCenter {
+	spacing: 0px;
+}
+
+#zorintaskbarScrollview .badge {
+	color: rgba(255, 255, 255, 1);
+	padding: 0.2em 0.5em;
+	border-radius: 1em;
+	font-weight: bold;
+	text-align: center;
+	margin: 0 0 0 2px;
+}
+
+#zorintaskbarScrollview .number-overlay {
+	background-color: rgba(0,0,0,0.8);
+}
+
+#zorintaskbarScrollview .notification-badge {
+  background-color: rgba(255,0,0,0.8);
+  margin: 2px;
+}
+
+#zorintaskbarScrollview .progress-bar {
+	/* Customization of the progress bar style, e.g.:
+	-progress-bar-background: rgba(0.8, 0.8, 0.8, 1);
+	-progress-bar-border: rgba(0.9, 0.9, 0.9, 1); */
+}
+
+.preview-container,
+#preview-menu {
+	border-radius: 15px;
+}
+
+/* border radius, grrr no css variables in ST */
+#uiGroup.br5 .zorintaskbarPanel.dock,
+#uiGroup.br5 .zorintaskbarPanel.dock .zorintaskbarMainPanel,
+#uiGroup.br5 .show-apps,
+#uiGroup.br5 .dtp-container,
+#uiGroup.br5 .dtp-dots-container { 
+	border-radius: 5px !important;
+	overflow: hidden !important;
+}
+#uiGroup.br5 .zorintaskbarMainPanel .panel-button,
+#uiGroup.br5 .zorintaskbarMainPanel .panel-button.clock-display .clock {
+	border-radius: 5px;
+}
+
+#uiGroup.br10 .zorintaskbarPanel.dock,
+#uiGroup.br10 .zorintaskbarPanel.dock .zorintaskbarMainPanel,
+#uiGroup.br10 .show-apps,
+#uiGroup.br10 .dtp-container,
+#uiGroup.br10 .dtp-dots-container { 
+	border-radius: 10px !important;
+	overflow: hidden !important;
+}
+#uiGroup.br10 .zorintaskbarMainPanel .panel-button,
+#uiGroup.br10 .zorintaskbarMainPanel .panel-button.clock-display .clock {
+	border-radius: 10px;
+}
+
+#uiGroup.br15 .zorintaskbarPanel.dock,
+#uiGroup.br15 .zorintaskbarPanel.dock .zorintaskbarMainPanel,
+#uiGroup.br15 .show-apps,
+#uiGroup.br15 .dtp-container,
+#uiGroup.br15 .dtp-dots-container { 
+	border-radius: 15px !important;
+	overflow: hidden !important;
+}
+#uiGroup.br15 .zorintaskbarMainPanel .panel-button,
+#uiGroup.br15 .zorintaskbarMainPanel .panel-button.clock-display .clock {
+	border-radius: 15px;
+}
+
+#uiGroup.br20 .zorintaskbarPanel.dock,
+#uiGroup.br20 .zorintaskbarPanel.dock .zorintaskbarMainPanel,
+#uiGroup.br20 .show-apps,
+#uiGroup.br20 .dtp-container,
+#uiGroup.br20 .dtp-dots-container { 
+	border-radius: 20px !important;
+	overflow: hidden !important;
+}
+#uiGroup.br20 .zorintaskbarMainPanel .panel-button,
+#uiGroup.br20 .zorintaskbarMainPanel .panel-button.clock-display .clock {
+	border-radius: 20px;
+}
+
+#uiGroup.br25 .zorintaskbarPanel.dock,
+#uiGroup.br25 .zorintaskbarPanel.dock .zorintaskbarMainPanel,
+#uiGroup.br25 .show-apps,
+#uiGroup.br25 .dtp-container,
+#uiGroup.br25 .dtp-dots-container { 
+	border-radius: 25px !important;
+	overflow: hidden !important;
+}
+#uiGroup.br25 .zorintaskbarMainPanel .panel-button,
+#uiGroup.br25 .zorintaskbarMainPanel .panel-button.clock-display .clock {
+	border-radius: 25px;
+}
+
+
+/* ---- Zorin Menu (zorin-menu@zorinos.com/stylesheet.css) ---- */
+
+/*
+ * Zorin Menu: The official applications menu for Zorin OS.
+ *
+ * Copyright (C) 2016-2025 Zorin OS Technologies Ltd.
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 2 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+.zorin-menu-tooltip {
+    max-width: 400px;
+    min-height: 0px;
+}
+
+.zorin-menu .menu-user-avatar {
+    background-size: contain;
+    border: none;
+    border-radius: 999px;
+}
+
+.zorin-menu .vertical-separator {
+    width: 1px;
+    margin: 0 12px;
+    border-top-width: 0;
+    border-top-style: none;
+    border-right-width: 0;
+    border-right-style: solid;
+    border-bottom-width: 0;
+    border-bottom-style: none;
+    border-left-width: 0;
+    border-left-style: none;
+}
+
+.zorin-menu .session-buttons-section {
+    spacing: 0;
+    padding: 0 0 12px 0;
+}
+
+.zorin-menu .session-buttons-section .system-menu-action {
+    -st-icon-style: symbolic;
+    border-radius: 999px;
+    padding: 7px 0.7em !important;
+    margin: 0 12px !important;
+    spacing: 0 !important;
+    box-shadow: none;
+}
+
+.zorin-menu .session-buttons-section .system-menu-action > StIcon {
+    icon-size: 16px;
+}
+
+.zorin-menu .search-entry {
+    margin: 12px 0 0 0;
+}
+
+.zorin-menu .apps-box {
+    width: 20em;
+}
+
+.zorin-menu .mint-layout-box .search-entry {
+    margin: 1em 0 0 0;
+}
+
+.zorin-menu .mint-layout-box .categories-apps-box {
+    width: 36em;
+}
+
+.zorin-menu .mint-layout-box .apps-list {
+    width: 20em;
+}
+
+.zorin-menu .mint-layout-box .categories-list {
+    width: 15em;
+}
+.zorin-menu .mint-layout-box .categories-list:ltr {
+    margin-left: 0;
+    margin-right: 1em;
+}
+.zorin-menu .mint-layout-box .categories-list:rtl {
+    margin-left: 1em;
+    margin-right: 0;
+}
+
+.zorin-menu .shortcuts-box {
+    width: 15em;
+}
+
+.zorin-menu .shortcuts-box .popup-separator-menu-item .popup-separator-menu-item-separator {		
+    margin-top: 10px;
+    margin-bottom: 10px;
+}
+
+.zorin-menu .search-statusbox .search-statustext {
+    font-size: 13pt;
+}
+
+.zorin-menu .list-search-result {
+    padding: 0;
+    spacing: 0;
+    border: none;
+    text-align: left;
+}
+
+.zorin-menu .all-layout-box,
+.zorin-menu .mint-layout-box,
+.zorin-menu .apps-only-layout-box,
+.zorin-menu .shortcuts-only-layout-box {
+    padding: 6px;
+}
+
+.zorin-menu .grid-box {
+    width: 52.314em;
+}
+
+.zorin-menu .grid-layout-box {
+    padding: 8px;
+}
+
+.zorin-menu .grid-layout-box .search-entry {
+    margin: 0 0 14px 0;
+}
+
+.zorin-menu .grid-layout-box .apps-grid {
+    padding-bottom: 8px;
+}
+
+.zorin-menu .grid-layout-box .app-item {
+    height: 6.5em;
+    width: 6.5em;
+    text-align: center;
+    padding: 8px;
+    spacing: 4px;
+    margin: 0;
+    border: none;
+    border-radius: 8px;
+}
+
+.zorin-menu .grid-layout-box .session-box {
+    spacing: 16px;
+    margin-left: 0;
+    margin-right: 0;
+    margin-bottom: 0;
+    margin-top: 8px;
+    padding-top: 0;
+    padding-bottom: 0;
+    padding-left: 20px;
+    padding-right: 28px;
+}
+
+.zorin-menu .grid-layout-box .session-box .user-menu-item:ltr {
+    padding-left: 2px;
+}
+.zorin-menu .grid-layout-box .session-box .user-menu-item:rtl {
+    padding-right: 2px;
+}
+
+.zorin-menu .grid-layout-box .session-box .system-menu-action {
+    -st-icon-style: symbolic;
+    border-radius: 999px;
+    padding: 13px 15px !important;
+    margin: 0 !important;
+    spacing: 0 !important;
+    box-shadow: none;
+}
+
+.zorin-menu .grid-layout-box .session-box .system-menu-action > StIcon {
+    icon-size: 16px;
+}

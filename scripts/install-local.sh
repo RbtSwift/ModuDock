@@ -2,9 +2,10 @@
 # Pad2PS Dock Beta Zorin — barra de tarefas e menu de aplicativos do Zorin OS 18.
 #
 # Padrão: instala e habilita SOMENTE
-#   • zorin-taskbar@zorinos.com   — a barra de tarefas
-#   • zorin-menu@zorinos.com      — o menu de aplicativos
-# e os dois schemas que elas usam, mais três chaves para a barra e o menu
+#   • zorin-taskbar@zorinos.com — UMA extensão, com a barra de tarefas e o menu
+#     de aplicativos do Zorin juntos (extension/, montada por
+#     scripts/build-extension.py a partir das duas cópias da ISO)
+# e os dois schemas que ela usa, mais três chaves para a barra e o menu
 # ficarem como no Zorin (layout do menu, margem e raio da barra).
 #
 # Nada de tema, ícones, fontes, papel de parede, sons, atalhos ou preferências
@@ -47,10 +48,12 @@ usage() {
     cat <<EOF
 Uso: $(basename "$0") [--bar|--appearance|--full] [--no-settings]
 
-  (padrão)        barra de tarefas + menu de aplicativos do Zorin
+  (padrão)        barra de tarefas + menu de aplicativos do Zorin, numa
+                  extensão só
   --appearance    o acima + temas, ícones, fontes, wallpapers, sons e o app
                   Zorin Appearance (sem aplicar tema nenhum)
-  --full          o desktop inteiro do Zorin: 16 extensões + padrões da ISO
+  --full          o desktop inteiro do Zorin: as demais extensões da ISO +
+                  os padrões de gsettings
   --no-settings   copia arquivos mas não escreve em gsettings
 
 Instala em \$XDG_DATA_HOME (padrão ~/.local/share). Depois de instalar, saia e
@@ -111,27 +114,43 @@ glib-compile-schemas --strict "$SCHEMA_DIR"
 echo "   $(ls -1 "$SCHEMA_DIR"/*.gschema.xml | wc -l) schemas no diretório do usuário"
 
 # ------------------------------------------------------------- extensões
+# Barra e menu são UMA extensão (extension/, uuid zorin-taskbar@zorinos.com).
+# As cópias em zorin/extensions/ são só a matéria-prima do build.
+MERGED="zorin-taskbar@zorinos.com"
+if [[ ! -f "$ROOT/extension/metadata.json" ]]; then
+    echo "extension/ não existe: rode python3 scripts/build-extension.py" >&2
+    exit 1
+fi
+
 if [[ "$MODE" == "full" ]]; then
-    mapfile -t WANT_EXTENSIONS < <(ls -1 "$ROOT/zorin/extensions")
+    mapfile -t WANT_EXTENSIONS < <(
+        ls -1 "$ROOT/zorin/extensions" |
+            grep -vE '^zorin-(taskbar|menu)@zorinos\.com$'
+    )
+    WANT_EXTENSIONS=("$MERGED" "${WANT_EXTENSIONS[@]}")
 elif [[ "$MODE" == "appearance" ]]; then
     WANT_EXTENSIONS=(
-        zorin-taskbar@zorinos.com
-        zorin-menu@zorinos.com
+        "$MERGED"
         user-theme@gnome-shell-extensions.gcampax.github.com
     )
 else
-    WANT_EXTENSIONS=(
-        zorin-taskbar@zorinos.com
-        zorin-menu@zorinos.com
-    )
+    WANT_EXTENSIONS=("$MERGED")
 fi
 
 step "Instalando extensões em $EXT_DIR"
 mkdir -p "$EXT_DIR"
+# Instalações antigas traziam o menu como extensão separada: com a barra
+# entregando o menu, a cópia separada abriria um segundo botão no painel.
+rm -rf "${EXT_DIR:?}/zorin-menu@zorinos.com"
 for uuid in "${WANT_EXTENSIONS[@]}"; do
+    if [[ "$uuid" == "$MERGED" ]]; then
+        src="$ROOT/extension"
+    else
+        src="$ROOT/zorin/extensions/$uuid"
+    fi
     rm -rf "${EXT_DIR:?}/$uuid"
     mkdir -p "$EXT_DIR/$uuid"
-    cp -a "$ROOT/zorin/extensions/$uuid/." "$EXT_DIR/$uuid/"
+    cp -a "$src/." "$EXT_DIR/$uuid/"
     if [[ -d "$EXT_DIR/$uuid/schemas" ]]; then
         glib-compile-schemas --strict "$EXT_DIR/$uuid/schemas" >/dev/null 2>&1 ||
             warn "schema interno de $uuid não compilou"
@@ -268,7 +287,7 @@ fi
 if [[ "$MODE" == "bar" ]]; then
     cat <<EOF
 
-Pronto: barra de tarefas e menu de aplicativos do Zorin instalados.
+Pronto: barra de tarefas + menu de aplicativos do Zorin, numa extensão só.
 O resto do desktop não foi alterado (tema, ícones, fontes, wallpaper, atalhos).
 
 Saia da sessão e entre de novo (Wayland) ou use Alt+F2, "r", Enter (X11):
@@ -288,7 +307,7 @@ Pronto. Instalado em $DATA_HOME (modo $MODE).
 
 Saia da sessão e entre de novo (Wayland) ou use Alt+F2, "r", Enter (X11).
 
-  • barra e menu:          zorin-taskbar / zorin-menu
+  • barra e menu:          zorin-taskbar@zorinos.com (barra + menu juntos)
   • temas e layouts:       "Zorin Appearance" no menu de aplicativos
                            (ou $BIN_HOME/zorin-appearance)
 

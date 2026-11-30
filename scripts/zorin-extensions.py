@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Habilita as extensões do Zorin conforme o modo de instalação.
 
-  bar         zorin-taskbar + zorin-menu (padrão)
-  appearance  bar + user-theme (o app Aparência troca o tema do Shell)
-  full        a lista de enabled-extensions da ISO inteira
+  bar         zorin-taskbar@zorinos.com — a barra E o menu do Zorin na mesma
+              extensão (padrão)
+  appearance  o acima + user-theme (o app Aparência troca o tema do Shell)
+  full        a lista de enabled-extensions da ISO inteira, com o menu dentro
+              da barra em vez de uma extensão separada
 
 Em todos os modos as extensões que criam uma segunda barra ou um segundo menu
 (Dash to Panel, ArcMenu, Dash to Dock, Ubuntu Dock, docks Pad2PS antigos) vão
@@ -56,12 +58,15 @@ FULL_ENABLED = [
 ]
 
 MODES = {
-    "bar": [TASKBAR, MENU],
-    "appearance": [TASKBAR, MENU, USER_THEME],
-    "full": FULL_ENABLED,
+    "bar": [TASKBAR],
+    "appearance": [TASKBAR, USER_THEME],
+    "full": [uuid for uuid in FULL_ENABLED if uuid != MENU],
 }
 
 CONFLICTS = [
+    # O menu agora é parte da barra; uma cópia separada (instalações antigas)
+    # abriria um segundo botão no painel.
+    MENU,
     "dash-to-panel@jderose9.github.com",
     "arcmenu@arcmenu.com",
     "dash-to-dock@micxgx.gmail.com",

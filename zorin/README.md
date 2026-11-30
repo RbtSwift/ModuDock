@@ -12,6 +12,13 @@ Tudo aqui saiu da ISO oficial `Zorin-OS-18.1-Core-64-bit.iso`
    em `<extensão>/locale/`; sem essa pasta o menu e a barra só apareceriam em
    inglês fora do Zorin OS (no Zorin eles acham o `.mo` do sistema).
 
+Estas duas pastas são também a **matéria-prima** de `../extension/` (a extensão
+única que o instalador usa), montada por `scripts/build-extension.py` — que lê
+os arquivos daqui sem modificá-los, com uma exceção: o `menu/extension.js`
+gerado é este arquivo com seis substituições (deixa de ser uma `Extension` e o
+painel passa a ser sempre o `zorinTaskbar`). Nenhum outro arquivo da ISO é
+alterado.
+
 ## Proveniência
 
 | Pasta | Caminho na ISO | Pacote | Versão | Licença |

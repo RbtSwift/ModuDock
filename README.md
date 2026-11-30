@@ -3,18 +3,30 @@
 Barra de tarefas e menu de aplicativos do **Zorin OS 18**, tirados da ISO
 oficial — nada além disso.
 
-O instalador padrão instala **duas extensões** e três chaves de configuração.
+O instalador padrão instala **uma extensão** — barra de tarefas e menu de
+aplicativos juntos, como no Zorin — e três chaves de configuração.
 Ele **não** troca o seu tema, os ícones, as fontes, o papel de parede, os sons,
 os atalhos nem as preferências de mouse/touchpad: o resto do desktop continua
 exatamente como está.
 
 ## O que é instalado (padrão)
 
-| O quê | Extensão/UUID | Origem |
+| O quê | Onde | Origem |
 | --- | --- | --- |
-| Barra de tarefas | `zorin-taskbar@zorinos.com` (v70) | `/usr/share/gnome-shell/extensions/` da ISO |
-| Menu de aplicativos | `zorin-menu@zorinos.com` | idem |
+| **Uma** extensão com barra + menu | `zorin-taskbar@zorinos.com` (v71) | `extension/`, montada das duas da ISO |
+| Barra de tarefas | `extension/` (raiz) | `zorin-taskbar@zorinos.com` v70 da ISO |
+| Menu de aplicativos | `extension/menu/` | `zorin-menu@zorinos.com` da ISO |
 | Schemas dos dois | `org.gnome.shell.extensions.zorin-{taskbar,menu}` | `/usr/share/glib-2.0/schemas/` da ISO |
+
+As duas extensões do Zorin viram uma só: no Zorin o menu é uma extensão separada
+que encontra a barra pelo UUID `zorin-taskbar@zorinos.com` e pelo
+`global.zorinTaskbar`. Mantendo esse UUID e movendo o menu para dentro da barra,
+o código do menu roda sem alterações e você vê um item só em Extensões.
+
+Uma consequência útil: o menu se prende aos painéis da própria extensão, sem
+depender do estado de outra (`isExtensionEnabled` só aceita `ACTIVE`, e durante o
+nosso próprio `enable()` a extensão ainda está `ACTIVATING` — era isso que fazia
+o menu cair no painel padrão do GNOME).
 
 Mais três chaves, para a barra e o menu ficarem como no Zorin:
 
@@ -51,14 +63,13 @@ Com o checkout no lugar, as próximas rodadas são só:
 | --- | --- |
 | *(nada)* | barra + menu, nada mais |
 | `--appearance` | o acima + 16 temas, 17 temas de ícones, fontes Inter/JetBrains Mono, wallpapers, tema de sons e o app **Zorin Appearance** (para escolher tema e layout). Não aplica nada disso sozinho. |
-| `--full` | o desktop inteiro do Zorin: as 16 extensões da ISO e os padrões de gsettings da sessão (tema, fontes, atalhos, wallpaper, Nautilus, mouse) |
+| `--full` | o desktop inteiro do Zorin: as demais extensões da ISO (o menu já vem dentro da barra) e os padrões de gsettings da sessão (tema, fontes, atalhos, wallpaper, Nautilus, mouse) |
 | `--no-settings` | copia os arquivos e não escreve em gsettings |
 
 ## O que muda no sistema
 
 ```
-~/.local/share/gnome-shell/extensions/zorin-taskbar@zorinos.com
-~/.local/share/gnome-shell/extensions/zorin-menu@zorinos.com
+~/.local/share/gnome-shell/extensions/zorin-taskbar@zorinos.com   barra + menu
 ~/.local/share/glib-2.0/schemas/      2 schemas compilados (gschemas.compiled)
 ~/.config/pad2ps-zorin/               backup das chaves e das listas de extensões
 ```
@@ -73,7 +84,7 @@ com duas barras.
 bash scripts/uninstall-local.sh
 ```
 
-Remove as duas extensões do Zorin, os schemas que o instalador copiou e devolve
+Remove a extensão (barra + menu), os schemas que o instalador copiou e devolve
 as chaves e as listas de extensões do estado anterior.
 
 ### Se você instalou uma versão anterior (desktop inteiro)
@@ -102,18 +113,30 @@ bash scripts/purge-legacy-zorin.sh
 
 - GNOME Shell 46 ou mais novo (a VM de testes roda 51)
 - `glib2` (`glib-compile-schemas`), `python3`, `gnome-extensions`
+- para refazer `extension/` (`make build`): `gettext` (`msgunfmt`, `msgcat`,
+  `msgfmt`). Instalar não precisa disso: o build está versionado.
 
 O Zorin OS 18 é GNOME 46 e as extensões da ISO declaram `shell-version` até
-46–50. O instalador **libera a versão do Shell só na cópia instalada**
+46–50. A extensão única já sai com `46`–`51` no `metadata.json`; para as demais,
+o instalador **libera a versão do Shell só na cópia instalada**
 (`~/.local/share/...`), sem editar o que está no repositório, e diz na saída o
 que liberou. Extensão liberada não é extensão testada: se a barra ou o menu não
 aparecerem, veja `journalctl --user -b -g zorin` e
 `gnome-extensions info zorin-taskbar@zorinos.com`.
 
+A Shell 51 removeu `ui/pointerWatcher.js`, que a barra do Zorin importa para o
+modo de ocultar automaticamente. `extension/pointerWatcher.js` é uma
+reimplementação com a **mesma API síncrona** (`getPointerWatcher()`,
+`addWatch()`, `_removeWatch()`) sobre `Meta.CursorTracker`
+(`position-invalidated`, com timer de 100 ms de reserva) — sem ela a barra
+falhava com `ImportError: Unable to load file from: resource:///…/pointerWatcher.js`.
+
 ## Estrutura
 
 ```
-zorin/extensions/   16 extensões oficiais (cópia fiel da ISO; o padrão usa 2)
+extension/          a extensão única (barra + menu), montada por
+                    scripts/build-extension.py a partir das duas da ISO
+zorin/extensions/   16 extensões oficiais (cópia fiel da ISO)
 zorin/schemas/      schemas e os 2 overrides de sessão da ISO
 zorin/appearance/   app Zorin Appearance 5.3 (só com --appearance)
 zorin/themes/       16 temas                          (só com --appearance)
@@ -125,9 +148,18 @@ zorin/locale/       traduções do app Aparência
 scripts/            instalador, desinstalador, gsettings, extensões, checks
 ```
 
+`extension/` é gerado e versionado: para refazer depois de mexer nas cópias da
+ISO, `make build` (ou `python3 scripts/build-extension.py`). O build copia a
+barra para a raiz, o menu para `menu/`, concatena os dois `stylesheet.css`, funde
+as traduções dos dois catálogos (`zorin-taskbar` + `zorinmenu`) num só domínio e
+cria o `metadata.json`/`schemas/` da extensão única.
+
 Proveniência detalhada (caminho exato na ISO, pacote, licença) em
 [`zorin/README.md`](zorin/README.md); as únicas mudanças no código oficial estão
-em [`zorin/appearance/PATCHES.md`](zorin/appearance/PATCHES.md).
+no merge descrito acima (`extension/menu/extension.js` deixa de ser uma
+`Extension`, `extension/extension.js` cria o menu, `intellihide.js` importa o
+`pointerWatcher.js` local) e em
+[`zorin/appearance/PATCHES.md`](zorin/appearance/PATCHES.md).
 
 ## Licenças
 

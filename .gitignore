@@ -1,5 +1,6 @@
 build/
 dist/
+extension/schemas/gschemas.compiled
 *.tar.gz
 *.zip
 __pycache__/

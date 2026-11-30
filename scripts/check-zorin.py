@@ -11,7 +11,10 @@ O que é checado:
 4. o app Aparência tem todos os módulos, os 4 layouts pré-criados, o CSS, o
    launcher e o atalho; e todo .py compila;
 5. os assets que os padrões do Zorin referenciam existem (tema, ícone, fontes,
-   wallpapers, tema de sons, tradução pt_BR, ícone do app).
+   wallpapers, tema de sons, tradução pt_BR, ícone do app);
+6. extension/ (a extensão única: barra + menu no mesmo UUID) está montada, sem
+   nenhum import do ui/pointerWatcher.js removido na Shell 51, com os dois
+   schemas e com a barra iniciando e destruindo o menu.
 """
 
 import json
@@ -23,6 +26,7 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+MERGED = ROOT / "extension"
 ZORIN = ROOT / "zorin"
 EXTENSIONS = ZORIN / "extensions"
 SCHEMAS = ZORIN / "schemas"
@@ -210,6 +214,87 @@ def check_appearance():
           f"{len(icon_sizes)} ícones")
 
 
+def check_merged_extension():
+    """A extensão única: barra e menu no mesmo UUID."""
+    if not MERGED.is_dir():
+        problem("extension/ não existe: rode python3 scripts/build-extension.py")
+        return
+
+    try:
+        meta = json.loads((MERGED / "metadata.json").read_text())
+    except (OSError, json.JSONDecodeError) as error:
+        problem(f"extension/metadata.json inválido ({error})")
+        return
+
+    if meta.get("uuid") != "zorin-taskbar@zorinos.com":
+        problem(f"extension/metadata.json com uuid {meta.get('uuid')!r}: o menu "
+                "detecta a barra por zorin-taskbar@zorinos.com")
+    if not meta.get("shell-version"):
+        problem("extension/metadata.json sem shell-version")
+
+    required = [
+        "extension.js", "intellihide.js", "pointerWatcher.js", "stylesheet.css",
+        "panelManager.js", "taskbar.js", "prefs.js",
+        "menu/extension.js", "menu/menu.js", "menu/search.js",
+        "menu/constants.js", "menu/widgets/menuButton.js",
+        "menu/zorin-icon-symbolic.svg", "menu/app-grid-symbolic.svg",
+        "schemas/org.gnome.shell.extensions.zorin-taskbar.gschema.xml",
+        "schemas/org.gnome.shell.extensions.zorin-menu.gschema.xml",
+        "locale/pt_BR/LC_MESSAGES/zorin-taskbar.mo",
+    ]
+    for relative in required:
+        if not (MERGED / relative).is_file():
+            problem(f"extensão única sem {relative}")
+
+    root_js = (MERGED / "extension.js").read_text()
+    for needle, meaning in (
+        ("import ZorinMenu from './menu/extension.js'", "importa o menu"),
+        ("zorinMenu = new ZorinMenu(", "cria o menu"),
+        ("zorinMenu.enable()", "habilita o menu"),
+        ("zorinMenu?.disable()", "destrói o menu"),
+        ("getMenuSettings(this)", "lê o schema do menu"),
+    ):
+        if needle not in root_js:
+            problem(f"extension.js não {meaning}")
+
+    menu_js = (MERGED / "menu" / "extension.js").read_text()
+    if "extends Extension" in menu_js:
+        problem("menu/extension.js ainda é uma extensão separada (extends Extension)")
+    if "export let EXTENSION_PATH" not in menu_js:
+        problem("menu/extension.js não exporta EXTENSION_PATH (usado por menuButton.js)")
+    if "export let SETTINGS" not in menu_js:
+        problem("menu/extension.js não exporta SETTINGS (usado por menu.js/search.js)")
+
+    # O módulo ui/pointerWatcher.js não existe mais na Shell 51.
+    offenders = [
+        str(js.relative_to(MERGED)) for js in MERGED.rglob("*.js")
+        if "resource:///org/gnome/shell/ui/pointerWatcher" in js.read_text()
+    ]
+    for offender in offenders:
+        problem(f"{offender} importa ui/pointerWatcher.js, removido na Shell 51")
+
+    watcher = (MERGED / "pointerWatcher.js").read_text()
+    for needle in ("export function getPointerWatcher", "addWatch(", "_removeWatch("):
+        if needle not in watcher:
+            problem(f"pointerWatcher.js sem {needle}")
+
+    if shutil.which("glib-compile-schemas"):
+        with tempfile.TemporaryDirectory() as tmp:
+            for xml in (MERGED / "schemas").glob("*.gschema.xml"):
+                shutil.copy(xml, pathlib.Path(tmp))
+            result = subprocess.run(
+                ["glib-compile-schemas", "--strict", tmp],
+                capture_output=True, text=True,
+            )
+            if result.returncode != 0:
+                problem(f"schemas da extensão única não compilam:\n{result.stderr.strip()}")
+
+    languages = len(list((MERGED / "locale").glob("*/LC_MESSAGES/zorin-taskbar.mo")))
+    scripts = len(list(MERGED.rglob("*.js")))
+    print(f"   extensão única: {scripts} módulos .js, {languages} traduções, "
+          f"{len(list((MERGED / 'menu').glob('*.js')))} no menu/")
+
+
 def check_assets():
     for name in THEMES:
         base = ZORIN / "themes" / name
@@ -248,6 +333,7 @@ def check_assets():
 
 def main():
     check_extensions()
+    check_merged_extension()
     check_schema_compilation()
     check_appearance()
     check_assets()

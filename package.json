@@ -1,7 +1,7 @@
 {
   "name": "pad2ps-dock-beta-zorin",
-  "version": "5.1.0-zorin.1",
-  "description": "Canal Pad2PS Dock Beta Zorin: instala a barra de tarefas e o menu de aplicativos do Zorin OS 18 a partir da ISO oficial — só as duas extensões (zorin-taskbar e zorin-menu) e três chaves de configuração; temas, ícones, fontes, wallpapers, sons e o app Zorin Appearance são opcionais (--appearance / --full).",
+  "version": "5.2.0-zorin.1",
+  "description": "Canal Pad2PS Dock Beta Zorin: instala a barra de tarefas e o menu de aplicativos do Zorin OS 18 numa extensão só (build de zorin-taskbar + zorin-menu da ISO oficial) e três chaves de configuração; temas, ícones, fontes, wallpapers, sons e o app Zorin Appearance são opcionais (--appearance / --full).",
   "private": true,
   "license": "MIT",
   "homepage": "https://pad2ps.com.br/dock",
@@ -13,6 +13,7 @@
     "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin/issues"
   },
   "scripts": {
+    "build": "python3 scripts/build-extension.py",
     "install": "bash scripts/install-local.sh",
     "uninstall": "bash scripts/uninstall-local.sh",
     "check": "make check",

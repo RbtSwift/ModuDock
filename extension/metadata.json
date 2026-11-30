@@ -1,0 +1,11 @@
+{
+  "uuid": "zorin-taskbar@zorinos.com",
+  "name": "Zorin Taskbar e Menu",
+  "description": "Barra de tarefas e menu de aplicativos do Zorin OS 18 numa extensão só: zorin-taskbar v70 e zorin-menu da ISO oficial, fundidos por Pad2PS.",
+  "shell-version": ["46", "47", "48", "49", "50", "51"],
+  "gettext-domain": "zorin-taskbar",
+  "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
+  "version": 71,
+  "version-name": "5.2.0-zorin.1",
+  "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
+}

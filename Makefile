@@ -1,21 +1,27 @@
 VERSION := $(shell python3 -c 'import json;print(json.load(open("package.json"))["version"])')
 
-.PHONY: all check install uninstall pack status clean
+.PHONY: all check build install uninstall pack status clean
 
 all: check
 
 check:
 	@echo "→ schemas do Zorin"
 	glib-compile-schemas --strict --dry-run zorin/schemas
+	@echo "→ schemas da extensão única"
+	glib-compile-schemas --strict --dry-run extension/schemas
 	@echo "→ scripts"
 	bash -n scripts/install-local.sh
 	bash -n scripts/uninstall-local.sh
 	bash -n scripts/vm-update.sh
 	bash -n scripts/purge-legacy-zorin.sh
-	python3 -m py_compile scripts/zorin-settings.py scripts/zorin-extensions.py scripts/check-zorin.py
+	python3 -m py_compile scripts/zorin-settings.py scripts/zorin-extensions.py \
+		scripts/check-zorin.py scripts/build-extension.py
 	@echo "→ base completa"
 	python3 scripts/check-zorin.py
 	@find . -name '__pycache__' -type d -prune -exec rm -rf {} +
+
+build:
+	python3 scripts/build-extension.py
 
 install:
 	bash scripts/install-local.sh
