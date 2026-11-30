@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Zorin Appearance
+Comment=Modify the look and feel of your Zorin OS desktop
+GenericName=Appearance
+Icon=zorin-appearance
+Exec=zorin-appearance
+Terminal=false
+Keywords=appearance;desktop;panel;theme;extension;settings;tweak;layout;cube;spatial;window;switcher;jelly;mode;advanced;tiling;taskbar;accent;color;interface;effects;icons;fonts;animation;dark
+Categories=GNOME;GTK;Settings;DesktopSettings;
+OnlyShowIn=GNOME;XFCE;

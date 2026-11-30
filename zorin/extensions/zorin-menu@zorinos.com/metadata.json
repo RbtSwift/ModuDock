@@ -1,18 +1,14 @@
 {
-  "extension-id": "zorin-menu",
-  "uuid": "zorin-menu@zorinos.com",
-  "gettext-domain": "zorinmenu",
-  "settings-schema": "org.gnome.shell.extensions.zorin-menu",
-  "name": "Zorin Menu",
-  "description": "The official applications menu for Zorin OS.",
+"extension-id": "zorin-menu",
+"uuid": "zorin-menu@zorinos.com",
+"gettext-domain": "zorinmenu",
+"settings-schema": "org.gnome.shell.extensions.zorin-menu",
+"name": "Zorin Menu",
+"description": "The official applications menu for Zorin OS.",
   "shell-version": [
     "46",
     "47",
-    "48",
-    "49",
-    "50",
-    "51"
+    "48"
   ],
-  "url": "https://github.com/ZorinOS/zorin-menu",
-  "version-name": "Pad2PS Dock Beta Zorin \u2014 bundled with Zorin OS 18"
+"url": "https://github.com/ZorinOS/zorin-menu"
 }

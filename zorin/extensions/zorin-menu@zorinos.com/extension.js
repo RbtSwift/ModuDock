@@ -38,9 +38,6 @@ export let SEARCH_EMITTER = null;
 export default class ZorinMenuExtension extends Extension {
     enable() {
         EXTENSION_PATH = this.path;
-        // Traduções do domínio "zorinmenu", que este repositório instala em
-        // ~/.local/share/locale (o mesmo .mo que o Zorin OS usa).
-        this.initTranslations?.('zorinmenu');
         SETTINGS = this.getSettings();
         SEARCH_EMITTER = new SearchProviderEmitter();
 
@@ -105,15 +102,10 @@ export default class ZorinMenuExtension extends Extension {
         let zorinTaskbar = Main.extensionManager.lookup(Constants.ZORIN_TASKBAR_UUID);
         let dtp = Main.extensionManager.lookup(Constants.DASH_TO_PANEL_UUID);
         let azTaskbar = Main.extensionManager.lookup(Constants.AZTASKBAR_UUID);
-        let pad2psDock = Main.extensionManager.lookup(Constants.PAD2PS_DOCK_UUID);
 
         if (Utils.isExtensionEnabled(zorinTaskbar) && global.zorinTaskbar) {
             this._panelExtension = "zorinTaskbar";
         } else if (Utils.isExtensionEnabled(dtp) && global.dashToPanel) {
-            this._panelExtension = "dashToPanel";
-        } else if (Utils.isExtensionEnabled(pad2psDock) && global.dashToPanel) {
-            // Pad2PS Dock publica a mesma API do Dash to Panel (panels,
-            // panel/painelBox, addToStatusArea), então o menu oficial encaixa.
             this._panelExtension = "dashToPanel";
         } else if (Utils.isExtensionEnabled(azTaskbar) && global.azTaskbar) {
             this._panelExtension = "azTaskbar";

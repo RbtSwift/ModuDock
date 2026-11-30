@@ -1,0 +1,16 @@
+#!/bin/sh
+# Launcher do Zorin Appearance instalado no prefixo do usuário.
+#
+# O app oficial (zorin-appearance 5.3, © Zorin OS Technologies) assume que mora
+# em /usr/share. Aqui ele é instalado em $XDG_DATA_HOME/zorin-appearance e estas
+# três variáveis dizem onde estão os dados, as traduções e o pacote Python.
+set -e
+
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+APP_DIR="$DATA_HOME/zorin-appearance"
+
+export ZORIN_APPEARANCE_DATA="$APP_DIR/"
+export ZORIN_APPEARANCE_LOCALE="$DATA_HOME/locale"
+export PYTHONPATH="$APP_DIR/python${PYTHONPATH:+:$PYTHONPATH}"
+
+exec python3 -m zorin_appearance "$@"

@@ -1,10 +1,8 @@
 build/
 dist/
+*.tar.gz
 *.zip
-*.rpm
-*.deb
-extension/schemas/gschemas.compiled
-extension/data/resources.gresource
+__pycache__/
+*.pyc
 node_modules/
 .DS_Store
-extension/locale/

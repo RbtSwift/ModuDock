@@ -20,8 +20,6 @@ export const MenuButtonIconSizes = [ 16, 24, 32, 48, 64, 96, 128 ];
 export const ZORIN_TASKBAR_UUID = 'zorin-taskbar@zorinos.com';
 export const DASH_TO_PANEL_UUID = 'dash-to-panel@jderose9.github.com';
 export const AZTASKBAR_UUID = 'aztaskbar@aztaskbar.gitlab.com';
-// Pad2PS Dock Beta Zorin: fork do Dash to Panel com identidade própria.
-export const PAD2PS_DOCK_UUID = 'pad2ps-dock-beta-zorin@rbtswift';
 
 export const SEARCH_PROVIDERS_SCHEMA = 'org.gnome.desktop.search-providers';
 export const MAX_LIST_SEARCH_RESULTS_ROWS = 5;

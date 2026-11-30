@@ -193,8 +193,7 @@ export function isPanelExtension(uuid) {
 
     return (uuid === Constants.ZORIN_TASKBAR_UUID ||
             uuid === Constants.DASH_TO_PANEL_UUID ||
-            uuid === Constants.AZTASKBAR_UUID ||
-            uuid === Constants.PAD2PS_DOCK_UUID);
+            uuid === Constants.AZTASKBAR_UUID);
 }
 
 /**

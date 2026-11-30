@@ -1,10 +1,9 @@
 {
   "name": "pad2ps-dock-beta-zorin",
-  "version": "4.2.0-zorin.1",
-  "description": "Pad2PS Dock Beta Zorin 4.2.0 — fork unificado do Dash to Panel (barra de tarefas) e do ArcMenu (menu de aplicativos), as duas extensões que compõem o desktop do Zorin OS, para o GNOME Shell 46–51 em GJS puro.",
+  "version": "5.0.0-zorin.1",
+  "description": "Canal Pad2PS Dock Beta Zorin: instala o desktop do Zorin OS 18.1 (GNOME 46) a partir da ISO oficial — as 16 extensões do Shell, o Zorin Appearance com os 4 layouts pré-criados, 16 temas, 16 temas de ícones, fontes, wallpapers, sons e os schemas — sem camada própria de barra ou menu.",
   "private": true,
-  "type": "module",
-  "license": "GPL-3.0-or-later",
+  "license": "MIT",
   "homepage": "https://pad2ps.com.br/dock",
   "repository": {
     "type": "git",
@@ -14,11 +13,9 @@
     "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin/issues"
   },
   "scripts": {
-    "build": "bash scripts/build-packages.sh",
-    "packages": "bash scripts/build-packages.sh",
     "install": "bash scripts/install-local.sh",
     "uninstall": "bash scripts/uninstall-local.sh",
     "check": "make check",
-    "clean": "make clean"
+    "pack": "make pack"
   }
 }

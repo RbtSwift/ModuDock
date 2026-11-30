@@ -217,9 +217,6 @@ export const ApplicationsButton = GObject.registerClass({
             this._panelSettings = zorinTaskbar.stateObj?.getSettings();
         } else if (Utils.isExtensionEnabled(dtp) && global.dashToPanel) {
             this._panelSettings = dtp.stateObj?.getSettings('org.gnome.shell.extensions.dash-to-panel');
-        } else if (Utils.isExtensionEnabled(Main.extensionManager.lookup(Constants.PAD2PS_DOCK_UUID)) && global.dashToPanel) {
-            // A nossa barra tem schema próprio; o lado vem do próprio painel.
-            this._panelSettings = null;
         }
 
         if (this._panelSettings && this._panelParent && this._panelParent.getPosition) {
@@ -231,10 +228,7 @@ export const ApplicationsButton = GObject.registerClass({
                 this._setMenuArrowSides(newSide);
             }, this);
         } else {
-            const ownSide = this._panelParent?.getPosition
-                ? this._panelParent.getPosition()
-                : St.Side.TOP;
-            this._setMenuArrowSides(ownSide);
+            this._setMenuArrowSides(St.Side.TOP);
         }
     }
 
