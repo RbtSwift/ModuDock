@@ -23,7 +23,7 @@ Technologies, sem tradução intermediária.
 | Fontes | `fonts-inter`, `fonts-jetbrains-mono` | Inter, JetBrains Mono |
 | Wallpapers | `/usr/share/backgrounds/` | Zorin.jpg, Zorin-Dark.jpg, 17 variantes SVG |
 | Tema de sons | `/usr/share/sounds/zorin` | 24 arquivos |
-| 240 traduções do app | `/usr/share/locale/*/LC_MESSAGES/zorin-appearance.mo` | pt_BR incluso |
+| 94 traduções do app | `/usr/share/locale/*/LC_MESSAGES/zorin-appearance.mo` | pt_BR incluso |
 
 ## Instalar
 
