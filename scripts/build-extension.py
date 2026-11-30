@@ -34,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 81,
-  "version-name": "5.2.0-zorin.11",
+  "version": 82,
+  "version-name": "5.2.0-zorin.12",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -993,6 +993,87 @@ MODULES_PREFS_PAIRS = [
 ]
 
 MODULES_PANEL_PAIRS = [
+    # Cada lado da barra ganha uma caixa própria dos módulos. As caixas do
+    # Zorin (leftBox, centerBox, rightBox) mudam de lugar conforme o layout
+    # escolhido em panel-element-positions (com o menu e as janelas
+    # centralizados, a caixa "esquerda" fica no meio e a "central" colada na
+    # bandeja), então "esquerda", "meio" e "direita" não podem depender delas.
+    # As três caixas são criadas depois do if/else do painel: no modo padrão
+    # (Main.panel) as caixas do Zorin vêm por empréstimo e também precisam das
+    # caixas dos módulos.
+    ("""      this._setAllocationMap()
+""",
+     """      // Caixas dos módulos do Pad2PS: são elementos próprios da barra, com
+      // posição fixa (canto esquerdo, centro e antes da bandeja).
+      this._pad2psModuleBoxes = {
+        left: Utils.createBoxLayout({ name: 'pad2psModulesLeft' }),
+        center: Utils.createBoxLayout({ name: 'pad2psModulesCenter' }),
+        right: Utils.createBoxLayout({ name: 'pad2psModulesRight' }),
+      }
+
+      for (const box of Object.values(this._pad2psModuleBoxes))
+        this.panel.add_child(box)
+
+      this.panel.pad2psModuleBoxes = this._pad2psModuleBoxes
+
+      this._setAllocationMap()
+"""),
+    ("""      setMap(Pos.RIGHT_BOX, this._rightBox)
+      setMap(Pos.DESKTOP_BTN, this._showDesktopButton)
+""",
+     """      setMap(Pos.RIGHT_BOX, this._rightBox)
+      setMap(Pos.DESKTOP_BTN, this._showDesktopButton)
+      setMap('pad2psLeftBox', this._pad2psModuleBoxes.left)
+      setMap('pad2psCenterBox', this._pad2psModuleBoxes.center)
+      setMap('pad2psRightBox', this._pad2psModuleBoxes.right)
+"""),
+    ("""    updateElementPositions() {
+""",
+     """    /**
+     * Posições das caixas dos módulos, encaixadas na lista da barra: a da
+     * esquerda abre a lista, a do meio vem logo depois das janelas e a da
+     * direita entra no grupo da bandeja, antes dela. Assim os três lados não
+     * dependem do layout que o usuário escolheu para os elementos do Zorin.
+     */
+    _withPad2psModulePositions(positions) {
+      if (!this._pad2psModuleBoxes) return positions
+
+      const own = {
+        pad2psLeftBox: Pos.STACKED_TL,
+        pad2psCenterBox: Pos.CENTERED,
+        pad2psRightBox: Pos.STACKED_BR,
+      }
+
+      const result = positions.filter((pos) => !(pos.element in own))
+      const insertAt = (element, index) => {
+        const entry = { element, visible: true, position: own[element] }
+        if (index < 0) result.push(entry)
+        else result.splice(index, 0, entry)
+      }
+
+      insertAt('pad2psLeftBox', 0)
+
+      const taskbarIndex = result.findIndex(
+        (pos) => pos.element === Pos.TASKBAR,
+      )
+      insertAt('pad2psCenterBox', taskbarIndex < 0 ? -1 : taskbarIndex + 1)
+
+      const trayIndex = result.findIndex(
+        (pos) => pos.element === Pos.RIGHT_BOX,
+      )
+      insertAt('pad2psRightBox', trayIndex < 0 ? -1 : trayIndex)
+
+      return result
+    }
+
+    updateElementPositions() {
+"""),
+    ("""      this._updateGroupedElements(panelPositions)
+""",
+     """      this._updateGroupedElements(
+        this._withPad2psModulePositions(panelPositions),
+      )
+"""),
     # Com a barra na vertical o painel reorienta todo St.BoxLayout da árvore.
     # Os módulos desenham o próprio conteúdo e marcam o botão com
     # _pad2psOwnLayout: essa subárvore fica fora da reorientação.

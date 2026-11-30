@@ -315,6 +315,75 @@ export class ZorinModules {
     if (!box.visible) box.visible = true
   }
 
+  /**
+   * Posição visual de uma caixa da barra. O layout da barra é configurável
+   * (`panel-element-positions`): no layout centralizado do Zorin a caixa
+   * "esquerda" fica em `centerMonitor` e a "central" em `stackedBR`, então o
+   * nome da caixa não diz onde ela aparece na tela.
+   */
+  _sideOfBox(panel, box) {
+    for (const group of panel._elementGroups ?? []) {
+      for (const element of group.elements ?? []) {
+        if (element?.actor !== box) continue
+
+        if (element.position === 'stackedTL') return 'left'
+        if (
+          element.position === 'centerMonitor' ||
+          element.position === 'centered'
+        )
+          return 'center'
+        if (element.position === 'stackedBR') return 'right'
+      }
+    }
+
+    return null
+  }
+
+  _panelBoxes(panel) {
+    // A barra cria uma caixa fixa para cada lado (ver panel.js); com elas a
+    // posição do módulo não depende do layout escolhido para o menu, as
+    // janelas e a bandeja.
+    const own = panel.pad2psModuleBoxes
+    if (own)
+      return ['left', 'center', 'right']
+        .filter((side) => !!own[side])
+        .map((side) => ({
+          name: side,
+          box: own[side],
+          side,
+          x: own[side].x ?? 0,
+        }))
+
+    return [
+      ['left', panel._leftBox],
+      ['center', panel._centerBox],
+      ['right', panel._rightBox],
+    ]
+      .filter(([, box]) => !!box)
+      .map(([name, box]) => ({
+        name,
+        box,
+        side: this._sideOfBox(panel, box),
+        x: box.x ?? 0,
+      }))
+  }
+
+  /** Caixa que corresponde ao lado pedido, caindo para a mais próxima. */
+  _boxForSide(boxes, side) {
+    const exact = boxes.filter((item) => item.side === side)
+    if (exact.length)
+      return (side === 'right' ? exact[exact.length - 1] : exact[0]).box
+
+    const byX = [...boxes].sort((a, b) => a.x - b.x)
+
+    if (side === 'left') return byX[0]?.box ?? null
+    if (side === 'right') return byX[byX.length - 1]?.box ?? null
+
+    // Sem grupo central na barra: o meio fica junto do menu, onde o Zorin
+    // coloca o conteúdo do centro.
+    return boxes.find((item) => item.name === 'left')?.box ?? byX[0]?.box ?? null
+  }
+
   /** Reinsere os botões na caixa escolhida de cada painel. */
   _reorder() {
     if (!this._enabled) return
@@ -354,38 +423,39 @@ export class ZorinModules {
     let attached = false
 
     for (const [entry, items] of groups) {
-      const panel = entry.panel
-      const boxes = {
-        left: panel._leftBox ?? null,
-        center: panel._centerBox ?? null,
-        right: panel._rightBox ?? null,
-      }
-      if (!boxes.left && !boxes.center && !boxes.right) continue
+      const boxes = this._panelBoxes(entry.panel)
+      if (!boxes.length) continue
 
-      let rightIndex = 0
+      // A contagem por caixa mantém a ordem dos módulos quando dois deles
+      // caem na mesma caixa (no layout centralizado isso é o normal).
+      const counters = new Map()
 
       for (const { moduleClass, button } of items) {
-        const preferred = this._modulePosition(moduleClass)
-        const name = boxes[preferred] ? preferred : 'right'
-        const box = boxes[name]
+        const side = this._modulePosition(moduleClass)
+        const box = this._boxForSide(boxes, side)
         if (!box) continue
 
-        if (name !== 'right') this._ensureBoxVisible(box)
+        this._ensureBoxVisible(box)
+
+        const counter = counters.get(box) ?? { left: 0, right: 0 }
+        counters.set(box, counter)
 
         if (button.get_parent() === box) {
           attached = true
-          if (name === 'right') rightIndex++
+          if (side === 'left') counter.left++
+          else if (side === 'right') counter.right++
           continue
         }
 
         if (button.get_parent()) button.get_parent().remove_child(button)
 
-        // À direita o módulo entra no começo da caixa, à esquerda da bandeja e
-        // do relógio. No meio e à esquerda ele entra no fim: assim fica depois
-        // dos ícones dos apps e do botão Aplicativos.
-        if (name === 'right') {
-          box.insert_child_at_index(button, rightIndex)
-          rightIndex++
+        // À esquerda o módulo entra no começo da caixa, antes do botão
+        // Aplicativos. À direita entra no começo da caixa, antes da bandeja e
+        // do relógio. No meio entra no fim do grupo, depois do menu.
+        if (side === 'left') {
+          box.insert_child_at_index(button, counter.left++)
+        } else if (side === 'right') {
+          box.insert_child_at_index(button, counter.right++)
         } else {
           box.add_child(button)
         }

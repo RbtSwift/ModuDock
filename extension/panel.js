@@ -304,6 +304,19 @@ export const Panel = GObject.registerClass(
 
       this._setShowDesktopButton(true)
 
+      // Caixas dos módulos do Pad2PS: são elementos próprios da barra, com
+      // posição fixa (canto esquerdo, centro e antes da bandeja).
+      this._pad2psModuleBoxes = {
+        left: Utils.createBoxLayout({ name: 'pad2psModulesLeft' }),
+        center: Utils.createBoxLayout({ name: 'pad2psModulesCenter' }),
+        right: Utils.createBoxLayout({ name: 'pad2psModulesRight' }),
+      }
+
+      for (const box of Object.values(this._pad2psModuleBoxes))
+        this.panel.add_child(box)
+
+      this.panel.pad2psModuleBoxes = this._pad2psModuleBoxes
+
       this._setAllocationMap()
 
       this.panel.add_style_class_name(
@@ -560,13 +573,52 @@ export const Panel = GObject.registerClass(
       return this.geom.vertical ? 'vertical' : 'horizontal'
     }
 
+    /**
+     * Posições das caixas dos módulos, encaixadas na lista da barra: a da
+     * esquerda abre a lista, a do meio vem logo depois das janelas e a da
+     * direita entra no grupo da bandeja, antes dela. Assim os três lados não
+     * dependem do layout que o usuário escolheu para os elementos do Zorin.
+     */
+    _withPad2psModulePositions(positions) {
+      if (!this._pad2psModuleBoxes) return positions
+
+      const own = {
+        pad2psLeftBox: Pos.STACKED_TL,
+        pad2psCenterBox: Pos.CENTERED,
+        pad2psRightBox: Pos.STACKED_BR,
+      }
+
+      const result = positions.filter((pos) => !(pos.element in own))
+      const insertAt = (element, index) => {
+        const entry = { element, visible: true, position: own[element] }
+        if (index < 0) result.push(entry)
+        else result.splice(index, 0, entry)
+      }
+
+      insertAt('pad2psLeftBox', 0)
+
+      const taskbarIndex = result.findIndex(
+        (pos) => pos.element === Pos.TASKBAR,
+      )
+      insertAt('pad2psCenterBox', taskbarIndex < 0 ? -1 : taskbarIndex + 1)
+
+      const trayIndex = result.findIndex(
+        (pos) => pos.element === Pos.RIGHT_BOX,
+      )
+      insertAt('pad2psRightBox', trayIndex < 0 ? -1 : trayIndex)
+
+      return result
+    }
+
     updateElementPositions() {
       let panelPositions = PanelSettings.getPanelElementPositions(
         SETTINGS,
         this.monitor.index,
       )
 
-      this._updateGroupedElements(panelPositions)
+      this._updateGroupedElements(
+        this._withPad2psModulePositions(panelPositions),
+      )
 
       this.panel.hide()
       this.panel.show()
@@ -924,6 +976,9 @@ export const Panel = GObject.registerClass(
       )
       setMap(Pos.RIGHT_BOX, this._rightBox)
       setMap(Pos.DESKTOP_BTN, this._showDesktopButton)
+      setMap('pad2psLeftBox', this._pad2psModuleBoxes.left)
+      setMap('pad2psCenterBox', this._pad2psModuleBoxes.center)
+      setMap('pad2psRightBox', this._pad2psModuleBoxes.right)
     }
 
     _mainPanelAllocate(box) {

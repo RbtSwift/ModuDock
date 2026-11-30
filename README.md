@@ -44,9 +44,14 @@ em Preferências → **Módulos Extras**.
 | Preferências → Módulos Extras | interruptor de cada módulo e as configurações dele |
 
 Desligado, o módulo é destruído por inteiro (nenhum timeout, sinal ou ator fica
-para trás). Cada módulo escolhe em que caixa da barra fica (`right`, `center`,
-`left`) e em quais monitores aparece (`-1` em todos, `0` no primeiro…), nas
-linhas **Posição na barra** e **Monitores** de Preferências → Módulos Extras.
+para trás). Cada módulo escolhe o lado da barra (`right`, `center`, `left`) e em
+quais monitores aparece (`-1` em todos, `0` no primeiro…), nas linhas
+**Posição na barra** e **Monitores** de Preferências → Módulos Extras.
+
+Os três lados têm caixa própria na barra (canto esquerdo, centro e antes da
+bandeja), então não dependem do layout escolhido no Zorin para o menu, as
+janelas e a bandeja: mesmo com o menu e as janelas centralizados, esquerda
+continua no canto e direita continua antes da bandeja.
 O padrão é a direita, antes da bandeja e do relógio. Nada de cor fixa: os
 módulos usam os widgets nativos
 (`.panel-button`, `.system-status-icon`, `PopupMenu`), então seguem o tema

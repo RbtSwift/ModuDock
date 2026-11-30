@@ -161,12 +161,12 @@ function placementRows(moduleId) {
       type: 'combo',
       key: `${moduleId}-bar-position`,
       title: 'Posição na barra',
-      subtitle: 'Meio fica entre o botão Aplicativos e os apps favoritos',
+      subtitle: 'Segue o layout da barra, mesmo com o menu centralizado',
       choices: ['right', 'center', 'left'],
       labels: [
         'Direita (antes da bandeja)',
-        'Meio (entre o Aplicativos e os favoritos)',
-        'Esquerda (canto esquerdo)',
+        'Meio (depois do menu, no centro da barra)',
+        'Esquerda (canto esquerdo, antes do menu)',
       ],
     },
     {
