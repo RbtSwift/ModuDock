@@ -28,6 +28,27 @@ depender do estado de outra (`isExtensionEnabled` só aceita `ACTIVE`, e durante
 nosso próprio `enable()` a extensão ainda está `ACTIVATING` — era isso que fazia
 o menu cair no painel padrão do GNOME).
 
+## Módulos Extras
+
+Os módulos do **Pad2PS Dock (Beta)** vêm junto: player de música (MPRIS),
+previsão do tempo, finanças, alertas de live, pomodoro, histórico da área de
+transferência, seletor de emojis, encurtador/QR, assistente de IA e leitor RSS.
+São **dez botões opcionais** na barra, todos **desligados por padrão**, ligados
+em Preferências → **Módulos Extras**.
+
+| Onde | O quê |
+| --- | --- |
+| `extension/modules/` | o código dos módulos e o `manager.js`, que os prende nas caixas da barra |
+| `extension/schemas/org.gnome.shell.extensions.zorin-modules.gschema.xml` | as chaves (`*-enabled`, e as do módulo) |
+| Preferências → Módulos Extras | interruptor de cada módulo e as configurações dele |
+
+Desligado, o módulo é destruído por inteiro (nenhum timeout, sinal ou ator fica
+para trás). O botão entra na caixa direita da barra, antes da bandeja e do
+relógio; o player de música tem também a chave de posição (`right`, `center`,
+`left`) e de monitor. Nada de cor fixa: os módulos usam os widgets nativos
+(`.panel-button`, `.system-status-icon`, `PopupMenu`), então seguem o tema
+claro/escuro e a cor de destaque do sistema. Os textos são em pt-BR.
+
 Mais três chaves, para a barra e o menu ficarem como no Zorin:
 
 ```
@@ -145,12 +166,15 @@ zorin/fonts/        Inter, JetBrains Mono             (só com --appearance)
 zorin/wallpapers/   wallpapers do Zorin               (só com --appearance)
 zorin/sounds/       tema de sons                      (só com --appearance)
 zorin/locale/       traduções do app Aparência
+modules/            Módulos Extras (código do Pad2PS Dock Beta), com o schema
+                    e o CSS deles
 scripts/            instalador, desinstalador, gsettings, extensões, checks
 ```
 
 `extension/` é gerado e versionado: para refazer depois de mexer nas cópias da
 ISO, `make build` (ou `python3 scripts/build-extension.py`). O build copia a
-barra para a raiz, o menu para `menu/`, concatena os dois `stylesheet.css`, funde
+barra para a raiz, o menu para `menu/`, os módulos para `modules/` (o schema
+vai para `schemas/` e o CSS entra no `stylesheet.css` final), concatena os dois `stylesheet.css`, funde
 as traduções dos dois catálogos (`zorin-taskbar` + `zorinmenu`) num só domínio e
 cria o `metadata.json`/`schemas/` da extensão única.
 

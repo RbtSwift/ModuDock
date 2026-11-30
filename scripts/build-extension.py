@@ -23,6 +23,8 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "zorin" / "extensions"
 TASKBAR = SRC / "zorin-taskbar@zorinos.com"
 MENU = SRC / "zorin-menu@zorinos.com"
+# Módulos Extras: código próprio (o do Pad2PS Dock Beta), não vem da ISO.
+MODULES = ROOT / "modules"
 OUT = ROOT / "extension"
 
 METADATA = """{
@@ -32,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 77,
-  "version-name": "5.2.0-zorin.7",
+  "version": 78,
+  "version-name": "5.2.0-zorin.8",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -877,6 +879,96 @@ PAD2PS_SCHEME_PAIRS = [
      "  enableGlobalStyles() {\n"),
 ]
 
+MODULES_EXT_PAIRS = [
+    ("import * as Pad2psTheme from './pad2psTheme.js'\n",
+     "import * as Pad2psTheme from './pad2psTheme.js'\n"
+     "import { ZorinModules } from './modules/manager.js'\n"),
+    ("let panelManager\nlet zorinMenu\nlet zorinDashDelayId = 0\n",
+     "let panelManager\nlet zorinMenu\nlet zorinModules\nlet zorinDashDelayId = 0\n"),
+    # O schema dos Módulos Extras é um terceiro schema desta extensão, lido do
+    # schemas/ dela (metadata.json declara um só).
+    ("export const ZORIN_TILING_SHELL_UUID",
+     "function getModulesSettings(extension) {\n"
+     "  const schemaId = 'org.gnome.shell.extensions.zorin-modules'\n"
+     "  try {\n"
+     "    return extension.getSettings(schemaId)\n"
+     "  } catch (e) {\n"
+     "    const source = Gio.SettingsSchemaSource.new_from_directory(\n"
+     "      `${extension.path}/schemas`,\n"
+     "      Gio.SettingsSchemaSource.get_default(),\n"
+     "      false,\n"
+     "    )\n"
+     "    return new Gio.Settings({ settings_schema: source.lookup(schemaId, true) })\n"
+     "  }\n"
+     "}\n"
+     "\n"
+     "export const ZORIN_TILING_SHELL_UUID"),
+    # Os módulos entram depois da barra e do menu: eles se penduram nas caixas
+    # dos painéis que PanelManager.enable() publica em global.zorinTaskbar.
+    ("      zorinMenu.enable()\n\n      return GLib.SOURCE_REMOVE",
+     "      zorinMenu.enable()\n"
+     "\n"
+     "      zorinModules = new ZorinModules(getModulesSettings(this))\n"
+     "      zorinModules.enable()\n"
+     "\n"
+     "      return GLib.SOURCE_REMOVE"),
+    ("    zorinMenu?.disable()\n    zorinMenu = null\n",
+     "    zorinMenu?.disable()\n"
+     "    zorinMenu = null\n"
+     "\n"
+     "    zorinModules?.disable()\n"
+     "    zorinModules = null\n"),
+]
+
+MODULES_PREFS_PAIRS = [
+    ("import * as Pos from './panelPositions.js'\n",
+     "import * as Pos from './panelPositions.js'\n"
+     "import { buildModulesPage } from './modules/settingsPage.js'\n"),
+    ("""    window._pad2psAddPage(
+      buildMenuPage(
+        this.getSettings('org.gnome.shell.extensions.zorin-menu'),
+      ),
+    )
+""",
+     """    window._pad2psAddPage(
+      buildMenuPage(
+        this.getSettings('org.gnome.shell.extensions.zorin-menu'),
+      ),
+    )
+
+    window._pad2psAddPage(
+      buildModulesPage(
+        this.getSettings('org.gnome.shell.extensions.zorin-modules'),
+      ),
+    )
+"""),
+]
+
+MODULES_PANEL_PAIRS = [
+    # Com a barra na vertical o painel reorienta todo St.BoxLayout da árvore.
+    # Os módulos desenham o próprio conteúdo e marcam o botão com
+    # _pad2psOwnLayout: essa subárvore fica fora da reorientação.
+    ("""      let _set = (actor, isVertical) => {
+        if (
+          !actor ||
+          actor instanceof Dash.DashItemContainer ||
+          actor instanceof TaskbarItemContainer.TaskbarItemContainer
+        ) {
+          return
+        }
+""",
+     """      let _set = (actor, isVertical) => {
+        if (
+          !actor ||
+          actor._pad2psOwnLayout ||
+          actor instanceof Dash.DashItemContainer ||
+          actor instanceof TaskbarItemContainer.TaskbarItemContainer
+        ) {
+          return
+        }
+"""),
+]
+
 MENU_FILE_PAIRS = {
     "menu/widgets/menuButton.js": [
         # O botão do menu usa o logo colorido do Pad2PS Dock, não o do Zorin.
@@ -1313,16 +1405,21 @@ def main():
     copy_tree(MENU, OUT / "menu",
               skip=("metadata.json", "stylesheet.css", "locale"))
 
+    # Módulos Extras: código próprio dentro de extension/modules/ (o schema e o
+    # CSS ficam fora dessa pasta e entram nos lugares que a Shell carrega).
+    copy_tree(MODULES, OUT / "modules", skip=("schemas", "stylesheet.css"))
+
     (OUT / "metadata.json").write_text(METADATA)
     (OUT / "pointerWatcher.js").write_text(POINTER_WATCHER)
 
     patch(OUT / "extension.js",
           [TASKBAR_GLUE, ENABLE_GLUE, HELPER_GLUE, TILING_GLUE, COMPLETE_GLUE,
-           DISABLE_GLUE] + PAD2PS_SCHEME_PAIRS)
+           DISABLE_GLUE] + PAD2PS_SCHEME_PAIRS + MODULES_EXT_PAIRS)
     patch(OUT / "intellihide.js", [INTELLIHIDE_IMPORT])
+    patch(OUT / "panel.js", MODULES_PANEL_PAIRS)
     patch(OUT / "transparency.js", TRANSPARENCY_PAIRS)
     patch(OUT / "menu" / "extension.js", MENU_EXT_PAIRS)
-    patch(OUT / "prefs.js", PREFS_PAIRS)
+    patch(OUT / "prefs.js", PREFS_PAIRS + MODULES_PREFS_PAIRS)
     (OUT / "menu" / "gestures.js").write_text(MENU_GESTURES)
     (OUT / "menu" / "pad2ps-logo.svg").write_text(PAD2PS_LOGO)
     (OUT / "pad2psTheme.js").write_text(PAD2PS_THEME)
@@ -1334,6 +1431,7 @@ def main():
     css += "\n\n/* ---- Zorin Menu (zorin-menu@zorinos.com/stylesheet.css) ---- */\n\n"
     css += (MENU / "stylesheet.css").read_text()
     css += PAD2PS_CSS
+    css += "\n\n" + (MODULES / "stylesheet.css").read_text()
     (OUT / "stylesheet.css").write_text(css)
 
     # Schemas: os dois, no diretório da extensão (o de menu é lido por
@@ -1343,6 +1441,10 @@ def main():
     for name in ("org.gnome.shell.extensions.zorin-taskbar.gschema.xml",
                  "org.gnome.shell.extensions.zorin-menu.gschema.xml"):
         shutil.copy2(ROOT / "zorin" / "schemas" / name, schemas / name)
+    shutil.copy2(
+        MODULES / "schemas" / "org.gnome.shell.extensions.zorin-modules.gschema.xml",
+        schemas / "org.gnome.shell.extensions.zorin-modules.gschema.xml",
+    )
     subprocess.run(["glib-compile-schemas", "--strict", str(schemas)], check=True)
     # Só validação: o gschemas.compiled é gerado no install, não versionado.
     (schemas / "gschemas.compiled").unlink(missing_ok=True)

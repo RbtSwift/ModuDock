@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Pad2PS Dock Beta Zorin: schemas dos Módulos Extras. Todos os módulos nascem
+     desligados; as preferências escrevem aqui e o ModuleManager observa as
+     chaves *-enabled para montar ou remover o botão da barra. -->
+<schemalist gettext-domain="zorin-taskbar">
+  <schema id="org.gnome.shell.extensions.zorin-modules" path="/org/gnome/shell/extensions/zorin-modules/">
+
+    <!-- 1. Player de música (MPRIS) -->
+    <key type="b" name="music-enabled">
+      <default>false</default>
+      <summary>Mostrar o player de música na barra</summary>
+    </key>
+    <key type="b" name="music-show-inline-buttons">
+      <default>false</default>
+      <summary>Manter anterior/próxima sempre visíveis (sem precisar do mouse em cima)</summary>
+    </key>
+    <key type="b" name="music-show-lyrics">
+      <default>true</default>
+      <summary>Mostrar a letra sincronizada no lugar do artista</summary>
+    </key>
+    <key type="b" name="music-show-progress">
+      <default>true</default>
+      <summary>Desenhar o progresso da faixa em volta da pílula</summary>
+    </key>
+    <key type="i" name="music-title-width">
+      <default>150</default>
+      <range min="90" max="320"/>
+      <summary>Largura da área de título/letra, em pixels</summary>
+    </key>
+    <key type="s" name="music-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Onde a pílula do player fica na barra: right (antes da bandeja), center (depois do Aplicativos) ou left (canto esquerdo)</summary>
+    </key>
+    <key type="i" name="music-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em qual monitor a pílula do player aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+
+    <!-- 2. Área de transferência -->
+    <key type="b" name="clipboard-enabled">
+      <default>false</default>
+      <summary>Monitorar a área de transferência</summary>
+    </key>
+    <key type="i" name="clipboard-history-limit">
+      <default>30</default>
+      <range min="5" max="200"/>
+      <summary>Número máximo de itens guardados</summary>
+    </key>
+    <key type="b" name="clipboard-capture-images">
+      <default>true</default>
+      <summary>Guardar também as imagens copiadas</summary>
+    </key>
+
+    <!-- 3. Emojis -->
+    <key type="b" name="emoji-enabled">
+      <default>false</default>
+      <summary>Mostrar o seletor de emojis na barra</summary>
+    </key>
+    <key type="as" name="emoji-recent">
+      <default>[]</default>
+      <summary>Emojis usados recentemente, do mais novo para o mais antigo</summary>
+    </key>
+
+    <!-- 4. Assistente de IA -->
+    <key type="b" name="ai-enabled">
+      <default>false</default>
+      <summary>Mostrar o mini chat de IA na barra</summary>
+    </key>
+    <key type="s" name="ai-preset">
+      <default>'ollama'</default>
+      <choices>
+        <choice value='ollama'/>
+        <choice value='lmstudio'/>
+        <choice value='llamacpp'/>
+        <choice value='openai'/>
+        <choice value='gemini'/>
+        <choice value='openrouter'/>
+        <choice value='groq'/>
+        <choice value='deepseek'/>
+        <choice value='custom'/>
+      </choices>
+      <summary>Preset que preenche a URL base: ollama, lmstudio, llamacpp, openai, gemini, openrouter, groq, deepseek ou custom</summary>
+    </key>
+    <key type="s" name="ai-base-url">
+      <default>'http://localhost:11434/v1'</default>
+      <summary>URL base da API compatível com OpenAI (o código acrescenta /chat/completions e /models)</summary>
+    </key>
+    <key type="s" name="ai-api-key">
+      <default>''</default>
+      <summary>Chave da API; vazia, nenhum cabeçalho Authorization é enviado (para servidores locais)</summary>
+    </key>
+    <key type="s" name="ai-model">
+      <default>'llama3.2'</default>
+      <summary>ID do modelo, livre: qualquer modelo do endpoint escolhido</summary>
+    </key>
+    <key type="as" name="ai-models">
+      <default>[]</default>
+      <summary>Modelos descobertos por GET {URL base}/models (cache para o seletor do popover)</summary>
+    </key>
+    <key type="s" name="ai-system-prompt">
+      <default>'Responda sempre em pt-BR de forma objetiva.'</default>
+      <summary>Prompt de sistema opcional</summary>
+    </key>
+    <key type="s" name="ai-extra-headers">
+      <default>''</default>
+      <summary>Cabeçalhos extras em JSON, para APIs que exigem headers próprios (ex.: HTTP-Referer)</summary>
+    </key>
+    <key type="b" name="ai-stream">
+      <default>true</default>
+      <summary>Pedir a resposta em streaming (SSE, stream: true) e escrevê-la palavra por palavra</summary>
+    </key>
+    <key type="b" name="ai-send-on-enter">
+      <default>true</default>
+      <summary>Enter envia a mensagem; desligado, Enter quebra linha e só o botão de enviar manda</summary>
+    </key>
+    <key type="b" name="ai-migrated">
+      <default>false</default>
+      <summary>Marca que as chaves antigas (ai-provider + ai-api-key-*) já viraram preset/URL/chave única</summary>
+    </key>
+    <!-- Legado da versão com provedores fixos: lido uma vez na migração, mantido
+         para o dconf de quem já usava a extensão não perder a chave. -->
+    <key type="s" name="ai-provider">
+      <default>'gemini'</default>
+      <summary>[legado] Provedor fixo: gemini, openai ou groq</summary>
+    </key>
+    <key type="s" name="ai-api-key-gemini">
+      <default>''</default>
+      <summary>[legado] Chave da API do Google Gemini</summary>
+    </key>
+    <key type="s" name="ai-api-key-openai">
+      <default>''</default>
+      <summary>[legado] Chave da API da OpenAI</summary>
+    </key>
+    <key type="s" name="ai-api-key-groq">
+      <default>''</default>
+      <summary>[legado] Chave da API da Groq</summary>
+    </key>
+
+    <!-- 5. Clima -->
+    <key type="b" name="weather-enabled">
+      <default>false</default>
+      <summary>Mostrar a temperatura na barra</summary>
+    </key>
+    <key type="s" name="weather-provider">
+      <default>'openweathermap'</default>
+      <summary>Provedor: openweathermap ou weatherapi</summary>
+    </key>
+    <key type="s" name="weather-api-key">
+      <default>''</default>
+      <summary>Chave da API do provedor de clima</summary>
+    </key>
+    <key type="s" name="weather-city">
+      <default>'Itapevi, BR'</default>
+      <summary>Cidade usada na consulta</summary>
+    </key>
+    <key type="b" name="weather-use-coords">
+      <default>false</default>
+      <summary>Consultar por coordenadas em vez do nome da cidade</summary>
+    </key>
+    <key type="d" name="weather-lat">
+      <default>-23.5489</default>
+      <range min="-90" max="90"/>
+      <summary>Latitude</summary>
+    </key>
+    <key type="d" name="weather-lon">
+      <default>-46.9333</default>
+      <range min="-180" max="180"/>
+      <summary>Longitude</summary>
+    </key>
+    <key type="s" name="weather-unit">
+      <default>'metric'</default>
+      <summary>metric (Celsius) ou imperial (Fahrenheit)</summary>
+    </key>
+    <key type="i" name="weather-refresh-minutes">
+      <default>15</default>
+      <range min="5" max="240"/>
+      <summary>Intervalo de atualização, em minutos</summary>
+    </key>
+
+    <!-- 6. Cotações -->
+    <key type="b" name="finance-enabled">
+      <default>false</default>
+      <summary>Mostrar cotações na barra</summary>
+    </key>
+    <key type="as" name="finance-assets">
+      <default>['USD-BRL', 'EUR-BRL', 'BTC-USD']</default>
+      <summary>Pares de moeda (AwesomeAPI) e cripto (CoinGecko)</summary>
+    </key>
+    <key type="s" name="finance-coingecko-key">
+      <default>''</default>
+      <summary>Demo API Key do CoinGecko (opcional)</summary>
+    </key>
+    <key type="s" name="finance-alphavantage-key">
+      <default>''</default>
+      <summary>Chave da Alpha Vantage para ações (opcional)</summary>
+    </key>
+    <key type="i" name="finance-refresh-minutes">
+      <default>5</default>
+      <range min="1" max="120"/>
+      <summary>Intervalo de atualização, em minutos</summary>
+    </key>
+
+    <!-- 7. Lives -->
+    <key type="b" name="live-enabled">
+      <default>false</default>
+      <summary>Monitorar canais ao vivo</summary>
+    </key>
+    <key type="s" name="live-twitch-client-id">
+      <default>''</default>
+      <summary>Client ID da Twitch Helix API</summary>
+    </key>
+    <key type="s" name="live-twitch-token">
+      <default>''</default>
+      <summary>Access Token da Twitch Helix API</summary>
+    </key>
+    <key type="s" name="live-youtube-key">
+      <default>''</default>
+      <summary>API Key do YouTube Data API v3</summary>
+    </key>
+    <key type="as" name="live-channels">
+      <default>[]</default>
+      <summary>Canais no formato twitch:nome ou youtube:handle</summary>
+    </key>
+    <key type="b" name="live-notify">
+      <default>false</default>
+      <summary>Enviar notificação do GNOME quando um canal entrar ao vivo</summary>
+    </key>
+    <key type="i" name="live-refresh-minutes">
+      <default>3</default>
+      <range min="1" max="60"/>
+      <summary>Intervalo de checagem, em minutos</summary>
+    </key>
+
+    <!-- 8. QR Code e encurtador -->
+    <key type="b" name="qr-enabled">
+      <default>false</default>
+      <summary>Mostrar o gerador de QR na barra</summary>
+    </key>
+    <key type="s" name="qr-service">
+      <default>'isgd'</default>
+      <summary>Serviço: isgd, tinyurl, bitly ou dub</summary>
+    </key>
+    <key type="s" name="qr-api-key">
+      <default>''</default>
+      <summary>Chave do serviço de encurtamento (opcional)</summary>
+    </key>
+
+    <!-- 9. Pomodoro -->
+    <key type="b" name="pomodoro-enabled">
+      <default>false</default>
+      <summary>Mostrar o Pomodoro na barra</summary>
+    </key>
+    <key type="i" name="pomodoro-focus">
+      <default>25</default>
+      <range min="1" max="120"/>
+      <summary>Duração do foco, em minutos</summary>
+    </key>
+    <key type="i" name="pomodoro-short-break">
+      <default>5</default>
+      <range min="1" max="60"/>
+      <summary>Duração da pausa curta, em minutos</summary>
+    </key>
+    <key type="i" name="pomodoro-long-break">
+      <default>15</default>
+      <range min="1" max="120"/>
+      <summary>Duração da pausa longa, em minutos</summary>
+    </key>
+    <key type="i" name="pomodoro-cycles">
+      <default>0</default>
+      <summary>Ciclos concluídos hoje</summary>
+    </key>
+    <key type="b" name="pomodoro-play-sound">
+      <default>true</default>
+      <summary>Tocar o som de alerta ao terminar</summary>
+    </key>
+
+    <!-- 10. RSS -->
+    <key type="b" name="rss-enabled">
+      <default>false</default>
+      <summary>Mostrar o leitor de feeds na barra</summary>
+    </key>
+    <key type="as" name="rss-feeds">
+      <default>[]</default>
+      <summary>Feeds assinados: URL, URL|Nome ou URL|Nome|Pasta</summary>
+    </key>
+    <key type="as" name="rss-read">
+      <default>[]</default>
+      <summary>Identificadores lidos da versão anterior (migrados para o cache)</summary>
+    </key>
+    <key type="i" name="rss-max-items">
+      <default>40</default>
+      <range min="10" max="200"/>
+      <summary>Manchetes guardadas por feed</summary>
+    </key>
+    <key type="i" name="rss-refresh-minutes">
+      <default>20</default>
+      <range min="5" max="240"/>
+      <summary>Intervalo de atualização, em minutos</summary>
+    </key>
+  </schema>
+</schemalist>

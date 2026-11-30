@@ -33,6 +33,7 @@ import * as AppIcons from './appIcons.js'
 import * as Utils from './utils.js'
 import ZorinMenu from './menu/extension.js'
 import * as Pad2psTheme from './pad2psTheme.js'
+import { ZorinModules } from './modules/manager.js'
 
 const ZORIN_DASH_UUID = 'zorin-dash@zorinos.com'
 
@@ -52,10 +53,25 @@ function getMenuSettings(extension) {
     return new Gio.Settings({ settings_schema: source.lookup(schemaId, true) })
   }
 }
+function getModulesSettings(extension) {
+  const schemaId = 'org.gnome.shell.extensions.zorin-modules'
+  try {
+    return extension.getSettings(schemaId)
+  } catch (e) {
+    const source = Gio.SettingsSchemaSource.new_from_directory(
+      `${extension.path}/schemas`,
+      Gio.SettingsSchemaSource.get_default(),
+      false,
+    )
+    return new Gio.Settings({ settings_schema: source.lookup(schemaId, true) })
+  }
+}
+
 export const ZORIN_TILING_SHELL_UUID = 'zorin-tiling-shell@zorinos.com'
 
 let panelManager
 let zorinMenu
+let zorinModules
 let zorinDashDelayId = 0
 
 export let DTP_EXTENSION = null
@@ -140,6 +156,9 @@ export default class ZorinTaskbarExtension extends Extension {
       )
       zorinMenu.enable()
 
+      zorinModules = new ZorinModules(getModulesSettings(this))
+      zorinModules.enable()
+
       return GLib.SOURCE_REMOVE
     }
 
@@ -170,6 +189,9 @@ export default class ZorinTaskbarExtension extends Extension {
 
     zorinMenu?.disable()
     zorinMenu = null
+
+    zorinModules?.disable()
+    zorinModules = null
 
     panelManager?.disable()
     PanelSettings.clearCache()

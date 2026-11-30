@@ -91,19 +91,23 @@ SHELL_MAJOR="${SHELL_MAJOR:-0}"
 # ---------------------------------------------------------------- schemas
 # Só os schemas do que vai ser instalado: a barra e o menu usam os seus, e o app
 # Aparência precisa também do user-theme (tema do Shell) e do dele próprio.
+# O schema dos Módulos Extras não vem da ISO: é do Pad2PS e vive em modules/.
+MODULES_SCHEMA="$ROOT/modules/schemas/org.gnome.shell.extensions.zorin-modules.gschema.xml"
 if [[ "$MODE" == "full" ]]; then
-    SCHEMA_FILES=("$ROOT"/zorin/schemas/*.gschema.xml)
+    SCHEMA_FILES=("$ROOT"/zorin/schemas/*.gschema.xml "$MODULES_SCHEMA")
 elif [[ "$MODE" == "appearance" ]]; then
     SCHEMA_FILES=(
         "$ROOT/zorin/schemas/org.gnome.shell.extensions.zorin-taskbar.gschema.xml"
         "$ROOT/zorin/schemas/org.gnome.shell.extensions.zorin-menu.gschema.xml"
         "$ROOT/zorin/schemas/org.gnome.shell.extensions.user-theme.gschema.xml"
         "$ROOT/zorin/schemas/com.zorin.desktop.appearance.gschema.xml"
+        "$MODULES_SCHEMA"
     )
 else
     SCHEMA_FILES=(
         "$ROOT/zorin/schemas/org.gnome.shell.extensions.zorin-taskbar.gschema.xml"
         "$ROOT/zorin/schemas/org.gnome.shell.extensions.zorin-menu.gschema.xml"
+        "$MODULES_SCHEMA"
     )
 fi
 

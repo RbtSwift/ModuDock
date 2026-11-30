@@ -1,0 +1,71 @@
+/* --------------------------------------------------------------------------
+ * Módulos Extras (Beta)
+ *
+ * Só forma e espaçamento: nenhuma cor é fixada aqui. Fundo, borda, foco e cor
+ * de destaque continuam vindo do tema do Shell, então claro/escuro e a cor de
+ * destaque do sistema valem automaticamente. O popover em si é o
+ * `.popup-menu-content` nativo do PopupMenu (raio 12/16 px e sombra do tema).
+ * ------------------------------------------------------------------------ */
+
+.pad2ps-module-entry{
+    border-width: 1px;
+    border-radius: 12px;
+    padding: 6px 10px;
+    background-color: rgba(127, 127, 127, 0.16);
+}
+
+.pad2ps-module-art-small{
+    border-radius: 8px;
+}
+
+.pad2ps-module-art-large{
+    border-radius: 16px;
+}
+
+/* --------------------------------------------------------------------------
+ * Player de música: a pílula do Dhruva.
+ *
+ * Estas regras são só forma e um cinza neutro de reserva. As cores reais
+ * (fundo, borda, botão de play, letra) são injetadas pelo módulo a partir da
+ * capa da faixa, então tema claro/escuro não são atropelados: sem capa, a
+ * pílula volta a ser neutra e o texto volta a herdar a cor do painel.
+ * ------------------------------------------------------------------------ */
+
+.pad2ps-music-pill{
+    border: 1px solid rgba(127, 127, 127, 0.30);
+    border-radius: 999px;
+    background-color: rgba(127, 127, 127, 0.16);
+}
+
+.pad2ps-music-art{
+    background-color: rgba(127, 127, 127, 0.20);
+    background-size: cover;
+}
+
+.pad2ps-music-title{
+    font-weight: bold;
+    font-size: 11px;
+}
+
+.pad2ps-music-artist{
+    font-size: 9px;
+}
+
+.pad2ps-music-lyric-title{
+    font-weight: bold;
+    font-size: 9px;
+}
+
+.pad2ps-music-lyric{
+    font-weight: bold;
+    font-size: 12px;
+}
+
+.pad2ps-music-side{
+    padding: 0 3px;
+    border-radius: 999px;
+}
+
+.pad2ps-music-side:hover{
+    background-color: rgba(255, 255, 255, 0.18);
+}

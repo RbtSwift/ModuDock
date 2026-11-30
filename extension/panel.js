@@ -1378,6 +1378,7 @@ export const Panel = GObject.registerClass(
       let _set = (actor, isVertical) => {
         if (
           !actor ||
+          actor._pad2psOwnLayout ||
           actor instanceof Dash.DashItemContainer ||
           actor instanceof TaskbarItemContainer.TaskbarItemContainer
         ) {
