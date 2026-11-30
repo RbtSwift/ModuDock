@@ -11,6 +11,7 @@ check:
 	bash -n scripts/install-local.sh
 	bash -n scripts/uninstall-local.sh
 	bash -n scripts/vm-update.sh
+	bash -n scripts/purge-legacy-zorin.sh
 	python3 -m py_compile scripts/zorin-settings.py scripts/zorin-extensions.py scripts/check-zorin.py
 	@echo "→ base completa"
 	python3 scripts/check-zorin.py

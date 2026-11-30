@@ -89,6 +89,23 @@ bash scripts/uninstall-local.sh
 Remove só o que o instalador criou e devolve as chaves e as listas de extensões
 do estado anterior.
 
+### Canal antigo (4.2.0-zorin.x)
+
+A versão anterior deste canal tinha extensão própria
+(`pad2ps-dock-beta-zorin@rbtswift`) e duas cópias vendorizadas do menu e do Modo
+Gelatina. O `uninstall-local.sh` acima não conhece esses diretórios — quem já
+tinha o canal antigo instalado roda:
+
+```bash
+bash scripts/purge-legacy-zorin.sh --dry-run   # mostra o que sairia
+bash scripts/purge-legacy-zorin.sh             # remove
+```
+
+Ele apaga a extensão antiga, o ícone, o catálogo pt_BR, as chaves dconf e o UUID
+das listas de extensões. O menu só é removido se for a cópia antiga (a que tem
+`PAD2PS_DOCK_UUID` no `constants.js`): a cópia da base oficial fica. Temas,
+ícones e fontes não são tocados — são a base compartilhada com o canal novo.
+
 ## Requisitos
 
 - GNOME Shell 46 ou mais novo (testado no 51.1 do Fedora)
