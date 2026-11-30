@@ -25,6 +25,7 @@ import St from 'gi://St'
 import * as Proximity from './proximity.js'
 import * as Utils from './utils.js'
 import { SETTINGS } from './extension.js'
+import { pad2psPalette } from './pad2psTheme.js'
 
 const TRANS_DYNAMIC_DISTANCE = 20
 
@@ -58,6 +59,7 @@ export const DynamicTransparency = class {
   _bindSignals() {
     this._signalsHandler.add(
       [Utils.getStageTheme(), 'changed', () => this._updateAllAndSet()],
+      [global.zorinTaskbar, 'pad2ps-theme-changed', () => this._updateAllAndSet()],
       [Main.overview, ['showing', 'hiding'], () => this._updateAlphaAndSet()],
       [
         SETTINGS,
@@ -211,9 +213,8 @@ export const DynamicTransparency = class {
       let fakePanel = new St.Bin({ name: 'panel' })
       Main.uiGroup.add_child(fakePanel)
       let fakeTheme = fakePanel.get_theme_node()
-      this._themeBackground =
-        this._getBackgroundImageColor(fakeTheme) ||
-        fakeTheme.get_background_color()
+      const [red, green, blue] = pad2psPalette().surface
+      this._themeBackground = {red, green, blue, alpha: 255}
       Main.uiGroup.remove_child(fakePanel)
     }
 

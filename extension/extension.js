@@ -32,6 +32,7 @@ import * as PanelManager from './panelManager.js'
 import * as AppIcons from './appIcons.js'
 import * as Utils from './utils.js'
 import ZorinMenu from './menu/extension.js'
+import * as Pad2psTheme from './pad2psTheme.js'
 
 const ZORIN_DASH_UUID = 'zorin-dash@zorinos.com'
 
@@ -117,6 +118,14 @@ export default class ZorinTaskbarExtension extends Extension {
 
     this.enableGlobalStyles()
 
+    this._pad2psSchemeChangedId = Pad2psTheme.connectPad2psColorScheme(
+      () => {
+        this._applyPad2psTheme()
+        global.zorinTaskbar?.emit('pad2ps-theme-changed')
+      },
+    )
+    this._applyPad2psTheme()
+
     let completeEnable = () => {
       panelManager = new PanelManager.PanelManager()
       panelManager.enable()
@@ -177,6 +186,10 @@ export default class ZorinTaskbarExtension extends Extension {
 
     delete global.zorinTaskbar
 
+    Pad2psTheme.disconnectPad2psColorScheme(this._pad2psSchemeChangedId)
+    this._pad2psSchemeChangedId = 0
+    this._clearPad2psTheme()
+
     this.disableGlobalStyles()
 
     AppIcons.resetRecentlyClickedApp()
@@ -187,6 +200,24 @@ export default class ZorinTaskbarExtension extends Extension {
   resetGlobalStyles() {
     this.disableGlobalStyles()
     this.enableGlobalStyles()
+  }
+
+  _applyPad2psTheme() {
+    const uiGroup = Main.layoutManager.uiGroup
+    const schemeClass = Pad2psTheme.isPad2psDark()
+      ? 'pad2ps-dark'
+      : 'pad2ps-light'
+
+    uiGroup.remove_style_class_name('pad2ps-light')
+    uiGroup.remove_style_class_name('pad2ps-dark')
+    uiGroup.add_style_class_name(schemeClass)
+  }
+
+  _clearPad2psTheme() {
+    const uiGroup = Main.layoutManager.uiGroup
+
+    uiGroup.remove_style_class_name('pad2ps-light')
+    uiGroup.remove_style_class_name('pad2ps-dark')
   }
 
   enableGlobalStyles() {

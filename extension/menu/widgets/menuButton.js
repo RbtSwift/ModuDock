@@ -59,10 +59,15 @@ export const MenuButton = GObject.registerClass({
     }
 
     _setIcon() {
+        const useLogo = SETTINGS.get_boolean('logo-icon');
         const menu_icon = EXTENSION_PATH + (
-            SETTINGS.get_boolean('logo-icon') ?
-            '/pad2ps-icon-symbolic.svg' :
-            '/app-grid-symbolic.svg'
+            useLogo ? '/pad2ps-logo.svg' : '/app-grid-symbolic.svg'
+        );
+
+        // O logo do Pad2PS é colorido: a classe tira o estilo simbólico do St,
+        // que recolore SVGs com a cor do tema. A grade do Zorin segue simbólica.
+        this._icon.set_style_class_name(
+            useLogo ? 'popup-menu-icon pad2ps-logo-icon' : 'popup-menu-icon',
         );
         this._icon.set_gicon(Gio.icon_new_for_string(menu_icon));
     }

@@ -32,8 +32,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 76,
-  "version-name": "5.2.0-zorin.6",
+  "version": 77,
+  "version-name": "5.2.0-zorin.7",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -385,23 +385,503 @@ export function createPanScroll(actor, onPan) {
 # O ícone do botão do menu era o logo do Zorin (menu/zorin-icon-symbolic.svg,
 # da ISO). No Pad2PS ele é o logo do Pad2PS Dock, desenhado com currentColor
 # para o St recolorir como ícone simbólico.
-PAD2PS_ICON = """<svg xmlns="http://www.w3.org/2000/svg" height="16" width="16" viewBox="0 0 512 512" fill="#333"><g color="currentColor">
-<path d="M137 249 256 149l119 100v105q0 20-20 20H157q-20 0-20-20z" fill="currentColor" opacity=".3" transform="translate(0 11)"/>
-<path d="m137 239 119-100 119 100v105q0 20-20 20H157q-20 0-20-20z" fill="currentColor"/>
-<path d="m119 241 137-116 137 116" fill="none" stroke="currentColor" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
-<path d="M211 364v-81q0-18 18-18h54q18 0 18 18v81z" fill="currentColor"/>
-<path d="M221 364v-78q0-12 12-12h46q12 0 12 12v78" fill="none" stroke="currentColor" stroke-opacity=".55" stroke-width="7"/>
-<rect x="178" y="385" width="156" height="23" rx="11.5" fill="currentColor"/>
-<path d="M201 389h110" stroke="currentColor" stroke-opacity=".78" stroke-width="5" stroke-linecap="round"/>
-<path d="M376 162c3 13 7 17 20 20-13 3-17 7-20 20-3-13-7-17-20-20 13-3 17-7 20-20z" fill="currentColor"/>
-</g></svg>
+# O ícone do botão do menu era o logo do Zorin (menu/zorin-icon-symbolic.svg,
+# da ISO). No Pad2PS ele é o logo colorido do Pad2PS Dock, o mesmo do ícone do
+# app: ladrilho com gradiente índigo/rosa e a casinha branca. O nome do arquivo
+# NÃO termina em "-symbolic" e o St.Icon leva a classe pad2ps-logo-icon, senão
+# o St recolhe o SVG com a cor do tema e o colorido some.
+PAD2PS_LOGO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 32 448 448" width="512" height="512"><defs>
+<linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#6366f1"/><stop offset="1" stop-color="#ec4899"/></linearGradient>
+<linearGradient id="white" x1="150" y1="140" x2="360" y2="400" gradientUnits="userSpaceOnUse"><stop stop-color="#fff"/><stop offset="1" stop-color="#eeeaff"/></linearGradient>
+<linearGradient id="sub" x1="180" y1="380" x2="320" y2="405" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".75"/><stop offset="1" stop-color="#fff" stop-opacity=".38"/></linearGradient>
+<linearGradient id="accent" x1="210" y1="260" x2="300" y2="370" gradientUnits="userSpaceOnUse"><stop stop-color="#ec4899"/><stop offset="1" stop-color="#a855f7"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".17"/><stop offset=".38" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath></defs>
+<g clip-path="url(#tile)"><rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+<path d="M137 249 256 149l119 100v105q0 20-20 20H157q-20 0-20-20z" fill="#382078" opacity=".3" transform="translate(0 11)"/>
+<path d="m137 239 119-100 119 100v105q0 20-20 20H157q-20 0-20-20z" fill="url(#white)"/>
+<path d="m119 241 137-116 137 116" fill="none" stroke="#fff" stroke-width="23" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M211 364v-81q0-18 18-18h54q18 0 18 18v81z" fill="url(#accent)"/>
+<path d="M221 364v-78q0-12 12-12h46q12 0 12 12v78" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="7"/>
+<rect x="178" y="385" width="156" height="23" rx="11.5" fill="url(#sub)"/>
+<path d="M201 389h110" stroke="#fff" stroke-opacity=".78" stroke-width="5" stroke-linecap="round"/>
+<path d="M376 162c3 13 7 17 20 20-13 3-17 7-20 20-3-13-7-17-20-20 13-3 17-7 20-20z" fill="#fff"/>
+<rect x="32" y="32" width="448" height="448" fill="url(#glass)"/><rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#fff" stroke-opacity=".18" stroke-width="3"/></g></svg>
 """
+
+# A Shell 51 não acompanha sozinha org.gnome.desktop.interface color-scheme:
+# com o sistema no claro a barra e os menus continuam escuros. Este módulo lê
+# a escolha do sistema, expõe a paleta do Pad2PS (a mesma superfície do menu
+# de apps do tema, nos dois tons) e avisa quando o usuário troca claro/escuro.
+PAD2PS_THEME = """/*
+ * Pad2PS: paleta única da barra e do menu.
+ *
+ * A Shell 51 não acompanha sozinha org.gnome.desktop.interface color-scheme:
+ * com o sistema no claro a barra e os menus continuam escuros. A paleta repete
+ * os tons de superfície do tema do Shell (os mesmos do menu de apps) para a
+ * barra e o menu do Pad2PS ficarem com a mesma cor, e o vigia abaixo refaz a
+ * escolha quando o usuário troca claro/escuro nas configurações do sistema.
+ */
+
+import Gio from 'gi://Gio'
+
+const INTERFACE_SETTINGS = new Gio.Settings({
+  schema_id: 'org.gnome.desktop.interface',
+})
+
+export const PAD2PS_PALETTES = {
+  dark: {
+    surface: [0x36, 0x36, 0x3a],
+    border: '#424247',
+    foreground: '#ffffff',
+  },
+  light: {
+    surface: [0xfa, 0xfa, 0xfb],
+    border: '#e6e6eb',
+    foreground: '#222226',
+  },
+}
+
+export function isPad2psDark() {
+  return INTERFACE_SETTINGS.get_string('color-scheme') === 'prefer-dark'
+}
+
+export function pad2psPalette() {
+  return isPad2psDark() ? PAD2PS_PALETTES.dark : PAD2PS_PALETTES.light
+}
+
+export function connectPad2psColorScheme(callback) {
+  return INTERFACE_SETTINGS.connect('changed::color-scheme', callback)
+}
+
+export function disconnectPad2psColorScheme(id) {
+  if (id) INTERFACE_SETTINGS.disconnect(id)
+}
+"""
+
+# 100% pt-BR. O catálogo da ISO tem traduções erradas ("compoartamento",
+# "exbide", "destacatar", "ícon"...) e não cobre as páginas de preferências.
+# Estas entradas entram na frente do catálogo fundido (ver apply_pt_br).
+PT_BR = {
+    "Account Settings": "Configurações da conta",
+    "Action": "Ação",
+    "Activate panel menu buttons on click only": "Ativar os botões do menu do painel apenas com clique",
+    "Activities button": "Botão de atividades",
+    "Add to Desktop": "Adicionar à área de trabalho",
+    "Advanced hotkeys options": "Opções avançadas das teclas de atalho",
+    "All Apps": "Todos os aplicativos",
+    "Allow the panel to be revealed while in fullscreen mode": "Permitir revelar o painel no modo de tela cheia",
+    "All windows": "Todas as janelas",
+    "Always visible": "Sempre visível",
+    "Anchor": "Âncora",
+    "App Icons Taskbar Settings": "Configurações da barra de ícones de aplicativos",
+    "Application grid": "Grade de aplicativos",
+    "Applications": "Aplicativos",
+    "Applications only": "Somente aplicativos",
+    "Apply changes to all monitors": "Aplicar as alterações em todos os monitores",
+    "Back": "Voltar",
+    "Behavior": "Comportamento",
+    "Border radius": "Raio da borda",
+    "Border thickness": "Espessura da borda",
+    "Both": "Ambos",
+    "Bottom": "Inferior",
+    "Categories": "Categorias",
+    "Center": "Centro",
+    "Center box": "Caixa central",
+    "Centered": "Centralizado",
+    "Change opacity to (%)": "Alterar a opacidade para (%)",
+    "Classic (Mint)": "Clássico (Mint)",
+    "Click action": "Ação do clique",
+    "Complete": "Completo",
+    "Copy": "Copiar",
+    "Customize middle-click behavior": "Personalizar o comportamento do clique do meio",
+    "Cycle through windows": "Alternar entre as janelas",
+    "Cycle windows": "Alternar janelas",
+    "Cycle windows + minimize": "Alternar janelas + minimizar",
+    "Dash to Panel Settings": "Configurações do Dash to Panel",
+    "Date": "Data",
+    "Date menu": "Menu de data",
+    "Date Menu options": "Opções do menu de data",
+    "Desktop button": "Botão da área de trabalho",
+    "Display panels on all monitors": "Exibir o painel em todos os monitores",
+    "Do nothing": "Não fazer nada",
+    "Dynamic": "Dinâmico",
+    "Dynamic background opacity": "Opacidade dinâmica do fundo",
+    "Dynamic opacity options": "Opções de opacidade dinâmica",
+    "Edit Menu": "Editar menu",
+    "Enable window peeking": "Ativar a pré-visualização de janelas",
+    "End": "Fim",
+    "Files": "Arquivos",
+    "Focused windows": "Janelas em foco",
+    "Gnome functionality": "Funcionalidade do GNOME",
+    "Hide Text": "Ocultar texto",
+    "Home": "Pasta pessoal",
+    "Hotkey overlay": "Sobreposição por tecla de atalho",
+    "Hotkeys are activated with": "As teclas de atalho são ativadas com",
+    "Hotkeys prefix": "Prefixo das teclas de atalho",
+    "Hover": "Passar o mouse",
+    "Hovering the panel area keeps the panel revealed": "Passar o mouse sobre a área do painel mantém o painel visível",
+    "Intellihide options": "Opções de ocultação inteligente",
+    "Interface Settings": "Configurações de interface",
+    "Isolate": "Isolar",
+    "Isolate Workspaces and Monitors in Application Switching settings": "Isolar áreas de trabalho e monitores nas configurações de troca de aplicativos",
+    "Keep original gnome-shell dash": "Manter o dash original do GNOME Shell",
+    "Keep original gnome-shell top panel": "Manter o painel superior original do GNOME Shell",
+    "Keyboard shortcut to reveal and hold the panel": "Atalho de teclado para revelar e manter o painel",
+    "Launch new instance": "Abrir nova instância",
+    "Layout": "Disposição",
+    "Left": "Esquerda",
+    "Left box": "Caixa esquerda",
+    "Limit to panel length": "Limitar ao comprimento do painel",
+    "List of open windows across all workspaces": "Lista de janelas abertas em todas as áreas de trabalho",
+    "Lock": "Bloquear",
+    "Lock taskbar": "Bloquear a barra de tarefas",
+    "Log Out": "Encerrar sessão",
+    "Log Out…": "Encerrar sessão…",
+    "Margin": "Margem",
+    "Maximized windows": "Janelas maximizadas",
+    "Maximum width (px) of the application titles": "Largura máxima (px) dos títulos dos aplicativos",
+    "Menu": "Menu",
+    "Menu button": "Botão do menu",
+    "Middle": "Meio",
+    "Middle-Click action": "Ação do clique do meio",
+    "Middle click on the preview to close the window": "Clique do meio na pré-visualização fecha a janela",
+    "Minimize window": "Minimizar janela",
+    "Monitor": "Monitor",
+    "Monitor ": "Monitor ",
+    "Monitor Center": "Centro do monitor",
+    "More options": "Mais opções",
+    "Move down": "Mover para baixo",
+    "Move to current Workspace": "Mover para a área de trabalho atual",
+    "Move up": "Mover para cima",
+    "Never": "Nunca",
+    "No results.": "Nenhum resultado.",
+    "Number overlay": "Sobreposição de números",
+    "Number row": "Fileira de números",
+    "Numeric keypad": "Teclado numérico",
+    "Only hide secondary panels": "Ocultar apenas os painéis secundários",
+    "Only hide the panel from windows": "Ocultar o painel apenas por causa das janelas",
+    "On same monitor": "No mesmo monitor",
+    "Open the menu with the Super key": "Abrir o menu com a tecla Super",
+    "Open Windows": "Janelas abertas",
+    "Order and Position on monitors": "Ordem e posição nos monitores",
+    "Overlapping": "Sobreposto",
+    "Override border color": "Substituir a cor da borda",
+    "Override panel theme background opacity": "Substituir a opacidade do fundo do painel do tema",
+    "Panel": "Painel",
+    "Panel background opacity (%)": "Opacidade do fundo do painel (%)",
+    "Panel border": "Borda do painel",
+    "Panel Intellihide": "Ocultação inteligente do painel",
+    "Panel length": "Comprimento do painel",
+    "Panel monitor position": "Posição do painel no monitor",
+    "Panel style": "Estilo do painel",
+    "Panel thickness": "Espessura do painel",
+    "Paste": "Colar",
+    "Persist state across restarts": "Manter o estado entre reinicializações",
+    "Popup layout": "Disposição do menu",
+    "Position": "Posição",
+    "Power": "Energia",
+    "Power Off": "Desligar",
+    "Power Off…": "Desligar…",
+    "Power Off / Log Out": "Desligar / Encerrar sessão",
+    "Primary monitor": "Monitor principal",
+    "Quit": "Sair",
+    "Raise windows": "Levantar janelas",
+    "Remove from Desktop": "Remover da área de trabalho",
+    "Require pressure at the edge of the monitor to reveal the panel": "Exigir pressão na borda do monitor para revelar o painel",
+    "Reset to defaults": "Restaurar os padrões",
+    "Restart": "Reiniciar",
+    "Restart…": "Reiniciar…",
+    "Restore Windows": "Restaurar janelas",
+    "Reveal and hold the panel on notification": "Revelar e manter o painel ao receber uma notificação",
+    "Reveal the desktop when hovering the Show Desktop button": "Mostrar a área de trabalho ao passar o mouse no botão Mostrar área de trabalho",
+    "Right": "Direita",
+    "Right box": "Caixa direita",
+    "Scroll action": "Ação da rolagem",
+    "Scroll icon action": "Ação da rolagem sobre o ícone",
+    "Searching…": "Pesquisando…",
+    "Search Settings": "Pesquisar configurações",
+    "Seconds": "Segundos",
+    "Select element position": "Selecionar a posição do elemento",
+    "Settings": "Configurações",
+    "Shift+Click action": "Ação do Shift+clique",
+    "Shift+Middle-Click action": "Ação do Shift+clique do meio",
+    "Shortcuts": "Atalhos",
+    "Shortcut to show the overlay for 2 seconds": "Atalho para mostrar a sobreposição por 2 segundos",
+    "Show Applications button": "Botão Mostrar aplicativos",
+    "Show Desktop": "Mostrar área de trabalho",
+    "Show Desktop button padding (px)": "Espaçamento do botão Mostrar área de trabalho (px)",
+    "Show Desktop icon": "Ícone Mostrar área de trabalho",
+    "Show Desktop options": "Opções de Mostrar área de trabalho",
+    "Show favorite applications": "Mostrar aplicativos favoritos",
+    "Show favorite applications on secondary panels": "Mostrar aplicativos favoritos nos painéis secundários",
+    "Show notification counter badge": "Mostrar o contador de notificações",
+    "Show running applications": "Mostrar aplicativos em execução",
+    "Show temporarily": "Mostrar temporariamente",
+    "Show Text": "Mostrar texto",
+    "Show tooltip on hover": "Mostrar dica ao passar o mouse",
+    "Show window previews on hotkey": "Mostrar pré-visualização das janelas com tecla de atalho",
+    "Show window previews on hover": "Mostrar pré-visualização das janelas ao passar o mouse",
+    "Software": "Programas",
+    "'%s' on Workspace %d": "'%s' na área de trabalho %d",
+    "Stacked to bottom": "Empilhado embaixo",
+    "Stacked to left": "Empilhado à esquerda",
+    "Stacked to right": "Empilhado à direita",
+    "Stacked to top": "Empilhado em cima",
+    "Start": "Início",
+    "Style": "Estilo",
+    "Super": "Super",
+    "Super + Alt": "Super + Alt",
+    "Suspend": "Suspender",
+    "Switch User…": "Alternar usuário…",
+    "System menu": "Menu do sistema",
+    "System Monitor": "Monitor do sistema",
+    "System shortcuts": "Atalhos do sistema",
+    "Takes the Super key from the Activities overview": "Usa a tecla Super do Panorama de atividades",
+    "Taskbar": "Barra de tarefas",
+    "Taskbar Display": "Exibição da barra de tarefas",
+    "Taskbar Settings": "Configurações da barra de tarefas",
+    "The panel background opacity is affected by": "A opacidade do fundo do painel é afetada por",
+    "The panel hides from": "O painel se oculta de",
+    "Toggle single / Cycle multiple": "Alternar uma / Ciclar várias",
+    "Toggle single / Preview multiple": "Alternar uma / Pré-visualizar várias",
+    "Toggle single / Spread multiple": "Alternar uma / Espalhar várias",
+    "Toggle windows": "Alternar janelas",
+    "Top": "Superior",
+    "Top Bar": "Barra superior",
+    "Touching the monitor's edge with the pointer reveals the panel": "Tocar a borda do monitor com o ponteiro revela o painel",
+    "Type to search": "Digite para pesquisar",
+    "Ungroup applications": "Desagrupar aplicativos",
+    "Ungrouped application options": "Opções de aplicativos desagrupados",
+    "Unlock taskbar": "Desbloquear a barra de tarefas",
+    "Use a fixed width for the application titles": "Usar largura fixa para os títulos dos aplicativos",
+    "Use hotkeys to activate apps": "Usar teclas de atalho para ativar aplicativos",
+    "Use the favorite icons as application launchers": "Usar os ícones favoritos como lançadores de aplicativos",
+    "Use the Pad2PS Dock logo as the menu icon": "Usar o logo do Pad2PS Dock como ícone do menu",
+    "Visible": "Visível",
+    "Weekday": "Dia da semana",
+    "Window preview options": "Opções de pré-visualização de janelas",
+    "Window previews preferred size (px)": "Tamanho preferido das pré-visualizações (px)",
+    "Zorin Appearance": "Aparência do Zorin",
+    "Zorin Menu": "Menu Zorin",
+    "(default is 100)": "(padrão é 100)",
+    "(default is 160)": "(padrão é 160)",
+    "(default is 48)": "(padrão é 48)",
+    "(e.g. date menu)": "(ex.: menu de data)",
+    "(overview)": "(panorama)",
+    "(requires multi-monitors option)": "(requer a opção de vários monitores)",
+    '(respects "Do Not Disturb" and requires show notification counter badge option)':
+        '(respeita o "Não perturbe" e requer a opção de mostrar o contador de notificações)',
+    "Behavior for Middle-Click.": "Comportamento do clique do meio.",
+    "Behavior for Shift+Middle-Click.": "Comportamento do Shift+clique do meio.",
+    "Behavior when mouse scrolling over an application icon.": "Comportamento ao rolar o mouse sobre o ícone de um aplicativo.",
+    "Behaviour when clicking on the icon of a running application.": "Comportamento ao clicar no ícone de um aplicativo em execução.",
+    "Change opacity when a window gets close to the panel": "Altera a opacidade quando uma janela se aproxima do painel",
+    "Enable Super+(0-9) as shortcuts to activate apps. It can also be used together with Shift and Ctrl.":
+        "Habilita Super+(0-9) como atalhos para ativar aplicativos. Também pode ser usado junto com Shift e Ctrl.",
+    "Hide and reveal the panel according to preferences": "Oculta e revela o painel conforme as preferências",
+    "Hotkeys will either be Super+Number or Super+Alt+Num": "As teclas de atalho serão Super+Número ou Super+Alt+Número",
+    "Select which keyboard number keys are used to activate the hotkeys": "Selecione quais teclas numéricas do teclado ativam as teclas de atalho",
+    "Show previews when the application have multiple instances": "Mostra pré-visualizações quando o aplicativo tem várias instâncias",
+    "Syntax: &lt;Shift&gt;, &lt;Ctrl&gt;, &lt;Alt&gt;, &lt;Super&gt;": "Sintaxe: &lt;Shift&gt;, &lt;Ctrl&gt;, &lt;Alt&gt;, &lt;Super&gt;",
+    "Temporarily show the application numbers over the icons when using the hotkeys.": "Mostra temporariamente os números dos aplicativos sobre os ícones ao usar as teclas de atalho.",
+    "The application titles all have the same width, even if their texts are shorter than the maximum width. The maximum width value is used as the fixed width.":
+        "Os títulos dos aplicativos têm todos a mesma largura, mesmo que o texto seja menor que a largura máxima. O valor da largura máxima é usado como largura fixa.",
+    "When hovering over a window preview for some time, the window gets distinguished.": "Ao passar o mouse sobre a pré-visualização por algum tempo, a janela é destacada.",
+    "When set to minimize, double clicking minimizes all the windows of the application.": "Quando definido como minimizar, o clique duplo minimiza todas as janelas do aplicativo.",
+    "e.g. <Super>i": "ex.: <Super>i",
+    "e.g. <Super>q": "ex.: <Super>q",
+}
+
+# O Shell carrega só este stylesheet.css. A barra recebe a cor da superfície do
+# menu por style inline (transparency.js); aqui ficam o logo colorido e as
+# regras do modo claro, ligadas pela classe pad2ps-light na uiGroup.
+PAD2PS_CSS = """/* ---- Pad2PS: logo colorido e modo claro da barra e do menu ---- */
+
+/* O logo do Pad2PS é colorido: sem isto o St o recolore como simbólico. */
+.pad2ps-logo-icon {
+  -st-icon-style: regular;
+}
+
+/* O sistema está no claro (color-scheme): barra e menu usam a superfície
+   clara do tema (fafafb / borda e6e6eb / texto 222226), como o menu de apps. */
+.pad2ps-light #panel .panel-button {
+  color: #222226;
+}
+
+.pad2ps-light #panel .panel-button:hover,
+.pad2ps-light #panel .panel-button:focus {
+  box-shadow: inset 0 0 0 100px rgba(34, 34, 38, 0.09);
+}
+
+.pad2ps-light #panel .panel-button:active,
+.pad2ps-light #panel .panel-button:checked {
+  box-shadow: inset 0 0 0 100px rgba(34, 34, 38, 0.16);
+}
+
+.pad2ps-light #panel .panel-button .system-status-icon,
+.pad2ps-light #panel .panel-button .popup-menu-arrow {
+  color: #222226;
+}
+
+.pad2ps-light .zorin-menu.popup-menu {
+  color: #222226;
+}
+
+.pad2ps-light .zorin-menu .popup-menu-content {
+  background-color: #fafafb;
+  border-color: #e6e6eb;
+  color: #222226;
+  box-shadow: 0 2px 4px 0 rgba(0, 0, 0, 0.12);
+}
+
+.pad2ps-light .zorin-menu .popup-menu-item:hover,
+.pad2ps-light .zorin-menu .popup-menu-item:focus,
+.pad2ps-light .zorin-menu .popup-menu-item:selected,
+.pad2ps-light .zorin-menu .popup-menu-item:checked {
+  background-color: rgba(34, 34, 38, 0.07);
+  color: #222226;
+}
+
+.pad2ps-light .zorin-menu .popup-menu-item:active {
+  background-color: rgba(34, 34, 38, 0.13);
+  color: #222226;
+}
+
+.pad2ps-light .zorin-menu .popup-menu-item:insensitive {
+  color: rgba(34, 34, 38, 0.5);
+}
+
+.pad2ps-light .zorin-menu .popup-separator-menu-item-separator {
+  background-color: rgba(34, 34, 38, 0.12);
+}
+
+.pad2ps-light .zorin-menu .popup-sub-menu {
+  background-color: #f2f2f4;
+}
+
+.pad2ps-light .zorin-menu .popup-sub-menu .popup-menu-item:hover,
+.pad2ps-light .zorin-menu .popup-sub-menu .popup-menu-item:selected,
+.pad2ps-light .zorin-menu .popup-sub-menu .popup-menu-item:checked {
+  background-color: rgba(34, 34, 38, 0.07);
+}
+
+.pad2ps-light .zorin-menu .search-entry {
+  background-color: #ececf0;
+  color: #222226;
+}
+
+.pad2ps-light .zorin-menu .search-entry:hover,
+.pad2ps-light .zorin-menu .search-entry:focus {
+  background-color: #e4e4e9;
+  color: #222226;
+}
+
+.pad2ps-light .zorin-menu .search-entry StLabel.hint-text,
+.pad2ps-light .zorin-menu .search-entry-icon {
+  color: rgba(34, 34, 38, 0.65);
+}
+
+.pad2ps-light .zorin-menu .search-statusbox .search-statustext {
+  color: rgba(34, 34, 38, 0.8);
+}
+
+.pad2ps-light .zorin-menu .list-search-result,
+.pad2ps-light .zorin-menu .list-search-result-title {
+  color: #222226;
+}
+
+.pad2ps-light .zorin-menu .list-search-result .list-search-result-description {
+  color: rgba(34, 34, 38, 0.65);
+}
+
+.pad2ps-light .zorin-menu .list-search-result:hover,
+.pad2ps-light .zorin-menu .list-search-result:selected,
+.pad2ps-light .zorin-menu .list-search-result:focus {
+  background-color: rgba(34, 34, 38, 0.07);
+}
+
+.pad2ps-light .zorin-menu .session-buttons-section .system-menu-action,
+.pad2ps-light .zorin-menu .grid-layout-box .session-box .system-menu-action {
+  color: #222226;
+}
+
+.pad2ps-light .zorin-menu .session-buttons-section .system-menu-action:hover,
+.pad2ps-light .zorin-menu .grid-layout-box .session-box .system-menu-action:hover {
+  background-color: rgba(34, 34, 38, 0.08);
+}
+
+.pad2ps-light .zorin-menu-tooltip {
+  background-color: #fafafb;
+  border-color: #e6e6eb;
+  color: #222226;
+}
+"""
+
+TRANSPARENCY_PAIRS = [
+    ("import { SETTINGS } from './extension.js'\n",
+     "import { SETTINGS } from './extension.js'\n"
+     "import { pad2psPalette } from './pad2psTheme.js'\n"),
+    # A barra passa a usar a superfície do menu de apps (e o tom claro ou escuro
+    # que o sistema escolheu), não o #panel do tema.
+    ("      this._themeBackground =\n"
+     "        this._getBackgroundImageColor(fakeTheme) ||\n"
+     "        fakeTheme.get_background_color()\n",
+     "      const [red, green, blue] = pad2psPalette().surface\n"
+     "      this._themeBackground = {red, green, blue, alpha: 255}\n"),
+    ("      [Utils.getStageTheme(), 'changed', () => this._updateAllAndSet()],\n",
+     "      [Utils.getStageTheme(), 'changed', () => this._updateAllAndSet()],\n"
+     "      [global.zorinTaskbar, 'pad2ps-theme-changed', () => this._updateAllAndSet()],\n"),
+]
+
+PAD2PS_SCHEME_PAIRS = [
+    ("import ZorinMenu from './menu/extension.js'\n",
+     "import ZorinMenu from './menu/extension.js'\n"
+     "import * as Pad2psTheme from './pad2psTheme.js'\n"),
+    # Liga o claro/escuro do sistema: a Shell 51 não segue color-scheme sozinha.
+    ("    this.enableGlobalStyles()\n",
+     "    this.enableGlobalStyles()\n"
+     "\n"
+     "    this._pad2psSchemeChangedId = Pad2psTheme.connectPad2psColorScheme(\n"
+     "      () => {\n"
+     "        this._applyPad2psTheme()\n"
+     "        global.zorinTaskbar?.emit('pad2ps-theme-changed')\n"
+     "      },\n"
+     "    )\n"
+     "    this._applyPad2psTheme()\n"),
+    ("    this.disableGlobalStyles()\n",
+     "    Pad2psTheme.disconnectPad2psColorScheme(this._pad2psSchemeChangedId)\n"
+     "    this._pad2psSchemeChangedId = 0\n"
+     "    this._clearPad2psTheme()\n"
+     "\n"
+     "    this.disableGlobalStyles()\n"),
+    ("  enableGlobalStyles() {\n",
+     "  _applyPad2psTheme() {\n"
+     "    const uiGroup = Main.layoutManager.uiGroup\n"
+     "    const schemeClass = Pad2psTheme.isPad2psDark()\n"
+     "      ? 'pad2ps-dark'\n"
+     "      : 'pad2ps-light'\n"
+     "\n"
+     "    uiGroup.remove_style_class_name('pad2ps-light')\n"
+     "    uiGroup.remove_style_class_name('pad2ps-dark')\n"
+     "    uiGroup.add_style_class_name(schemeClass)\n"
+     "  }\n"
+     "\n"
+     "  _clearPad2psTheme() {\n"
+     "    const uiGroup = Main.layoutManager.uiGroup\n"
+     "\n"
+     "    uiGroup.remove_style_class_name('pad2ps-light')\n"
+     "    uiGroup.remove_style_class_name('pad2ps-dark')\n"
+     "  }\n"
+     "\n"
+     "  enableGlobalStyles() {\n"),
+]
 
 MENU_FILE_PAIRS = {
     "menu/widgets/menuButton.js": [
-        # O botão do menu usa o logo do Pad2PS Dock, não o do Zorin.
-        ("            '/zorin-icon-symbolic.svg' :\n",
-         "            '/pad2ps-icon-symbolic.svg' :\n"),
+        # O botão do menu usa o logo colorido do Pad2PS Dock, não o do Zorin.
+        ("    _setIcon() {\n        const menu_icon = EXTENSION_PATH + (\n            SETTINGS.get_boolean('logo-icon') ?\n            '/zorin-icon-symbolic.svg' :\n            '/app-grid-symbolic.svg'\n        );\n        this._icon.set_gicon(Gio.icon_new_for_string(menu_icon));\n    }\n",
+         "    _setIcon() {\n        const useLogo = SETTINGS.get_boolean('logo-icon');\n        const menu_icon = EXTENSION_PATH + (\n            useLogo ? '/pad2ps-logo.svg' : '/app-grid-symbolic.svg'\n        );\n\n        // O logo do Pad2PS é colorido: a classe tira o estilo simbólico do St,\n        // que recolore SVGs com a cor do tema. A grade do Zorin segue simbólica.\n        this._icon.set_style_class_name(\n            useLogo ? 'popup-menu-icon pad2ps-logo-icon' : 'popup-menu-icon',\n        );\n        this._icon.set_gicon(Gio.icon_new_for_string(menu_icon));\n    }\n"),
     ],
     "menu/widgets/widgets.js": [
         ("import Clutter from 'gi://Clutter';\n",
@@ -764,6 +1244,62 @@ def merge_locales(target):
           (" ..." if len(skipped) > 5 else "") + ")")
 
 
+def po_quote(message):
+    escaped = (message.replace("\\", "\\\\").replace('"', '\\"')
+               .replace("\t", "\\t").replace("\n", "\\n"))
+    return f'"{escaped}"'
+
+
+def apply_pt_br(target):
+    """Deixa a extensão 100% em pt-BR.
+
+    O catálogo da ISO já vem fundido em locale/pt_BR; as entradas de PT_BR
+    entram na frente (msgcat --use-first), corrigindo traduções erradas da ISO
+    ("compoartamento", "exbide", "destacatar"...) e traduzindo o que faltava.
+    """
+    mo = target / "pt_BR" / "LC_MESSAGES" / "zorin-taskbar.mo"
+    if not mo.exists():
+        sys.exit(f"catálogo pt_BR não encontrado: {mo}")
+
+    work = pathlib.Path("/tmp/pz-pt-br")
+    shutil.rmtree(work, ignore_errors=True)
+    work.mkdir(parents=True)
+
+    override = work / "override.po"
+    lines = [
+        'msgid ""',
+        'msgstr ""',
+        '"Project-Id-Version: Pad2PS Dock Beta Zorin\\n"',
+        '"Language: pt_BR\\n"',
+        '"MIME-Version: 1.0\\n"',
+        '"Content-Type: text/plain; charset=UTF-8\\n"',
+        '"Content-Transfer-Encoding: 8bit\\n"',
+        '',
+    ]
+    for msgid, msgstr in sorted(PT_BR.items()):
+        lines.append(f"msgid {po_quote(msgid)}")
+        lines.append(f"msgstr {po_quote(msgstr)}")
+        lines.append("")
+    override.write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    original = work / "original.po"
+    subprocess.run(["msgunfmt", "-o", str(original), str(mo)], check=True)
+
+    merged = work / "merged.po"
+    result = subprocess.run(
+        ["msgcat", "--use-first", "--no-location", "-o", str(merged),
+         str(override), str(original)],
+        capture_output=True, text=True,
+    )
+    if result.returncode != 0:
+        sys.exit(f"msgcat falhou no pt_BR: {result.stderr}")
+
+    result = subprocess.run(["msgfmt", "-o", str(mo), str(merged)],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        sys.exit(f"msgfmt falhou no pt_BR: {result.stderr}")
+
+
 def main():
     if OUT.exists():
         shutil.rmtree(OUT)
@@ -782,12 +1318,14 @@ def main():
 
     patch(OUT / "extension.js",
           [TASKBAR_GLUE, ENABLE_GLUE, HELPER_GLUE, TILING_GLUE, COMPLETE_GLUE,
-           DISABLE_GLUE])
+           DISABLE_GLUE] + PAD2PS_SCHEME_PAIRS)
     patch(OUT / "intellihide.js", [INTELLIHIDE_IMPORT])
+    patch(OUT / "transparency.js", TRANSPARENCY_PAIRS)
     patch(OUT / "menu" / "extension.js", MENU_EXT_PAIRS)
     patch(OUT / "prefs.js", PREFS_PAIRS)
     (OUT / "menu" / "gestures.js").write_text(MENU_GESTURES)
-    (OUT / "menu" / "pad2ps-icon-symbolic.svg").write_text(PAD2PS_ICON)
+    (OUT / "menu" / "pad2ps-logo.svg").write_text(PAD2PS_LOGO)
+    (OUT / "pad2psTheme.js").write_text(PAD2PS_THEME)
     for name, pairs in MENU_FILE_PAIRS.items():
         patch(OUT / name, pairs)
 
@@ -795,6 +1333,7 @@ def main():
     css = (TASKBAR / "stylesheet.css").read_text()
     css += "\n\n/* ---- Zorin Menu (zorin-menu@zorinos.com/stylesheet.css) ---- */\n\n"
     css += (MENU / "stylesheet.css").read_text()
+    css += PAD2PS_CSS
     (OUT / "stylesheet.css").write_text(css)
 
     # Schemas: os dois, no diretório da extensão (o de menu é lido por
@@ -809,6 +1348,7 @@ def main():
     (schemas / "gschemas.compiled").unlink(missing_ok=True)
 
     merge_locales(OUT / "locale")
+    apply_pt_br(OUT / "locale")
 
     print(f"   {len(list(OUT.rglob('*.js')))} arquivos .js")
     print(f"   {sum(1 for _ in OUT.rglob('*'))} entradas no total")
