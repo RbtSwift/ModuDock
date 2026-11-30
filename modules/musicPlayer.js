@@ -40,7 +40,7 @@ const PROGRESS_END_TOLERANCE_MS = 500
 import { MusicPlayerService } from './musicPlayerService.js'
 
 const COVER_SMALL = 140
-const PILL_MAX_HEIGHT = 38
+const PILL_MAX_HEIGHT = 36
 const PILL_MIN_HEIGHT = 26
 const SIDE_BUTTON_WIDTH = 22
 const ART_CACHE_TTL_SECONDS = 24 * 60 * 60
@@ -143,7 +143,7 @@ export class MusicPlayerModule extends BaseModule {
     const panelHeight = this.panelHeight || 48
     const height = Math.max(
       PILL_MIN_HEIGHT,
-      Math.min(PILL_MAX_HEIGHT, Math.round(panelHeight) - 12),
+      Math.min(PILL_MAX_HEIGHT, Math.round(panelHeight) - 6),
     )
     const radius = Math.round(height / 2)
     const artSize = height - 10

@@ -34,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 83,
-  "version-name": "5.2.0-zorin.13",
+  "version": 84,
+  "version-name": "5.2.0-zorin.14",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -993,6 +993,17 @@ MODULES_PREFS_PAIRS = [
 ]
 
 MODULES_PANEL_PAIRS = [
+    # As posições das caixas dos módulos entram aqui, na única porta de entrada
+    # do layout: assim valem já na primeira montagem da barra, e não só quando
+    # as posições dos elementos do Zorin mudam.
+    ("""    _updateGroupedElements(panelPositions) {
+      let previousPosition = 0
+""",
+     """    _updateGroupedElements(panelPositions) {
+      panelPositions = this._withPad2psModulePositions(panelPositions)
+
+      let previousPosition = 0
+"""),
     # Cada lado da barra ganha uma caixa própria dos módulos. As caixas do
     # Zorin (leftBox, centerBox, rightBox) mudam de lugar conforme o layout
     # escolhido em panel-element-positions (com o menu e as janelas
@@ -1037,6 +1048,7 @@ MODULES_PANEL_PAIRS = [
     _withPad2psModulePositions(positions) {
       if (!this._pad2psModuleBoxes) return positions
 
+      console.log(`Pad2PS posicoes: ${positions.length} com caixas`)
       const own = ['pad2psLeftBox', 'pad2psCenterBox']
       const result = positions.filter((pos) => !own.includes(pos.element))
 
@@ -1067,12 +1079,6 @@ MODULES_PANEL_PAIRS = [
     }
 
     updateElementPositions() {
-"""),
-    ("""      this._updateGroupedElements(panelPositions)
-""",
-     """      this._updateGroupedElements(
-        this._withPad2psModulePositions(panelPositions),
-      )
 """),
     # Com a barra na vertical o painel reorienta todo St.BoxLayout da árvore.
     # Os módulos desenham o próprio conteúdo e marcam o botão com

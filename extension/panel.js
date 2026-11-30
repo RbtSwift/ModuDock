@@ -582,6 +582,7 @@ export const Panel = GObject.registerClass(
     _withPad2psModulePositions(positions) {
       if (!this._pad2psModuleBoxes) return positions
 
+      console.log(`Pad2PS posicoes: ${positions.length} com caixas`)
       const own = ['pad2psLeftBox', 'pad2psCenterBox']
       const result = positions.filter((pos) => !own.includes(pos.element))
 
@@ -617,15 +618,15 @@ export const Panel = GObject.registerClass(
         this.monitor.index,
       )
 
-      this._updateGroupedElements(
-        this._withPad2psModulePositions(panelPositions),
-      )
+      this._updateGroupedElements(panelPositions)
 
       this.panel.hide()
       this.panel.show()
     }
 
     _updateGroupedElements(panelPositions) {
+      panelPositions = this._withPad2psModulePositions(panelPositions)
+
       let previousPosition = 0
       let previousCenteredPosition = 0
       let currentGroup = -1
