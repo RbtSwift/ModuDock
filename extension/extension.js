@@ -34,6 +34,8 @@ import * as Utils from './utils.js'
 import ZorinMenu from './menu/extension.js'
 import * as Pad2psTheme from './pad2psTheme.js'
 import { ZorinModules } from './modules/manager.js'
+import { Pad2psIconTheme } from './modules/iconTheme.js'
+import { Pad2psNotificationFilter } from './modules/notificationFilter.js'
 
 const ZORIN_DASH_UUID = 'zorin-dash@zorinos.com'
 
@@ -72,6 +74,8 @@ export const ZORIN_TILING_SHELL_UUID = 'zorin-tiling-shell@zorinos.com'
 let panelManager
 let zorinMenu
 let zorinModules
+let pad2psIconTheme
+let pad2psNotificationFilter
 let zorinDashDelayId = 0
 
 export let DTP_EXTENSION = null
@@ -159,6 +163,14 @@ export default class ZorinTaskbarExtension extends Extension {
       zorinModules = new ZorinModules(getModulesSettings(this))
       zorinModules.enable()
 
+      // Tema de ícones (Reversal) e silenciamento dos avisos de outros
+      // menus/docks: valem para a sessão inteira, não são módulo da barra.
+      const pad2psSettings = getModulesSettings(this)
+      pad2psIconTheme = new Pad2psIconTheme(pad2psSettings)
+      pad2psIconTheme.enable()
+      pad2psNotificationFilter = new Pad2psNotificationFilter(pad2psSettings)
+      pad2psNotificationFilter.enable()
+
       return GLib.SOURCE_REMOVE
     }
 
@@ -192,6 +204,11 @@ export default class ZorinTaskbarExtension extends Extension {
 
     zorinModules?.disable()
     zorinModules = null
+
+    pad2psNotificationFilter?.disable()
+    pad2psNotificationFilter = null
+    pad2psIconTheme?.disable()
+    pad2psIconTheme = null
 
     panelManager?.disable()
     PanelSettings.clearCache()

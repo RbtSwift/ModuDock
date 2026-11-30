@@ -54,6 +54,11 @@ done
 for src in "$ROOT"/zorin/icons/*/; do
     rm -rf "${ICON_DIR:?}/$(basename "$src")"
 done
+# Reversal (opcional, instalado por install-local.sh --icons).
+rm -rf "${ICON_DIR:?}/Reversal"
+for variant in black blue brown cyan green grey lightblue orange pink purple red; do
+    rm -rf "${ICON_DIR:?}/Reversal-$variant"
+done
 for src in "$ROOT"/zorin/fonts/*/; do
     rm -rf "${FONT_DIR:?}/$(basename "$src")"
 done

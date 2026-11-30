@@ -138,6 +138,18 @@ const MODULES = [
     ],
     extraNote: 'OPML: importe ou copie as assinaturas pelo submenu OPML do popover — o Shell não abre seletor de arquivos.',
   },
+  {
+    id: 'taskmanager',
+    title: 'Gerenciador de Tarefas',
+    subtitle: 'CPU, memória e swap na barra, com os processos que mais consomem e botão de encerrar',
+    icon: 'utilities-system-monitor-symbolic',
+    rows: [
+      { type: 'switch', key: 'taskmanager-show-label', title: 'Mostrar CPU e memória na barra', subtitle: 'Desligado, fica só o ícone do gerenciador' },
+      { type: 'spin', key: 'taskmanager-interval', title: 'Atualizar a cada', subtitle: 'Segundos', min: 1, max: 10 },
+      { type: 'spin', key: 'taskmanager-process-count', title: 'Processos listados', subtitle: 'Do maior consumo para o menor', min: 3, max: 20 },
+    ],
+    extraNote: 'Os números saem de /proc, sem libgtop: porcentagem de CPU, memória e swap em GB/MB. O × encerra o processo com SIGTERM; o próprio Shell nunca aparece com o botão.',
+  },
 ]
 
 export function buildModulesPage(settings) {

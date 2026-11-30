@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 448 448" role="img" aria-label="Internet">
+<defs>
+ <linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#0ea5e9"/><stop offset="1" stop-color="#2563eb"/></linearGradient>
+ <linearGradient id="white" x1="155" y1="128" x2="355" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1efff"/></linearGradient>
+ <linearGradient id="sub" x1="150" y1="140" x2="365" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity=".30"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+ <clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+ <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+ 
+<!-- globe with meridians and latitude lines -->
+<circle cx="256" cy="256" r="131" fill="#143d91" opacity=".27" transform="translate(0 10)"/>
+<circle cx="256" cy="256" r="131" fill="url(#white)"/>
+<circle cx="256" cy="256" r="112" fill="#168bdd"/>
+<path d="M256 144c-40 32-61 72-61 112s21 80 61 112m0-224c40 32 61 72 61 112s-21 80-61 112M146 256h220M174 194c49 24 115 24 164 0m-164 124c49-24 115-24 164 0" fill="none" stroke="#fff" stroke-opacity=".88" stroke-width="12" stroke-linecap="round"/>
+<circle cx="256" cy="256" r="131" fill="none" stroke="#fff" stroke-width="7" stroke-opacity=".72"/>
+
+ <rect x="32" y="32" width="448" height="448" fill="url(#shine)"/>
+ <rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#ffffff" stroke-opacity=".20" stroke-width="3"/>
+</g></svg>

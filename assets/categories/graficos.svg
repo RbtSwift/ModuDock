@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 448 448" role="img" aria-label="Gráficos">
+<defs>
+ <linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#f97316"/><stop offset="1" stop-color="#ec4899"/></linearGradient>
+ <linearGradient id="white" x1="155" y1="128" x2="355" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1efff"/></linearGradient>
+ <linearGradient id="sub" x1="150" y1="140" x2="365" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity=".30"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+ <clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+ <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+ 
+<!-- painter palette with distinct paint dabs and thumb opening -->
+<path d="M256 127c-76 0-135 53-135 123 0 68 55 120 125 120h18c26 0 39-23 26-45l-10-18c-9-17 2-37 23-37h31c48 0 80-34 80-72 0-40-68-71-158-71z" fill="#9a3f4e" opacity=".28" transform="translate(0 10)"/>
+<path d="M256 117c-76 0-135 53-135 123 0 68 55 120 125 120h18c26 0 39-23 26-45l-10-18c-9-17 2-37 23-37h31c48 0 80-34 80-72 0-40-68-71-158-71z" fill="url(#white)"/>
+<circle cx="177" cy="221" r="15" fill="#ef4444"/><circle cx="214" cy="180" r="15" fill="#f97316"/><circle cx="263" cy="166" r="15" fill="#facc15"/><circle cx="309" cy="183" r="15" fill="#22c55e"/><circle cx="340" cy="218" r="15" fill="#3b82f6"/>
+<circle cx="321" cy="306" r="31" fill="url(#bg)"/>
+
+ <rect x="32" y="32" width="448" height="448" fill="url(#shine)"/>
+ <rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#ffffff" stroke-opacity=".20" stroke-width="3"/>
+</g></svg>

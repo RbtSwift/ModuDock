@@ -1,6 +1,6 @@
 {
   "name": "pad2ps-dock-beta-zorin",
-  "version": "5.2.0-zorin.8",
+  "version": "5.2.0-zorin.9",
   "description": "Canal Pad2PS Dock Beta Zorin: instala a barra de tarefas e o menu de aplicativos do Zorin OS 18 numa extensão só (build de zorin-taskbar + zorin-menu da ISO oficial) e três chaves de configuração; temas, ícones, fontes, wallpapers, sons e o app Zorin Appearance são opcionais (--appearance / --full).",
   "private": true,
   "license": "MIT",

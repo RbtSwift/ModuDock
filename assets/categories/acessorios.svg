@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 448 448" role="img" aria-label="Acessórios">
+<defs>
+ <linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#22c55e"/><stop offset="1" stop-color="#0ea5e9"/></linearGradient>
+ <linearGradient id="white" x1="155" y1="128" x2="355" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1efff"/></linearGradient>
+ <linearGradient id="sub" x1="150" y1="140" x2="365" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity=".30"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+ <clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+ <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+ 
+<!-- large, familiar pair of scissors -->
+<circle cx="188" cy="326" r="47" fill="url(#sub)"/>
+<circle cx="324" cy="326" r="47" fill="url(#sub)"/>
+<circle cx="188" cy="326" r="23" fill="url(#bg)"/>
+<circle cx="324" cy="326" r="23" fill="url(#bg)"/>
+<path d="M218 295 155 167q-9-19 8-27 17-7 26 11l78 135" fill="url(#white)"/>
+<path d="M294 295 357 167q9-19-8-27-17-7-26 11l-78 135" fill="url(#sub)"/>
+<circle cx="256" cy="292" r="19" fill="#fff"/><circle cx="256" cy="292" r="8" fill="#0891b2"/>
+
+ <rect x="32" y="32" width="448" height="448" fill="url(#shine)"/>
+ <rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#ffffff" stroke-opacity=".20" stroke-width="3"/>
+</g></svg>

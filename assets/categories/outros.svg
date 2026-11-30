@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 448 448" role="img" aria-label="Outros">
+<defs>
+ <linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#8b5cf6"/><stop offset="1" stop-color="#4338ca"/></linearGradient>
+ <linearGradient id="white" x1="155" y1="128" x2="355" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1efff"/></linearGradient>
+ <linearGradient id="sub" x1="150" y1="140" x2="365" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity=".30"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+ <clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+ <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+ 
+<!-- a folder of assorted items, a familiar miscellaneous category cue -->
+<path d="M122 190q0-28 28-28h77l34 34h101q28 0 28 28v137q0 27-28 27H150q-28 0-28-27z" fill="#30206f" opacity=".28" transform="translate(0 10)"/>
+<path d="M122 180q0-28 28-28h77l34 34h101q28 0 28 28v137q0 27-28 27H150q-28 0-28-27z" fill="url(#white)"/>
+<path d="M130 218h252v133q0 27-28 27H158q-28 0-28-27z" fill="url(#sub)"/>
+<circle cx="204" cy="283" r="23" fill="#f472b6"/><rect x="238" y="260" width="46" height="46" rx="13" fill="#8b5cf6"/><path d="m328 258 26 46h-52z" fill="#f59e0b"/>
+
+ <rect x="32" y="32" width="448" height="448" fill="url(#shine)"/>
+ <rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#ffffff" stroke-opacity=".20" stroke-width="3"/>
+</g></svg>

@@ -390,6 +390,11 @@
   -st-icon-style: regular;
 }
 
+/* Ícones das categorias do menu: SVG coloridos, um por categoria. */
+.pad2ps-category-icon {
+  -st-icon-style: regular;
+}
+
 /* O sistema está no claro (color-scheme): barra e menu usam a superfície
    clara do tema (fafafb / borda e6e6eb / texto 222226), como o menu de apps. */
 .pad2ps-light #panel .panel-button {

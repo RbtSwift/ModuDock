@@ -33,6 +33,7 @@ import Gdk from 'gi://Gdk'
 import * as PanelSettings from './panelSettings.js'
 import * as Pos from './panelPositions.js'
 import { buildModulesPage } from './modules/settingsPage.js'
+import { buildPad2psPage } from './modules/pad2psPage.js'
 
 import {
   ExtensionPreferences,
@@ -1995,6 +1996,12 @@ export default class ZorinTaskbarPreferences extends ExtensionPreferences {
 
     window._pad2psAddPage(
       buildModulesPage(
+        this.getSettings('org.gnome.shell.extensions.zorin-modules'),
+      ),
+    )
+
+    window._pad2psAddPage(
+      buildPad2psPage(
         this.getSettings('org.gnome.shell.extensions.zorin-modules'),
       ),
     )

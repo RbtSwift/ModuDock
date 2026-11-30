@@ -43,10 +43,11 @@ DESKTOP_DIR="$DATA_HOME/applications"
 
 MODE="bar"
 APPLY_SETTINGS=1
+WITH_ICONS=0
 
 usage() {
     cat <<EOF
-Uso: $(basename "$0") [--bar|--appearance|--full] [--no-settings]
+Uso: $(basename "$0") [--bar|--appearance|--full] [--icons] [--no-settings]
 
   (padrão)        barra de tarefas + menu de aplicativos do Zorin, numa
                   extensão só
@@ -54,6 +55,9 @@ Uso: $(basename "$0") [--bar|--appearance|--full] [--no-settings]
                   Zorin Appearance (sem aplicar tema nenhum)
   --full          o desktop inteiro do Zorin: as demais extensões da ISO +
                   os padrões de gsettings
+  --icons         instala também o tema Reversal (ícones e pastas) em
+                  \$XDG_DATA_HOME/icons, nas 12 cores de pasta; nada é
+                  aplicado — a escolha fica na página "Pad2PS" das preferências
   --no-settings   copia arquivos mas não escreve em gsettings
 
 Instala em \$XDG_DATA_HOME (padrão ~/.local/share). Depois de instalar, saia e
@@ -66,6 +70,7 @@ for arg in "$@"; do
         --bar) MODE="bar" ;;
         --appearance) MODE="appearance" ;;
         --full) MODE="full" ;;
+        --icons) WITH_ICONS=1 ;;
         --no-settings) APPLY_SETTINGS=0 ;;
         -h|--help) usage; exit 0 ;;
         *) echo "Opção desconhecida: $arg" >&2; usage >&2; exit 2 ;;
@@ -270,6 +275,13 @@ if [[ "$MODE" != "bar" ]]; then
         update-desktop-database "$DESKTOP_DIR" >/dev/null 2>&1 || true
     fi
     echo "   app + launcher + atalho + $(find "$LOCALE_DIR" -name 'zorin-appearance.mo' | wc -l) traduções"
+fi
+
+# ------------------------------------------------------ ícones do Reversal
+# Opcional e nunca aplicado sozinho: preferências → Pad2PS → "Usar o Reversal".
+if [[ "$WITH_ICONS" -eq 1 ]]; then
+    step "Instalando o tema Reversal (ícones e pastas) em $ICON_DIR"
+    bash "$ROOT/scripts/install-reversal.sh" --dest "$ICON_DIR"
 fi
 
 # ---------------------------------------------------------- gsettings

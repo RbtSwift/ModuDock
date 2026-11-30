@@ -303,5 +303,47 @@
       <range min="5" max="240"/>
       <summary>Intervalo de atualização, em minutos</summary>
     </key>
+
+    <!-- 11. Gerenciador de tarefas -->
+    <key type="b" name="taskmanager-enabled">
+      <default>false</default>
+      <summary>Mostrar o gerenciador de tarefas na barra</summary>
+    </key>
+    <key type="b" name="taskmanager-show-label">
+      <default>true</default>
+      <summary>Mostrar CPU e memória em texto na barra</summary>
+    </key>
+    <key type="i" name="taskmanager-interval">
+      <default>2</default>
+      <range min="1" max="10"/>
+      <summary>Intervalo de atualização, em segundos</summary>
+    </key>
+    <key type="i" name="taskmanager-process-count">
+      <default>6</default>
+      <range min="3" max="20"/>
+      <summary>Processos listados no popover</summary>
+    </key>
+
+    <!-- Ícones e pastas (Reversal) e avisos de outros projetos -->
+    <key type="b" name="pad2ps-icons-enabled">
+      <default>false</default>
+      <summary>Usar o tema de ícones Reversal nos ícones e nas pastas</summary>
+    </key>
+    <key type="s" name="pad2ps-icons-variant">
+      <default>'default'</default>
+      <summary>Versão de cor das pastas do Reversal</summary>
+    </key>
+    <key type="s" name="pad2ps-icons-previous">
+      <default>''</default>
+      <summary>Tema de ícones que estava em uso antes do Reversal</summary>
+    </key>
+    <key type="b" name="pad2ps-silence-enabled">
+      <default>true</default>
+      <summary>Ocultar avisos de outros menus, docks e projetos antigos</summary>
+    </key>
+    <key type="as" name="pad2ps-silenced-projects">
+      <default>['ArcMenu', 'Dash to Panel', 'Dash to Dock', 'Ubuntu Dock', 'Pad2PS', 'Zorin Menu', 'Zorin Taskbar', 'Clipboard Indicator', 'Blur my Shell', 'Just Perfection']</default>
+      <summary>Nomes de projetos cujos avisos não aparecem</summary>
+    </key>
   </schema>
 </schemalist>

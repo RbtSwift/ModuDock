@@ -34,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 78,
-  "version-name": "5.2.0-zorin.8",
+  "version": 79,
+  "version-name": "5.2.0-zorin.9",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """
@@ -705,6 +705,11 @@ PAD2PS_CSS = """/* ---- Pad2PS: logo colorido e modo claro da barra e do menu --
   -st-icon-style: regular;
 }
 
+/* Ícones das categorias do menu: SVG coloridos, um por categoria. */
+.pad2ps-category-icon {
+  -st-icon-style: regular;
+}
+
 /* O sistema está no claro (color-scheme): barra e menu usam a superfície
    clara do tema (fafafb / borda e6e6eb / texto 222226), como o menu de apps. */
 .pad2ps-light #panel .panel-button {
@@ -882,9 +887,13 @@ PAD2PS_SCHEME_PAIRS = [
 MODULES_EXT_PAIRS = [
     ("import * as Pad2psTheme from './pad2psTheme.js'\n",
      "import * as Pad2psTheme from './pad2psTheme.js'\n"
-     "import { ZorinModules } from './modules/manager.js'\n"),
+     "import { ZorinModules } from './modules/manager.js'\n"
+     "import { Pad2psIconTheme } from './modules/iconTheme.js'\n"
+     "import { Pad2psNotificationFilter } from './modules/notificationFilter.js'\n"),
     ("let panelManager\nlet zorinMenu\nlet zorinDashDelayId = 0\n",
-     "let panelManager\nlet zorinMenu\nlet zorinModules\nlet zorinDashDelayId = 0\n"),
+     "let panelManager\nlet zorinMenu\nlet zorinModules\n"
+     "let pad2psIconTheme\nlet pad2psNotificationFilter\n"
+     "let zorinDashDelayId = 0\n"),
     # O schema dos Módulos Extras é um terceiro schema desta extensão, lido do
     # schemas/ dela (metadata.json declara um só).
     ("export const ZORIN_TILING_SHELL_UUID",
@@ -911,19 +920,33 @@ MODULES_EXT_PAIRS = [
      "      zorinModules = new ZorinModules(getModulesSettings(this))\n"
      "      zorinModules.enable()\n"
      "\n"
+     "      // Tema de ícones (Reversal) e silenciamento dos avisos de outros\n"
+     "      // menus/docks: valem para a sessão inteira, não são módulo da barra.\n"
+     "      const pad2psSettings = getModulesSettings(this)\n"
+     "      pad2psIconTheme = new Pad2psIconTheme(pad2psSettings)\n"
+     "      pad2psIconTheme.enable()\n"
+     "      pad2psNotificationFilter = new Pad2psNotificationFilter(pad2psSettings)\n"
+     "      pad2psNotificationFilter.enable()\n"
+     "\n"
      "      return GLib.SOURCE_REMOVE"),
     ("    zorinMenu?.disable()\n    zorinMenu = null\n",
      "    zorinMenu?.disable()\n"
      "    zorinMenu = null\n"
      "\n"
      "    zorinModules?.disable()\n"
-     "    zorinModules = null\n"),
+     "    zorinModules = null\n"
+     "\n"
+     "    pad2psNotificationFilter?.disable()\n"
+     "    pad2psNotificationFilter = null\n"
+     "    pad2psIconTheme?.disable()\n"
+     "    pad2psIconTheme = null\n"),
 ]
 
 MODULES_PREFS_PAIRS = [
     ("import * as Pos from './panelPositions.js'\n",
      "import * as Pos from './panelPositions.js'\n"
-     "import { buildModulesPage } from './modules/settingsPage.js'\n"),
+     "import { buildModulesPage } from './modules/settingsPage.js'\n"
+     "import { buildPad2psPage } from './modules/pad2psPage.js'\n"),
     ("""    window._pad2psAddPage(
       buildMenuPage(
         this.getSettings('org.gnome.shell.extensions.zorin-menu'),
@@ -938,6 +961,12 @@ MODULES_PREFS_PAIRS = [
 
     window._pad2psAddPage(
       buildModulesPage(
+        this.getSettings('org.gnome.shell.extensions.zorin-modules'),
+      ),
+    )
+
+    window._pad2psAddPage(
+      buildPad2psPage(
         this.getSettings('org.gnome.shell.extensions.zorin-modules'),
       ),
     )
@@ -968,6 +997,68 @@ MODULES_PANEL_PAIRS = [
         }
 """),
 ]
+
+# Ícones das categorias do menu: SVG do Pad2PS no lugar da arte do XDG.
+MENU_CATEGORY_ICONS = {
+    "menu/widgets/miscMenuItems.js": [
+        ("""import Clutter from 'gi://Clutter';
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+""",
+         """import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import GObject from 'gi://GObject';
+import St from 'gi://St';
+"""),
+        ("import * as Utils from '../utils.js';\n",
+         "import * as Utils from '../utils.js';\n"
+         "\n"
+         "/* ---- Pad2PS: ícones das categorias do menu de aplicativos ----\n"
+         " *\n"
+         " * Cada <Menu> do XDG tem um id (internet, office, graphics…) e um ícone\n"
+         " * próprio. Aqui o id vira a arte do Pad2PS que veio do projeto de logos\n"
+         " * (SVG colorido, na pasta category-icons/ desta extensão). Categoria sem\n"
+         " * arte — Educação, Jogos — continua com o ícone do sistema.\n"
+         " */\n"
+         "const CATEGORY_ICON_DIR = GLib.build_filenamev([\n"
+         "    GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]),\n"
+         "    '..', 'category-icons',\n"
+         "]);\n"
+         "const CATEGORY_ICONS = {\n"
+         "    accessories: 'acessorios',\n"
+         "    utilities: 'utilitarios',\n"
+         "    development: 'desenvolvimento',\n"
+         "    office: 'escritorio',\n"
+         "    graphics: 'graficos',\n"
+         "    internet: 'internet',\n"
+         "    multimedia: 'multimidia',\n"
+         "    system: 'ferramentas-de-sistema',\n"
+         "    other: 'outros',\n"
+         "};\n"
+         "\n"
+         "function pad2psCategoryIcon(menuId) {\n"
+         "    const name = CATEGORY_ICONS[menuId];\n"
+         "    if (!name) return null;\n"
+         "    return Gio.icon_new_for_string(`${CATEGORY_ICON_DIR}/${name}.svg`);\n"
+         "}\n"),
+        ("""        this._icon = new St.Icon({
+            gicon: this._category?.get_icon(),
+            style_class: 'popup-menu-icon',
+            icon_size: Constants.APP_LIST_ICON_SIZE
+        });
+""",
+         """        const categoryIcon = pad2psCategoryIcon(this._category?.get_menu_id());
+        this._icon = new St.Icon({
+            gicon: categoryIcon ?? this._category?.get_icon(),
+            style_class: categoryIcon
+                ? 'popup-menu-icon pad2ps-category-icon'
+                : 'popup-menu-icon',
+            icon_size: Constants.APP_LIST_ICON_SIZE
+        });
+"""),
+    ],
+}
 
 MENU_FILE_PAIRS = {
     "menu/widgets/menuButton.js": [
@@ -1405,6 +1496,12 @@ def main():
     copy_tree(MENU, OUT / "menu",
               skip=("metadata.json", "stylesheet.css", "locale"))
 
+    # Ícones das categorias do menu: SVG coloridos do Pad2PS (assets/categories).
+    category_target = OUT / "menu" / "category-icons"
+    category_target.mkdir()
+    for svg in sorted((ROOT / "assets" / "categories").glob("*.svg")):
+        shutil.copy2(svg, category_target / svg.name)
+
     # Módulos Extras: código próprio dentro de extension/modules/ (o schema e o
     # CSS ficam fora dessa pasta e entram nos lugares que a Shell carrega).
     copy_tree(MODULES, OUT / "modules", skip=("schemas", "stylesheet.css"))
@@ -1424,6 +1521,8 @@ def main():
     (OUT / "menu" / "pad2ps-logo.svg").write_text(PAD2PS_LOGO)
     (OUT / "pad2psTheme.js").write_text(PAD2PS_THEME)
     for name, pairs in MENU_FILE_PAIRS.items():
+        patch(OUT / name, pairs)
+    for name, pairs in MENU_CATEGORY_ICONS.items():
         patch(OUT / name, pairs)
 
     # CSS: a Shell carrega só o stylesheet.css da raiz da extensão.

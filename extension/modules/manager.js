@@ -27,6 +27,7 @@ import { MusicPlayerModule } from './musicPlayer.js'
 import { PomodoroModule } from './pomodoro.js'
 import { QrShortenerModule } from './qrShortener.js'
 import { RssReaderModule } from './rssReader.js'
+import { TaskManagerModule } from './taskManager.js'
 import { WeatherModule } from './weather.js'
 
 /* Ordem de exibição na barra (da esquerda para a direita dentro da caixa). */
@@ -41,6 +42,7 @@ const MODULE_CLASSES = [
   QrShortenerModule,
   AiAssistantModule,
   RssReaderModule,
+  TaskManagerModule,
 ]
 
 /* Caixas nativas da barra onde um módulo pode morar. */

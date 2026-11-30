@@ -1,4 +1,6 @@
 import Clutter from 'gi://Clutter';
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import GObject from 'gi://GObject';
 import St from 'gi://St';
 
@@ -8,6 +10,35 @@ import * as Util from 'resource:///org/gnome/shell/misc/util.js';
 import * as BaseMenuItem from './baseMenuItem.js';
 import * as Constants from '../constants.js';
 import * as Utils from '../utils.js';
+
+/* ---- Pad2PS: ícones das categorias do menu de aplicativos ----
+ *
+ * Cada <Menu> do XDG tem um id (internet, office, graphics…) e um ícone
+ * próprio. Aqui o id vira a arte do Pad2PS que veio do projeto de logos
+ * (SVG colorido, na pasta category-icons/ desta extensão). Categoria sem
+ * arte — Educação, Jogos — continua com o ícone do sistema.
+ */
+const CATEGORY_ICON_DIR = GLib.build_filenamev([
+    GLib.path_get_dirname(GLib.filename_from_uri(import.meta.url)[0]),
+    '..', 'category-icons',
+]);
+const CATEGORY_ICONS = {
+    accessories: 'acessorios',
+    utilities: 'utilitarios',
+    development: 'desenvolvimento',
+    office: 'escritorio',
+    graphics: 'graficos',
+    internet: 'internet',
+    multimedia: 'multimidia',
+    system: 'ferramentas-de-sistema',
+    other: 'outros',
+};
+
+function pad2psCategoryIcon(menuId) {
+    const name = CATEGORY_ICONS[menuId];
+    if (!name) return null;
+    return Gio.icon_new_for_string(`${CATEGORY_ICON_DIR}/${name}.svg`);
+}
 
 // Menu item to go back to category view
 export const BackMenuItem = GObject.registerClass({
@@ -98,9 +129,12 @@ export const CategoryMenuItem = GObject.registerClass({
         super._init();
         this._category = category;
         let name = this._category?.get_name();
+        const categoryIcon = pad2psCategoryIcon(this._category?.get_menu_id());
         this._icon = new St.Icon({
-            gicon: this._category?.get_icon(),
-            style_class: 'popup-menu-icon',
+            gicon: categoryIcon ?? this._category?.get_icon(),
+            style_class: categoryIcon
+                ? 'popup-menu-icon pad2ps-category-icon'
+                : 'popup-menu-icon',
             icon_size: Constants.APP_LIST_ICON_SIZE
         });
         this.add_child(this._icon);

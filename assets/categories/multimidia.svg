@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 448 448" role="img" aria-label="Multimídia">
+<defs>
+ <linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#c026d3"/><stop offset="1" stop-color="#ef4444"/></linearGradient>
+ <linearGradient id="white" x1="155" y1="128" x2="355" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1efff"/></linearGradient>
+ <linearGradient id="sub" x1="150" y1="140" x2="365" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity=".30"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+ <clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+ <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+ 
+<!-- media screen with play symbol and music note -->
+<rect x="123" y="145" width="266" height="220" rx="38" fill="#771963" opacity=".3" transform="translate(0 10)"/>
+<rect x="123" y="135" width="266" height="220" rx="38" fill="url(#white)"/>
+<path d="M161 135h190q38 0 38 38v14H123v-14q0-38 38-38z" fill="url(#sub)"/>
+<circle cx="160" cy="163" r="7" fill="#f472b6"/><circle cx="183" cy="163" r="7" fill="#fb7185"/><circle cx="206" cy="163" r="7" fill="#facc15"/>
+<path d="M222 210q0-14 15-6l88 49q14 8 0 16l-88 49q-15 8-15-7z" fill="#c026d3"/>
+<circle cx="345" cy="315" r="28" fill="#c026d3"/>
+<path d="M338 326v-25l19-4v21m-19 4c-7 0-10 4-10 9s4 7 8 6c6-1 9-5 9-10m12-12c-7 0-10 4-10 9s4 7 8 6c6-1 9-5 9-10" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+
+ <rect x="32" y="32" width="448" height="448" fill="url(#shine)"/>
+ <rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#ffffff" stroke-opacity=".20" stroke-width="3"/>
+</g></svg>

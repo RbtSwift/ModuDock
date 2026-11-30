@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 448 448" role="img" aria-label="Ferramentas de Sistema">
+<defs>
+ <linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#64748b"/><stop offset="1" stop-color="#334155"/></linearGradient>
+ <linearGradient id="white" x1="155" y1="128" x2="355" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1efff"/></linearGradient>
+ <linearGradient id="sub" x1="150" y1="140" x2="365" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity=".30"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+ <clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+ <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+ 
+<!-- system gear with a high-contrast central hub -->
+<path d="M223.9 157.1 L234.0 154.4 L233.9 131.9 L278.1 131.9 L278.0 154.4 L288.1 157.1 L288.1 157.1 L297.9 160.8 L311.1 142.7 L346.8 168.6 L333.6 186.7 L340.1 194.9 L340.1 194.9 L345.8 203.6 L367.2 196.7 L380.8 238.6 L359.5 245.6 L360.0 256.0 L360.0 256.0 L359.5 266.4 L380.8 273.4 L367.2 315.3 L345.8 308.4 L340.1 317.1 L340.1 317.1 L333.6 325.3 L346.8 343.4 L311.1 369.3 L297.9 351.2 L288.1 354.9 L288.1 354.9 L278.0 357.6 L278.1 380.1 L233.9 380.1 L234.0 357.6 L223.9 354.9 L223.9 354.9 L214.1 351.2 L200.9 369.3 L165.2 343.4 L178.4 325.3 L171.9 317.1 L171.9 317.1 L166.2 308.4 L144.8 315.3 L131.2 273.4 L152.5 266.4 L152.0 256.0 L152.0 256.0 L152.5 245.6 L131.2 238.6 L144.8 196.7 L166.2 203.6 L171.9 194.9 L171.9 194.9 L178.4 186.7 L165.2 168.6 L200.9 142.7 L214.1 160.8 L223.9 157.1 Z" fill="#172033" opacity=".3" transform="translate(0 10)"/>
+<path d="M223.9 157.1 L234.0 154.4 L233.9 131.9 L278.1 131.9 L278.0 154.4 L288.1 157.1 L288.1 157.1 L297.9 160.8 L311.1 142.7 L346.8 168.6 L333.6 186.7 L340.1 194.9 L340.1 194.9 L345.8 203.6 L367.2 196.7 L380.8 238.6 L359.5 245.6 L360.0 256.0 L360.0 256.0 L359.5 266.4 L380.8 273.4 L367.2 315.3 L345.8 308.4 L340.1 317.1 L340.1 317.1 L333.6 325.3 L346.8 343.4 L311.1 369.3 L297.9 351.2 L288.1 354.9 L288.1 354.9 L278.0 357.6 L278.1 380.1 L233.9 380.1 L234.0 357.6 L223.9 354.9 L223.9 354.9 L214.1 351.2 L200.9 369.3 L165.2 343.4 L178.4 325.3 L171.9 317.1 L171.9 317.1 L166.2 308.4 L144.8 315.3 L131.2 273.4 L152.5 266.4 L152.0 256.0 L152.0 256.0 L152.5 245.6 L131.2 238.6 L144.8 196.7 L166.2 203.6 L171.9 194.9 L171.9 194.9 L178.4 186.7 L165.2 168.6 L200.9 142.7 L214.1 160.8 L223.9 157.1 Z" fill="url(#white)" fill-rule="evenodd"/>
+<circle cx="256" cy="256" r="75" fill="url(#bg)"/>
+<circle cx="256" cy="256" r="55" fill="url(#sub)"/>
+<circle cx="256" cy="256" r="28" fill="url(#bg)"/>
+
+ <rect x="32" y="32" width="448" height="448" fill="url(#shine)"/>
+ <rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#ffffff" stroke-opacity=".20" stroke-width="3"/>
+</g></svg>

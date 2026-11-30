@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="32 32 448 448" role="img" aria-label="Escritório">
+<defs>
+ <linearGradient id="bg" x1="256" y1="32" x2="256" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#f59e0b"/><stop offset="1" stop-color="#fb7185"/></linearGradient>
+ <linearGradient id="white" x1="155" y1="128" x2="355" y2="390" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff"/><stop offset="1" stop-color="#f1efff"/></linearGradient>
+ <linearGradient id="sub" x1="150" y1="140" x2="365" y2="380" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".72"/><stop offset="1" stop-color="#ffffff" stop-opacity=".30"/></linearGradient>
+ <linearGradient id="shine" x1="0" y1="32" x2="0" y2="480" gradientUnits="userSpaceOnUse"><stop stop-color="#ffffff" stop-opacity=".17"/><stop offset=".42" stop-color="#ffffff" stop-opacity="0"/></linearGradient>
+ <clipPath id="tile"><rect x="32" y="32" width="448" height="448" rx="112"/></clipPath>
+</defs>
+<g clip-path="url(#tile)">
+ <rect x="32" y="32" width="448" height="448" rx="112" fill="url(#bg)"/>
+ 
+<!-- office document and writing pen -->
+<path d="M166 137h124l62 62v164q0 24-24 24H166q-24 0-24-24V161q0-24 24-24z" fill="#9a461b" opacity=".25" transform="translate(0 10)"/>
+<path d="M166 127h124l62 62v164q0 24-24 24H166q-24 0-24-24V151q0-24 24-24z" fill="url(#white)"/>
+<path d="M290 127v42q0 20 20 20h42" fill="url(#sub)"/>
+<path d="M187 232h119m-119 39h119m-119 39h83" stroke="#f59e0b" stroke-width="13" stroke-linecap="round"/>
+<g transform="rotate(37 334 306)"><rect x="316" y="244" width="38" height="138" rx="18" fill="#fb7185"/><path d="M316 354h38v31l-19 29-19-29z" fill="#fff"/><path d="M316 257q0-14 19-14t19 14v18h-38z" fill="#fff" fill-opacity=".5"/></g>
+
+ <rect x="32" y="32" width="448" height="448" fill="url(#shine)"/>
+ <rect x="33.5" y="33.5" width="445" height="445" rx="110.5" fill="none" stroke="#ffffff" stroke-opacity=".20" stroke-width="3"/>
+</g></svg>

@@ -32,8 +32,9 @@ o menu cair no painel padrão do GNOME).
 
 Os módulos do **Pad2PS Dock (Beta)** vêm junto: player de música (MPRIS),
 previsão do tempo, finanças, alertas de live, pomodoro, histórico da área de
-transferência, seletor de emojis, encurtador/QR, assistente de IA e leitor RSS.
-São **dez botões opcionais** na barra, todos **desligados por padrão**, ligados
+transferência, seletor de emojis, encurtador/QR, assistente de IA, leitor RSS e
+gerenciador de tarefas.
+São **onze botões opcionais** na barra, todos **desligados por padrão**, ligados
 em Preferências → **Módulos Extras**.
 
 | Onde | O quê |
@@ -48,6 +49,61 @@ relógio; o player de música tem também a chave de posição (`right`, `center
 `left`) e de monitor. Nada de cor fixa: os módulos usam os widgets nativos
 (`.panel-button`, `.system-status-icon`, `PopupMenu`), então seguem o tema
 claro/escuro e a cor de destaque do sistema. Os textos são em pt-BR.
+
+O **Gerenciador de Tarefas** (`taskmanager`) é o resumo do monitor do sistema
+na barra: CPU e memória em porcentagem, e um popover com o processador, a
+memória, o swap e os processos que mais consomem — ordenados por CPU, memória
+ou nome, com busca e botão **×** para encerrar (SIGTERM). Os números saem de
+`/proc` (`stat`, `meminfo`, `<pid>/stat`), sem libgtop, então funciona em
+qualquer distro com GNOME. O processo do próprio Shell nunca ganha o botão de
+encerrar.
+
+## Ícones e pastas (Reversal)
+
+O [Reversal](https://github.com/yeyushengfan258/Reversal-icon-theme) entra como
+tema opcional de ícones e pastas, com **as 12 versões de cor**: padrão
+(amarelo), preto, azul, marrom, ciano, verde, cinza, azul-claro, laranja, rosa,
+roxo e vermelho.
+
+```
+bash scripts/install-local.sh --icons      # baixa e monta as 12 versões
+```
+
+Os arquivos vão para `~/.local/share/icons/Reversal*` e **nada é aplicado**
+sozinho. A escolha fica em Preferências → **Pad2PS**: um interruptor ("Usar o
+Reversal") e a lista das 12 cores. Ao ligar, o tema entra na hora
+(`org.gnome.desktop.interface icon-theme`); ao desligar, volta o tema que estava
+em uso antes, guardado em `pad2ps-icons-previous`.
+
+O `install-reversal.sh` monta o tema base uma vez (58 MB de vetores) e as 11
+outras cores são symlinks para ele, cada uma com só as 25 pastas da sua cor
+(~1 MB por versão). Sem `--source`, o repositório é baixado uma vez para
+`~/.cache/pad2ps/reversal` e reaproveitado. Nada disso é obrigatório: sem o
+tema instalado, o interruptor simplesmente não muda nada.
+
+## Avisos de outros projetos
+
+ArcMenu, Dash to Panel, Dash to Dock e os docks Pad2PS anteriores avisam pela
+área de notificações mesmo quando não estão em uso. A página **Pad2PS** das
+preferências tem um interruptor (ligado por padrão) que descarta as
+notificações dessas fontes antes do banner e tira da lista as que já estavam
+lá, inclusive as que chegam com a extensão já ligada. Os nomes ficam numa lista
+editável (`ArcMenu`, `Dash to Panel`, `Dash to Dock`, `Ubuntu Dock`, `Pad2PS`,
+`Zorin Menu`, `Zorin Taskbar`, `Clipboard Indicator`, `Blur my Shell`,
+`Just Perfection`), comparados sem diferenciar maiúsculas e por trecho — por
+isso `Pad2PS` cobre todas as versões do dock.
+
+O filtro é aplicado em `MessageTray.Source.showNotification/addNotification` e
+é desfeito ao desabilitar a extensão: nenhum método da Shell fica alterado.
+
+## Categorias do menu de apps
+
+As 9 categorias do menu usam os ícones coloridos do projeto de logos do Pad2PS
+(`assets/categories/*.svg`, copiados para `extension/menu/category-icons/`):
+Acessórios, Desenvolvimento, Escritório, Ferramentas de Sistema, Gráficos,
+Internet, Multimídia, Utilitários e Outros. O mapeamento é por id de menu do
+XDG (`internet`, `office`, `graphics`, `multimedia`, `system`…); Educação e
+Jogos, que não têm arte, continuam com o ícone do sistema.
 
 Mais três chaves, para a barra e o menu ficarem como no Zorin:
 
@@ -85,6 +141,7 @@ Com o checkout no lugar, as próximas rodadas são só:
 | *(nada)* | barra + menu, nada mais |
 | `--appearance` | o acima + 16 temas, 17 temas de ícones, fontes Inter/JetBrains Mono, wallpapers, tema de sons e o app **Zorin Appearance** (para escolher tema e layout). Não aplica nada disso sozinho. |
 | `--full` | o desktop inteiro do Zorin: as demais extensões da ISO (o menu já vem dentro da barra) e os padrões de gsettings da sessão (tema, fontes, atalhos, wallpaper, Nautilus, mouse) |
+| `--icons` | instala também o tema **Reversal** (ícones e pastas) nas 12 cores, sem aplicar nenhuma — a escolha fica na página **Pad2PS** das preferências. Pode ser combinado com os modos acima. |
 | `--no-settings` | copia os arquivos e não escreve em gsettings |
 
 ## O que muda no sistema
@@ -166,7 +223,9 @@ zorin/fonts/        Inter, JetBrains Mono             (só com --appearance)
 zorin/wallpapers/   wallpapers do Zorin               (só com --appearance)
 zorin/sounds/       tema de sons                      (só com --appearance)
 zorin/locale/       traduções do app Aparência
-modules/            Módulos Extras (código do Pad2PS Dock Beta), com o schema
+assets/categories/  ícones das 9 categorias do menu (SVG colorido)
+modules/            Módulos Extras (código do Pad2PS Dock Beta), com o schema,
+                    mais iconTheme.js (Reversal) e notificationFilter.js
                     e o CSS deles
 scripts/            instalador, desinstalador, gsettings, extensões, checks
 ```
