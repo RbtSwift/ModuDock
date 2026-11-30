@@ -34,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 90,
-  "version-name": "5.2.0-zorin.20",
+  "version": 91,
+  "version-name": "5.2.0-zorin.21",
   "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
 }
 """

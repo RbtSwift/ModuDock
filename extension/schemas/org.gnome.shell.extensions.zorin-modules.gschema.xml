@@ -240,6 +240,14 @@
       <range min="1" max="60"/>
       <summary>Intervalo de checagem, em minutos</summary>
     </key>
+    <key type="b" name="live-hide-reruns">
+      <default>false</default>
+      <summary>Esconder reprises (canais repetindo uma live antiga)</summary>
+    </key>
+    <key type="b" name="live-notify-game-change">
+      <default>false</default>
+      <summary>Notificar quando um canal ao vivo trocar de jogo</summary>
+    </key>
 
     <!-- 8. QR Code e encurtador -->
     <key type="b" name="qr-enabled">

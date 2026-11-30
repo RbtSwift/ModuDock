@@ -1,33 +1,46 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 7: alertas de live (Twitch + YouTube).
+ * Pad2PS Dock (Beta) — Módulo 7: alertas de live (Twitch + YouTube + Kick).
  *
- * Twitch pela Helix API (Client ID + Client Secret, com token de aplicativo
- * gerado e renovado aqui), YouTube pelo Data API v3 e Kick pela API pública do
- * próprio site (sem chave). No popover, um botão lê o link copiado
- * (twitch.tv/canal, youtube.com/@handle, kick.com/canal) e cadastra o canal.
- * O ícone da barra fica neutro quando ninguém está ao vivo e acende com um
- * contador quando algum canal favorito entra. Lista no popover, separada em
- * "Ao Vivo Agora" e "Offline", com abertura no navegador padrão.
+ * A consulta segue a abordagem do Parasocial (corngoblin/Parasocial, GPL-3.0):
+ * Twitch em lotes de 100 logins por pedido, perfil (avatar e nome de exibição)
+ * vindo de /users, `type` para separar live de reprise, `started_at` para o
+ * tempo no ar e ordenação por audiência; Kick com o `created_at` sem fuso
+ * corrigido (a API devolve UTC sem o "Z"). Nenhuma linha do Parasocial foi
+ * copiada — daqui ele só inspirou quais endpoints e parâmetros usar.
+ *
+ * As credenciais continuam as mesmas chaves de sempre (`live-twitch-client-id`,
+ * `live-twitch-client-secret`, `live-twitch-token`, `live-youtube-key`), então
+ * nada precisa ser recadastrado. Twitch usa token de aplicativo renovado com o
+ * Client Secret; YouTube usa o Data API v3; Kick usa a API pública do site, sem
+ * chave.
  */
 
 import Clutter from 'gi://Clutter'
 import Gio from 'gi://Gio'
+import GLib from 'gi://GLib'
 import St from 'gi://St'
 
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 
-import { BaseModule, makeTextLabel,
+import { BaseModule, makeHeading, makeTextLabel,
   layout,
 } from './baseModule.js'
 import { formatError, http, queryString } from './httpClient.js'
 
-const TWITCH_STREAMS = 'https://api.twitch.tv/helix/streams'
+const TWITCH_API = 'https://api.twitch.tv/helix'
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
-const YOUTUBE_SEARCH = 'https://www.googleapis.com/youtube/v3/search'
-const YOUTUBE_CHANNELS = 'https://www.googleapis.com/youtube/v3/channels'
+const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3'
 const KICK_CHANNEL = 'https://kick.com/api/v2/channels'
 
+/** Logins por pedido na Helix: o limite da Twitch é 100 por chamada. */
+const TWITCH_BATCH = 100
+/** Avatar muda pouco; uma hora de cache evita baixar a cada verificação. */
+const AVATAR_TTL = 3600
+const AVATAR_SIZE = 24
+
 const PLATFORMS = ['twitch', 'youtube', 'kick']
+
+const PLATFORM_NAMES = { twitch: 'Twitch', youtube: 'YouTube', kick: 'Kick' }
 
 /* ------------------------------------------------------- links de canal */
 
@@ -98,6 +111,51 @@ export function parseChannelInput(text) {
   return null
 }
 
+/* -------------------------------------------------------------- formatos */
+
+/** Divide uma lista em blocos de `size` — o que a Helix aceita por pedido. */
+function chunk(items, size) {
+  const blocks = []
+  for (let index = 0; index < items.length; index += size)
+    blocks.push(items.slice(index, index + size))
+  return blocks
+}
+
+/** 1234 → "1,2 mil"; 1 240 000 → "1,2 mi". */
+function formatViewers(count) {
+  if (count === null || count === undefined) return null
+  const value = Number(count)
+  if (!Number.isFinite(value)) return null
+  if (value >= 1000000) return `${(value / 1000000).toFixed(1).replace('.', ',')} mi`
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1).replace('.', ',')} mil`
+  return String(value)
+}
+
+/** "2026-11-30T18:05:00Z" → "2h14" / "37min"; null quando não há data. */
+function formatUptime(startedAt) {
+  if (!startedAt) return null
+  const started = new Date(startedAt).getTime()
+  if (!Number.isFinite(started)) return null
+
+  const minutes = Math.max(0, Math.floor((Date.now() - started) / 60000))
+  if (minutes < 60) return `${minutes}min`
+
+  const hours = Math.floor(minutes / 60)
+  const rest = minutes % 60
+  return rest ? `${hours}h${String(rest).padStart(2, '0')}` : `${hours}h`
+}
+
+/**
+ * A Kick manda `created_at` em UTC sem indicar o fuso ("2026-11-30 18:05:00").
+ * Sem o "Z" o JavaScript leria como hora local e o tempo no ar sairia errado.
+ */
+function kickStartedAt(value) {
+  if (!value) return null
+  const text = String(value).trim()
+  if (/[zZ]$/.test(text) || /[+-]\d{2}:?\d{2}$/.test(text)) return text
+  return `${text.replace(' ', 'T')}Z`
+}
+
 export class LiveAlertsModule extends BaseModule {
   static get moduleId() {
     return 'live'
@@ -106,8 +164,11 @@ export class LiveAlertsModule extends BaseModule {
   enable() {
     this._live = []
     this._offline = []
-    this._knownLive = new Set()
+    this._knownLive = new Map()
+    this._checked = false
+    this._refreshing = false
     this._appToken = null
+    this._avatars = new Map()
 
     this._buildButton()
     this._buildMenu()
@@ -119,6 +180,12 @@ export class LiveAlertsModule extends BaseModule {
       () => this._restartTimer(),
       'changed::live-channels',
       () => this._restartTimer(),
+      'changed::live-hide-reruns',
+      () => this._refresh(),
+      'changed::live-notify',
+      () => this._render(),
+      'changed::live-notify-game-change',
+      () => this._render(),
       // Credencial nova = token novo: o guardado deixa de valer na hora.
       'changed::live-twitch-client-id',
       () => this._forgetToken(),
@@ -128,6 +195,25 @@ export class LiveAlertsModule extends BaseModule {
       () => this._forgetToken(),
       this,
     )
+
+    // Voltar a rede depois de dormir/suspender é o momento em que a primeira
+    // verificação costuma falhar; como no Parasocial, ela é refeita na hora.
+    this._network = Gio.NetworkMonitor.get_default()
+    this._network.connectObject(
+      'network-changed',
+      (_monitor, available) => {
+        if (available) this.runOnce(3000, () => this._refresh())
+      },
+      this,
+    )
+  }
+
+  destroy() {
+    this._network?.disconnectObject(this)
+    this._settings.disconnectObject(this)
+    this._avatars?.clear()
+    this._avatars = null
+    super.destroy()
   }
 
   _restartTimer() {
@@ -151,7 +237,7 @@ export class LiveAlertsModule extends BaseModule {
   }
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 380 })
+    const { menu, manager } = this.makeMenu(this._button, { width: 420 })
     this._menu = menu
     this._menuManager = manager
 
@@ -199,9 +285,24 @@ export class LiveAlertsModule extends BaseModule {
   }
 
   async _refresh() {
+    // Relógio, botão, menu e "voltar a rede" podem chamar ao mesmo tempo; duas
+    // consultas sobrepostas só duplicariam pedidos.
+    if (this._refreshing) return
+    this._refreshing = true
+
+    try {
+      await this._collect()
+    } finally {
+      this._refreshing = false
+    }
+  }
+
+  async _collect() {
     const channels = this._channels
     if (channels.length === 0) {
       this._renderStatus('Nenhum canal monitorado. Use "Colar link do canal" aqui ou preencha twitch:nome, youtube:@handle ou kick:nome nas preferências.', 'dialog-warning-symbolic')
+      this._live = []
+      this._offline = []
       this._render()
       return
     }
@@ -218,8 +319,6 @@ export class LiveAlertsModule extends BaseModule {
       const result = await this.attempt(() => this._fetchTwitch(twitch))
       if (result.ok) live.push(...result.value.live), offline.push(...result.value.offline)
       else errors.push(`Twitch: ${formatError(result.error)}`)
-    } else {
-      offline.push(...[])
     }
 
     if (youtube.length > 0) {
@@ -234,22 +333,67 @@ export class LiveAlertsModule extends BaseModule {
       else errors.push(`Kick: ${formatError(result.error)}`)
     }
 
-    this._live = live
+    const hideReruns = this._settings.get_boolean('live-hide-reruns')
+    const visibleLive = hideReruns ? live.filter((stream) => !stream.rerun) : live
+
+    // Quem está ao vivo primeiro e, dentro disso, quem tem mais gente assistindo
+    // — a mesma ordem padrão do Parasocial (COUNT).
+    visibleLive.sort((a, b) =>
+      (b.viewers ?? 0) - (a.viewers ?? 0) || a.channel.localeCompare(b.channel),
+    )
+
+    await this._loadAvatars(visibleLive)
+
+    this._live = visibleLive
     this._offline = offline
 
-    for (const stream of live) {
-      if (!this._knownLive.has(stream.id)) {
-        this._knownLive.add(stream.id)
-        if (this._settings.get_boolean('live-notify'))
-          this.notify(`${stream.channel} está ao vivo`, `${stream.title}${stream.game ? ` · ${stream.game}` : ''}`)
-      }
-    }
+    this._notifyChanges(visibleLive)
 
     this._renderStatus(
-      errors.length ? `Erro: ${errors.join(' · ')}` : `Verificado · ${new Date().toLocaleTimeString('pt-BR')}`,
+      errors.length
+        ? `Erro: ${errors.join(' · ')}`
+        : `Verificado · ${new Date().toLocaleTimeString('pt-BR')} · ${visibleLive.length} ao vivo`,
       errors.length ? 'dialog-error-symbolic' : null,
     )
     this._render()
+  }
+
+  /**
+   * Avisa só o que mudou desde a verificação anterior.
+   *
+   * A primeira consulta depois de ligar não notifica: com vários canais já ao
+   * vivo, o login virava uma saraivada de banners. É o mesmo `firstRun` do
+   * Parasocial.
+   */
+  _notifyChanges(live) {
+    const notifyLive = this._settings.get_boolean('live-notify')
+    const notifyGame = this._settings.get_boolean('live-notify-game-change')
+    const previous = this._knownLive
+    const current = new Map()
+
+    for (const stream of live) {
+      current.set(stream.id, stream.game)
+
+      if (!notifyLive || !this._checked) continue
+
+      const before = previous.get(stream.id)
+      if (before === undefined) {
+        this.notify(
+          `${stream.channel} está ao vivo`,
+          [stream.game, stream.title].filter(Boolean).join(' · '),
+          'camera-video-symbolic',
+        )
+      } else if (notifyGame && before !== stream.game) {
+        this.notify(
+          `${stream.channel} trocou de jogo`,
+          `${before} → ${stream.game}${stream.title ? ` · ${stream.title}` : ''}`,
+          'camera-video-symbolic',
+        )
+      }
+    }
+
+    this._knownLive = current
+    this._checked = true
   }
 
   /* -------------------------------------------------------------- twitch */
@@ -312,21 +456,32 @@ export class LiveAlertsModule extends BaseModule {
     return token
   }
 
-  async _fetchTwitch(channels) {
+  /**
+   * Um pedido à Helix que já cuida do token.
+   *
+   * `params` é uma lista de pares repetíveis (`user_login=a&user_login=b`),
+   * porque é assim que /streams e /users aceitam vários canais de uma vez.
+   */
+  async _twitchData(path, params) {
     const { clientId, secret } = this._twitchCredentials()
     if (!clientId) throw new Error('Configure o Client ID da Twitch nas preferências.')
 
-    const query = channels.map((channel) => `user_login=${encodeURIComponent(channel.name)}`).join('&')
-    const url = `${TWITCH_STREAMS}?${query}`
-    const request = async (token) =>
-      http.fetchJson(url, {
+    const query = params
+      .map(([name, value]) => `${name}=${encodeURIComponent(value)}`)
+      .join('&')
+    const url = `${TWITCH_API}${path}?${query}`
+
+    const request = async (token) => {
+      const page = await http.fetchJson(url, {
         headers: { 'Client-Id': clientId, Authorization: `Bearer ${token}` },
         ttl: 60,
       })
+      if (page?.error) throw new Error(page.message ?? page.error)
+      return page?.data ?? []
+    }
 
-    let data
     try {
-      data = await request(await this._twitchToken(clientId))
+      return await request(await this._twitchToken(clientId))
     } catch (error) {
       if (error?.status !== 401) throw error
 
@@ -338,31 +493,57 @@ export class LiveAlertsModule extends BaseModule {
         )
 
       this._appToken = null
-      data = await request(await this._twitchToken(clientId, { refresh: true }))
+      return request(await this._twitchToken(clientId, { refresh: true }))
+    }
+  }
+
+  async _fetchTwitch(channels) {
+    const logins = [...new Set(channels.map((channel) => channel.name.toLowerCase()))]
+    const batches = chunk(logins, TWITCH_BATCH)
+
+    const streams = []
+    for (const batch of batches) {
+      const page = await this._twitchData('/streams', batch.map((login) => ['user_login', login]))
+      streams.push(...page)
     }
 
-    const streams = data?.data ?? []
-    const live = streams.map((stream) => ({
-      id: `twitch:${stream.id}`,
-      platform: 'twitch',
-      channel: stream.user_name,
-      title: stream.title,
-      game: stream.game_name,
-      viewers: stream.viewer_count,
-      url: `https://twitch.tv/${stream.user_login}`,
-    }))
+    // O avatar e o nome de exibição vêm de /users; o /streams já traz o login.
+    const profiles = new Map()
+    for (const batch of batches) {
+      const page = await this._twitchData('/users', batch.map((login) => ['login', login]))
+      for (const user of page)
+        profiles.set(user.login?.toLowerCase(), user)
+    }
+
+    const live = streams.map((stream) => {
+      const profile = profiles.get(stream.user_login?.toLowerCase())
+      return {
+        id: `twitch:${stream.id}`,
+        platform: 'twitch',
+        channel: profile?.display_name || stream.user_name,
+        title: stream.title ?? '',
+        game: stream.game_name || PLATFORM_NAMES.twitch,
+        viewers: stream.viewer_count ?? null,
+        startedAt: stream.started_at ?? null,
+        rerun: !!stream.type && stream.type !== 'live',
+        avatar: profile?.profile_image_url ?? null,
+        url: `https://twitch.tv/${stream.user_login}`,
+      }
+    })
 
     const liveNames = new Set(streams.map((stream) => stream.user_login.toLowerCase()))
     const offline = channels
       .filter((channel) => !liveNames.has(channel.name.toLowerCase()))
       .map((channel) => ({
         platform: 'twitch',
-        channel: channel.name,
+        channel: profiles.get(channel.name.toLowerCase())?.display_name || channel.name,
         url: `https://twitch.tv/${channel.name}`,
       }))
 
     return { live, offline }
   }
+
+  /* ------------------------------------------------------------- youtube */
 
   async _fetchYouTube(channels) {
     const apiKey = this._settings.get_string('live-youtube-key')
@@ -376,21 +557,22 @@ export class LiveAlertsModule extends BaseModule {
       // Link /channel/UC… traz o id do canal, não o @handle.
       const byId = /^UC[\w-]{16,}$/.test(channel.name)
       const info = await http.fetchJson(
-        `${YOUTUBE_CHANNELS}${queryString(
+        `${YOUTUBE_API}/channels${queryString(
           byId
-            ? { part: 'id', id: channel.name, key: apiKey }
-            : { part: 'id', forHandle: handle, key: apiKey },
+            ? { part: 'id,snippet', id: channel.name, key: apiKey }
+            : { part: 'id,snippet', forHandle: handle, key: apiKey },
         )}`,
         { ttl: 3600 },
       )
       const channelId = info?.items?.[0]?.id
+      const channelAvatar = info?.items?.[0]?.snippet?.thumbnails?.default?.url ?? null
       if (!channelId) {
         offline.push({ platform: 'youtube', channel: handle, url: `https://youtube.com/${handle}` })
         continue
       }
 
       const search = await http.fetchJson(
-        `${YOUTUBE_SEARCH}${queryString({
+        `${YOUTUBE_API}/search${queryString({
           part: 'snippet',
           channelId,
           eventType: 'live',
@@ -402,23 +584,43 @@ export class LiveAlertsModule extends BaseModule {
       )
 
       const item = search?.items?.[0]
-      if (item?.id?.videoId) {
-        live.push({
-          id: `youtube:${item.id.videoId}`,
-          platform: 'youtube',
-          channel: item.snippet?.channelTitle ?? handle,
-          title: item.snippet?.title ?? '',
-          game: 'YouTube',
-          viewers: null,
-          url: `https://youtube.com/watch?v=${item.id.videoId}`,
-        })
-      } else {
+      if (!item?.id?.videoId) {
         offline.push({ platform: 'youtube', channel: handle, url: `https://youtube.com/${handle}` })
+        continue
       }
+
+      // O /videos completa o que o /search não dá: audiência e hora de início.
+      // Se falhar, a live continua listada com o que já veio da busca.
+      const details = await this.attempt(() =>
+        http.fetchJson(
+          `${YOUTUBE_API}/videos${queryString({
+            part: 'liveStreamingDetails',
+            id: item.id.videoId,
+            key: apiKey,
+          })}`,
+          { ttl: 120 },
+        ),
+      )
+      const streaming = details.ok ? details.value?.items?.[0]?.liveStreamingDetails : null
+
+      live.push({
+        id: `youtube:${item.id.videoId}`,
+        platform: 'youtube',
+        channel: item.snippet?.channelTitle ?? handle,
+        title: item.snippet?.title ?? '',
+        game: PLATFORM_NAMES.youtube,
+        viewers: streaming?.concurrentViewers ? Number(streaming.concurrentViewers) : null,
+        startedAt: streaming?.actualStartTime ?? null,
+        rerun: false,
+        avatar: channelAvatar,
+        url: `https://youtube.com/watch?v=${item.id.videoId}`,
+      })
     }
 
     return { live, offline }
   }
+
+  /* ---------------------------------------------------------------- kick */
 
   /**
    * Kick: a API pública do site devolve `livestream` com `is_live`, título,
@@ -435,7 +637,10 @@ export class LiveAlertsModule extends BaseModule {
       if (!slug) continue
 
       const data = await this.attempt(() =>
-        http.fetchJson(`${KICK_CHANNEL}/${encodeURIComponent(slug)}`, { ttl: 60 }),
+        http.fetchJson(`${KICK_CHANNEL}/${encodeURIComponent(slug)}`, {
+          headers: { Accept: 'application/json' },
+          ttl: 60,
+        }),
       )
 
       if (!data.ok) {
@@ -458,8 +663,11 @@ export class LiveAlertsModule extends BaseModule {
           platform: 'kick',
           channel: name,
           title: stream.session_title ?? '',
-          game: stream.categories?.[0]?.name ?? 'Kick',
+          game: stream.categories?.[0]?.name ?? PLATFORM_NAMES.kick,
           viewers: stream.viewer_count ?? null,
+          startedAt: kickStartedAt(stream.created_at),
+          rerun: false,
+          avatar: info?.user?.profile_pic ?? null,
           url,
         })
       } else {
@@ -474,6 +682,37 @@ export class LiveAlertsModule extends BaseModule {
     return { live, offline }
   }
 
+  /* ------------------------------------------------------------- avatares */
+
+  /** Baixa (uma vez por hora) os avatares das lives, em paralelo. */
+  async _loadAvatars(streams) {
+    if (!this._avatars) return
+
+    const urls = [...new Set(streams.map((stream) => stream.avatar).filter(Boolean))]
+      .filter((url) => !this._avatars.has(url))
+
+    await Promise.all(
+      urls.map(async (url) => {
+        const result = await this.attempt(() => http.fetchImage(url, AVATAR_TTL))
+        if (result.ok && this._avatars) this._avatars.set(url, result.value)
+      }),
+    )
+  }
+
+  /** Avatar redondo do canal ou, sem ele, o ícone da plataforma. */
+  _streamIcon(stream) {
+    const bytes = stream.avatar ? this._avatars?.get(stream.avatar) : null
+    if (bytes) {
+      return new St.Icon({
+        gicon: Gio.BytesIcon.new(new GLib.Bytes(bytes)),
+        icon_size: AVATAR_SIZE,
+        style_class: 'popup-menu-icon',
+        y_align: Clutter.ActorAlign.CENTER,
+      })
+    }
+    return this.makeIcon(this._platformIcon(stream.platform), { size: 20 })
+  }
+
   /* ------------------------------------------------------------- render */
 
   _platformIcon(platform) {
@@ -482,11 +721,26 @@ export class LiveAlertsModule extends BaseModule {
     return 'media-playback-start-symbolic'
   }
 
+  /** Linha secundária do item: jogo · espectadores · tempo no ar · reprise. */
+  _metaLine(stream) {
+    const parts = []
+    if (stream.game) parts.push(stream.game)
+
+    const viewers = formatViewers(stream.viewers)
+    if (viewers) parts.push(`${viewers} espectadores`)
+
+    const uptime = formatUptime(stream.startedAt)
+    if (uptime) parts.push(uptime)
+    if (stream.rerun) parts.push('reprise')
+
+    return parts.join(' · ')
+  }
+
   _render() {
     const count = this._live.length
     this._countLabel.text = count > 0 ? String(count) : ''
     this._countLabel.visible = count > 0
-    this._icon.icon_name = count > 0 ? 'camera-video-symbolic' : 'camera-video-symbolic'
+    this._icon.icon_name = 'camera-video-symbolic'
     this._button.opacity = count > 0 ? 255 : 190
 
     this._liveSection.removeAll()
@@ -502,14 +756,8 @@ export class LiveAlertsModule extends BaseModule {
       )
     }
 
-    for (const stream of this._live) {
-      const item = new PopupMenu.PopupImageMenuItem(
-        `${stream.channel} · ${stream.title}`,
-        this._platformIcon(stream.platform),
-      )
-      item.connect('activate', () => this._open(stream.url))
-      this._liveSection.addMenuItem(item)
-    }
+    for (const stream of this._live)
+      this._liveSection.addMenuItem(this._liveRow(stream))
 
     this._offlineSection.addMenuItem(new PopupMenu.PopupSeparatorMenuItem())
     this._offlineSection.addMenuItem(
@@ -521,13 +769,67 @@ export class LiveAlertsModule extends BaseModule {
         new PopupMenu.PopupMenuItem('Todos os canais estão ao vivo.', { reactive: false }),
       )
 
-    for (const channel of this._offline) {
-      const item = new PopupMenu.PopupImageMenuItem(channel.channel, 'media-record-symbolic')
-      item.connect('activate', () => this._open(channel.url))
-      this._offlineSection.addMenuItem(item)
-    }
+    for (const channel of this._offline)
+      this._offlineSection.addMenuItem(this._offlineRow(channel))
 
     this._renderChannels()
+  }
+
+  /**
+   * Item de quem está ao vivo, no formato do Parasocial: avatar, nome, jogo,
+   * audiência, tempo no ar e o título da live numa terceira linha.
+   */
+  _liveRow(stream) {
+    const item = new PopupMenu.PopupBaseMenuItem()
+
+    const box = layout({ spacing: 10, x_expand: true })
+    box.add_child(this._streamIcon(stream))
+
+    const text = layout({ vertical: true, spacing: 2, x_expand: true })
+
+    const header = layout({ spacing: 8, x_expand: true })
+    header.add_child(makeHeading(stream.channel))
+
+    const live = makeTextLabel({ text: 'AO VIVO', dim: true })
+    live.set_style('font-size: 9px; letter-spacing: 1px;')
+    header.add_child(live)
+    text.add_child(header)
+
+    const meta = this._metaLine(stream)
+    if (meta) {
+      const metaLabel = makeTextLabel({ text: meta, dim: true, ellipsize: true })
+      metaLabel.set_style('max-width: 300px;')
+      text.add_child(metaLabel)
+    }
+
+    if (stream.title) {
+      const title = makeTextLabel({ text: stream.title, dim: true, ellipsize: true })
+      title.set_style('max-width: 300px;')
+      text.add_child(title)
+    }
+
+    box.add_child(text)
+    item.add_child(box)
+    item.connect('activate', () => this._open(stream.url))
+    return item
+  }
+
+  _offlineRow(channel) {
+    const item = new PopupMenu.PopupBaseMenuItem()
+
+    const box = layout({ spacing: 10, x_expand: true })
+    box.add_child(this.makeIcon(this._platformIcon(channel.platform), { size: 20 }))
+
+    const text = layout({ vertical: true, spacing: 2, x_expand: true })
+    text.add_child(makeTextLabel({ text: channel.channel }))
+    text.add_child(
+      makeTextLabel({ text: `${PLATFORM_NAMES[channel.platform]} · offline`, dim: true }),
+    )
+
+    box.add_child(text)
+    item.add_child(box)
+    item.connect('activate', () => this._open(channel.url))
+    return item
   }
 
   /**

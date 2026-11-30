@@ -103,9 +103,11 @@ const MODULES = [
       { type: 'password', key: 'live-youtube-key', title: 'YouTube — API Key' },
       { type: 'list', key: 'live-channels', title: 'Canais', subtitle: 'Um por linha: twitch:nome, youtube:@handle ou kick:nome — ou use "Colar link do canal" no popover' },
       { type: 'switch', key: 'live-notify', title: 'Notificar quando entrar ao vivo' },
+      { type: 'switch', key: 'live-notify-game-change', title: 'Notificar quando trocar de jogo' },
+      { type: 'switch', key: 'live-hide-reruns', title: 'Esconder reprises', subtitle: 'Canais repetindo uma live antiga (só a Twitch informa isso)' },
       { type: 'spin', key: 'live-refresh-minutes', title: 'Verificar a cada', subtitle: 'Minutos', min: 1, max: 60 },
     ],
-    extraNote: 'Twitch e YouTube pedem credencial; a Kick usa a API pública do próprio site (kick.com/api/v2), então basta o nome do canal. O botão "Colar link do canal" aceita twitch.tv/canal, youtube.com/@handle, youtube.com/channel/UC… e kick.com/canal. A Helix API da Twitch só responde com token: com o Client Secret o módulo pede um token de aplicativo ao id.twitch.tv e o renova quando vence, então não é preciso colar token à mão. O token colado no campo acima é usado apenas quando não há Client Secret.',
+    extraNote: 'A consulta segue o Parasocial: a Twitch vai em lotes de 100 canais por pedido, com avatar, nome de exibição, audiência e tempo no ar; a Kick tem o horário de início corrigido (a API manda UTC sem fuso); quem está ao vivo aparece ordenado por audiência. Twitch e YouTube pedem credencial; a Kick usa a API pública do próprio site (kick.com/api/v2), então basta o nome do canal. O botão "Colar link do canal" aceita twitch.tv/canal, youtube.com/@handle, youtube.com/channel/UC… e kick.com/canal. A Helix API da Twitch só responde com token: com o Client Secret o módulo pede um token de aplicativo ao id.twitch.tv e o renova quando vence, então não é preciso colar token à mão. O token colado no campo acima é usado apenas quando não há Client Secret.',
   },
   {
     id: 'qr',
