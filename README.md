@@ -76,10 +76,18 @@ Reversal") e a lista das 12 cores. Ao ligar, o tema entra na hora
 em uso antes, guardado em `pad2ps-icons-previous`.
 
 O `install-reversal.sh` monta o tema base uma vez (58 MB de vetores) e as 11
-outras cores são symlinks para ele, cada uma com só as 25 pastas da sua cor
-(~1 MB por versão). Sem `--source`, o repositório é baixado uma vez para
-`~/.cache/pad2ps/reversal` e reaproveitado. Nada disso é obrigatório: sem o
-tema instalado, o interruptor simplesmente não muda nada.
+outras cores são symlinks para ele, cada uma com a pasta `places` copiada de
+verdade e recoloreada (~3 MB por versão). Sem `--source`, o repositório é
+baixado uma vez para `~/.cache/pad2ps/reversal` e reaproveitado. Nada disso é
+obrigatório: sem o tema instalado, o interruptor simplesmente não muda nada.
+
+A cópia real é necessária porque o Reversal só traz 25 pastas prontas por cor em
+`colors/color-X`; as outras 55 artes (`folder-git`, `folder-development`,
+`folder-library`, a lixeira) e os aliases existem só no amarelo do tema base.
+Antes, essas ficavam apontando para o amarelo e o Nautilus mostrava pastas de
+duas cores na mesma janela. `scripts/recolor-reversal-places.py` lê a paleta da
+cor em `colors/color-X/folder.svg` e a aplica nas três cores de pasta do tema
+base, em todos os tamanhos (scalable, 16, 22, 24 e symbolic).
 
 ## Avisos de outros projetos
 

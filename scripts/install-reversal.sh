@@ -13,9 +13,9 @@
 # (chave pad2ps-icons-enabled/pad2ps-icons-variant). Nada é escrito fora de
 # $XDG_DATA_HOME e do cache do usuário.
 #
-# O repositório traz só os vetores (57 MB). O theme base é montado uma vez e as
-# outras 11 versões são symlinks para ele, com apenas as pastas (places) da cor
-# escolhida copiadas — assim 12 temas ocupam o espaço de um.
+# O repositório traz só os vetores (57 MB). O tema base é montado uma vez e as
+# outras 11 versões são symlinks para ele, com a pasta places copiada de verdade
+# e recoloreada (só places muda entre as versões; ~2 MB por tema).
 #
 # Uso:
 #   bash scripts/install-reversal.sh                 # as 12 versões
@@ -80,7 +80,7 @@ done
 
 [[ ${#VARIANTS[@]} -gt 0 ]] || VARIANTS=("${ALL_VARIANTS[@]}")
 
-for tool in tar; do
+for tool in tar python3; do
     command -v "$tool" >/dev/null 2>&1 || {
         echo "$tool não encontrado." >&2
         exit 1
@@ -175,15 +175,21 @@ build_base() {
     fi
 }
 
-# Versão de cor: o tema base é reaproveitado por symlink e só places/scalable
-# recebe os 25 SVGs da cor (pastas de documentos, músicas, imagens…).
+# Versão de cor: o resto do tema é reaproveitado por symlink, mas a pasta
+# places é uma cópia real — cada versão tem as suas pastas na cor certa.
+#
+# A cópia real é obrigatória porque o repositório do Reversal só traz 25 pastas
+# em colors/color-X (folder.svg, folder-documents.svg, folder-images.svg…).
+# Antes, tudo o que não estava nessa lista (folder-git, folder-development,
+# folder-library, a lixeira e os aliases default-folder-*) ficava apontando para
+# o amarelo do tema base: o Nautilus mostrava pastas rosas e amarelas juntas.
 build_variant() {
     local variant="$1"
     local dir="$ICON_DIR/Reversal-$variant"
 
     echo "   Reversal-$variant"
     rm -rf "$dir"
-    mkdir -p "$dir/places/scalable"
+    mkdir -p "$dir/places"
 
     sed "s/^Name=Reversal$/Name=Reversal ($variant)/" \
         "$ICON_DIR/Reversal/index.theme" > "$dir/index.theme"
@@ -194,24 +200,26 @@ build_variant() {
         ln -s "../Reversal/$sub" "$dir/$sub@2x"
     done
 
-    for size in 16 22 24 symbolic; do
-        ln -s "../../Reversal/places/$size" "$dir/places/$size"
-    done
+    # cp -a preserva os aliases (default-folder-*.svg -> folder-*.svg), que
+    # continuam apontando para dentro da própria versão.
+    cp -a "$ICON_DIR/Reversal/places/." "$dir/places/"
 
     ln -s "places" "$dir/places@2x"
 
-    local file
-    for file in "$ICON_DIR/Reversal/places/scalable"/*; do
-        ln -s "../../../Reversal/places/scalable/$(basename "$file")" \
-              "$dir/places/scalable/$(basename "$file")"
-    done
-
     if [[ -d "$SOURCE/colors/color-$variant" ]]; then
-        # cp atrás do symlink escreveria no tema base: remove o link antes.
+        local file
+        # As 25 artes oficiais da cor entram por cima das amarelas.
         for file in "$SOURCE/colors/color-$variant"/*.svg; do
             rm -f "$dir/places/scalable/$(basename "$file")"
             cp "$file" "$dir/places/scalable/"
         done
+
+        # As demais artes de pasta só existem no amarelo: recolore todas com a
+        # paleta da versão, em todos os tamanhos.
+        python3 "$ROOT/scripts/recolor-reversal-places.py" \
+            --color-dir "$SOURCE/colors/color-$variant" \
+            "$dir/places/scalable" "$dir/places/16" "$dir/places/22" \
+            "$dir/places/24" "$dir/places/symbolic"
     else
         warn "sem colors/color-$variant — Reversal-$variant fica igual ao padrão"
     fi
