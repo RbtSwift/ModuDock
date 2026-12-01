@@ -859,10 +859,11 @@ export function buildConnectPage(settings) {
   const connectGroup = new Adw.PreferencesGroup({
     title: _('Módulos do Connect'),
     description: _(
-      'Os módulos das Fases 1 e 2 da aba Connect. Eles não têm botão na barra: ' +
-      'aparecem no popover do Celular, com as mesmas chaves daqui. Os que ' +
-      'dependem do app ModuDock no celular ficam bloqueados sem um aparelho ' +
-      'conectado.',
+      'Cada recurso do Connect é um módulo da barra, com botão e popover ' +
+      'próprios: ao ligar o interruptor ele aparece junto dos indicadores (ou ' +
+      'onde você escolher em Posição na barra), e desligado não ocupa espaço. ' +
+      'Sete deles ficam bloqueados enquanto nenhum celular estiver conectado — ' +
+      'o aviso de pareamento continua no botão fixo do Celular.',
     ),
   })
   page.add(connectGroup)
@@ -1446,6 +1447,24 @@ export function buildConnectPage(settings) {
     'O espelhamento usa a sessão autenticada do pareamento e o ADB por Wi‑Fi ' +
     'anunciado pelo celular; sem scrcpy/adb o módulo avisa o que falta em vez de falhar em silêncio.',
   ))
+
+  /*
+   * Posição e monitor: as mesmas duas linhas de todos os módulos, geradas a
+   * partir do id. Os oito recursos do Connect deixaram de ser seções do
+   * popover do Celular e passaram a ser módulos da barra.
+   */
+  for (const [expander, id] of [
+    [filesExpander, 'connect-files'],
+    [browserExpander, 'connect-browser'],
+    [clipExpander, 'connect-clipboard'],
+    [notifyExpander, 'connect-notify'],
+    [mediaExpander, 'connect-media'],
+    [callsExpander, 'connect-calls'],
+    [storageExpander, 'connect-storage'],
+    [screenExpander, 'connect-screen'],
+  ]) {
+    for (const row of placementRows(id)) expander.add_row(buildRow(settings, row))
+  }
 
   const host = new Adw.PreferencesGroup({ title: _('Este computador') })
   host.add(buildRow(settings, {

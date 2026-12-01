@@ -24,6 +24,14 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js'
 import { AiAssistantModule } from './aiAssistant.js'
 import { BrowserShareService } from './browserShare.js'
 import { ClipboardModule } from './clipboard.js'
+import { ConnectBrowserModule } from './connectBrowser.js'
+import { ConnectCallsModule } from './connectCalls.js'
+import { ConnectClipboardModule } from './connectClipboard.js'
+import { ConnectFilesModule } from './connectFiles.js'
+import { ConnectMediaModule } from './connectMedia.js'
+import { ConnectNotifyModule } from './connectNotify.js'
+import { ConnectScreenModule } from './connectScreen.js'
+import { ConnectStorageModule } from './connectStorage.js'
 import { ColorPickerModule } from './colorPicker.js'
 import { CommandLauncherModule } from './commandLauncher.js'
 import { EmojiPickerModule } from './emojiPicker.js'
@@ -34,6 +42,7 @@ import { NetMonitorModule } from './netMonitor.js'
 import { PhoneCallsService } from './phoneCalls.js'
 import { PhoneClipboardService } from './phoneClipboard.js'
 import { PhoneFilesService } from './phoneFiles.js'
+import { resolveMonitorTargets } from './monitorTargets.js'
 import { PhoneLinkModule } from './phoneLink.js'
 import { getPhoneLinkCore, resetPhoneLinkCore } from './phoneLinkCore.js'
 import { MprisAdapter, PhoneMediaControlService, SystemVolume } from './phoneMediaControl.js'
@@ -50,7 +59,12 @@ import { WeatherModule } from './weather.js'
 /*
  * Botões fixos: não são módulos de Preferências e não têm interruptor. O
  * Celular mora junto dos indicadores do sistema (rede, Wi‑Fi, energia), como
- * o Wi‑Fi e o Bluetooth do próprio Shell, e por isso entra sempre.
+ * o Wi‑Fi e o Bluetooth do próprio Shell, e por isso entra sempre — em todos
+ * os monitores (`allMonitors`).
+ *
+ * Os oito recursos da aba Connect NÃO ficam aqui: são módulos opcionais, com
+ * interruptor, posição e monitor próprios, e só aparecem na barra quando o
+ * usuário liga cada um em Preferências → Connect.
  */
 const FIXED_MODULES = [PhoneLinkModule]
 
@@ -70,6 +84,15 @@ const MODULE_CLASSES = [
   NetMonitorModule,
   CommandLauncherModule,
   ColorPickerModule,
+  // Aba Connect: opcionais, desligados por padrão, com popover próprio.
+  ConnectFilesModule,
+  ConnectBrowserModule,
+  ConnectClipboardModule,
+  ConnectNotifyModule,
+  ConnectMediaModule,
+  ConnectCallsModule,
+  ConnectStorageModule,
+  ConnectScreenModule,
 ]
 
 /* Caixas nativas da barra onde um módulo pode morar. */
@@ -235,22 +258,6 @@ export class ZorinModules {
       return
     }
 
-    // Interruptores da página Connect (serviços, não botões da barra).
-    if (
-      key === 'connect-files-enabled' ||
-      key === 'connect-browser-enabled' ||
-      key === 'connect-clipboard-enabled' ||
-      key === 'connect-notify-enabled' ||
-      key === 'connect-media-enabled' ||
-      key === 'connect-calls-enabled' ||
-      key === 'connect-storage-enabled' ||
-      key === 'connect-screen-enabled'
-    ) {
-      this._syncConnectServices()
-      this._syncPhoneGate()
-      return
-    }
-
     if (key.endsWith('-monitor')) {
       const moduleId = key.slice(0, -'-monitor'.length)
       const moduleClass = MODULE_CLASSES.find(
@@ -274,6 +281,14 @@ export class ZorinModules {
     const moduleClass = MODULE_CLASSES.find(
       (candidate) => candidate.moduleId === moduleId,
     )
+
+    // Os oito recursos do Connect têm módulo e serviço com a mesma chave: o
+    // serviço sobe antes do módulo para o popover já nascer com o estado certo.
+    if (moduleId.startsWith('connect-')) {
+      this._syncConnectServices()
+      this._syncPhoneGate()
+    }
+
     if (!moduleClass) return
 
     if (this._settings.get_boolean(key)) this._enableModule(moduleClass)
@@ -558,17 +573,26 @@ export class ZorinModules {
    * no primeiro. Com -1, em todos; com 0, 1, 2…, no monitor correspondente.
    */
   _monitorTargets(moduleClass) {
-    const entries = this._panelEntries()
-    if (!entries.length) return []
-
     const key = `${moduleClass.moduleId}-monitor`
-    if (!this._settings.settings_schema?.has_key(key)) return entries.slice(0, 1)
+    const hasKey = Boolean(this._settings.settings_schema?.has_key(key))
 
-    const choice = this._settings.get_int(key)
-    if (choice < 0) return entries
+    // Schema antigo (extensão instalada sem make build): sem a chave, o módulo
+    // fica só no primeiro monitor — e get_int() de chave inexistente derrubaria
+    // o enable inteiro.
+    let choice = 0
+    if (hasKey) {
+      try {
+        choice = this._settings.get_int(key)
+      } catch {
+        choice = 0
+      }
+    }
 
-    const match = entries.filter((entry) => entry.index === choice)
-    return match.length ? match : entries.slice(0, 1)
+    return resolveMonitorTargets(this._panelEntries(), {
+      allMonitors: Boolean(moduleClass.allMonitors),
+      hasKey,
+      choice,
+    })
   }
 
   /**

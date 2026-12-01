@@ -98,9 +98,12 @@ principal onde clique e arraste medem a distância em pixels.
 
 O **Celular** é a Etapa 1 da sincronização com o celular, inteira na rede local
 — sem nuvem, sem conta e sem servidor externo. Não é um módulo de Preferências:
-o botão fica **fixo na barra**, encostado nos indicadores de rede, Wi‑Fi e
-energia (o mesmo lugar do Wi‑Fi e do Bluetooth do Shell), e as opções dele ficam
-em Preferências → **Connect**. É uma pílula nativa (`:checked` do tema quando
+o botão fica **fixo na barra, em todos os monitores**, no começo da caixa da
+direita, encostado nos indicadores de rede, Wi‑Fi e energia (o mesmo lugar do
+Wi‑Fi e do Bluetooth do Shell), e as opções dele ficam em Preferências →
+**Connect**. Cada monitor ganha a sua instância — criada e removida junto com a
+dock quando um monitor entra ou sai —, e todas espelham o mesmo estado
+(`:checked`, nome e bateria) do núcleo compartilhado. É uma pílula nativa (`:checked` do tema quando
 conectado, ícone apagado quando não) e o popover segue o desenho do Quick
 Settings: nome, tipo, bateria e endereço do
 aparelho conectado; a lista de celulares pareados e dos que apareceram na rede,
@@ -129,12 +132,13 @@ Por baixo, `modules/phoneLinkCore.js` é o núcleo (só Gio/GLib/Soup, testável
   `modudock.event`. Fica em `global.modudockPhone` e `global.modudockPhoneBus`.
 
 A página **Connect** é a casa dos módulos de celular (sem interruptor para o
-botão fixo). Os módulos que só fazem sentido com o aparelho declaram
+botão fixo) e dos **oito recursos** da sincronização. Cada recurso é um módulo
+opcional da barra, com botão e popover próprios, interruptor individual,
+posição na barra e escolha de monitores — desligado, ele não ocupa espaço. Os
+que só fazem sentido com o aparelho declaram
 `static get requiresPhone() { return true }`: o gerenciador os deixa apagados e
 sem clique, com o aviso "conecte um celular", e os libera sozinhos no
-`device.connected`. Os recursos ainda por fazer (notificações, área de
-transferência compartilhada e espelhamento) continuam anunciados no popover
-como bloqueados.
+`device.connected`.
 
 As portas podem ser trocadas em Preferências → **Connect** (`53319`/`53320` por
 padrão, para conviver com o LocalSend na `53317`); o nome deste computador na
@@ -143,9 +147,13 @@ com a ressalva óbvia de que o firewall precisa liberar as duas portas.
 
 ## Módulos do Connect (Fases 1 a 4)
 
-Os dois primeiros módulos da aba Connect não têm botão na barra: eles moram no
-popover do Celular e em Preferências → **Connect**, cada um com o seu
-interruptor. A arquitetura segue a do LocalSend (oferta com os metadados,
+Cada um dos oito recursos da aba Connect é um **módulo normal da barra**
+(`modules/connectModule.js` é a base comum): interruptor individual em
+Preferências → **Connect**, botão próprio junto dos indicadores e popover
+próprio com o que aquele recurso faz — nada disso mora no popover do Celular,
+que só trata da conexão. Todos começam desligados, aceitam posição na barra e
+escolha de monitores (como os demais módulos) e os sete que dependem do
+aparelho ficam bloqueados sem celular conectado. A arquitetura segue a do LocalSend (oferta com os metadados,
 conteúdo cru, descoberta na rede local) e a do Sefirah (nada entra sem a chave
 do pareamento), mas o protocolo é próprio do ModuDock — feito para o app
 Android do ModuDock, que ainda vem.

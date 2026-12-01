@@ -837,5 +837,124 @@
       <default>''</default>
       <summary>Pedido das Preferências ao espelhamento: start ou stop (a extensão executa e esvazia)</summary>
     </key>
+    <key type="s" name="connect-files-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo do Connect aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="connect-files-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo do Connect aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+
+    <key type="s" name="connect-browser-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo do Connect aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="connect-browser-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo do Connect aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+
+    <key type="s" name="connect-clipboard-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo do Connect aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="connect-clipboard-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo do Connect aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+
+    <key type="s" name="connect-notify-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo do Connect aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="connect-notify-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo do Connect aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+
+    <key type="s" name="connect-media-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo do Connect aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="connect-media-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo do Connect aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+
+    <key type="s" name="connect-calls-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo do Connect aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="connect-calls-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo do Connect aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+
+    <key type="s" name="connect-storage-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo do Connect aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="connect-storage-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo do Connect aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+
+    <key type="s" name="connect-screen-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo do Connect aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="connect-screen-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo do Connect aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
   </schema>
 </schemalist>
