@@ -777,6 +777,31 @@ function folderChooserRow(settings) {
   return row
 }
 
+/** Linha só com texto explicativo, no estilo das notas dos módulos. */
+function dimNote(text) {
+  const row = new Adw.ActionRow({ title: _(text) })
+  row.add_css_class('dim-label')
+  row.set_activatable(false)
+  return row
+}
+
+/** Linha com o valor atual de uma chave escrita pela extensão. */
+function mirroredRow(settings, { title, subtitle = '', key, width = 40 }) {
+  const row = actionRow(title, subtitle)
+
+  const label = new Gtk.Label({ xalign: 1 })
+  label.add_css_class('dim-label')
+  label.set_ellipsize(Pango.EllipsizeMode.END)
+  label.set_max_width_chars(width)
+
+  const sync = () => label.set_label(safeString(settings, key, '') || _('nada ainda'))
+  settings.connect(`changed::${key}`, sync)
+  sync()
+
+  row.add_suffix(label)
+  return row
+}
+
 /* Linha com o estado do celular, escrito pela extensão em `phone-connected`. */
 function phoneStatusRow(settings) {
   const row = actionRow(
@@ -1231,6 +1256,196 @@ export function buildConnectPage(settings) {
   notifyNote.add_css_class('dim-label')
   notifyNote.set_activatable(false)
   notifyExpander.add_row(notifyNote)
+
+  /* --- Módulo 5: mídia e volume --- */
+  const mediaExpander = new Adw.ExpanderRow({
+    title: _('Mídia e Volume'),
+    subtitle: _('O celular comanda o player do PC (MPRIS) e o volume do sistema; aqui você comanda o player do celular'),
+    icon_name: 'media-playback-start-symbolic',
+    show_enable_switch: true,
+  })
+  settings.bind('connect-media-enabled', mediaExpander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
+  connectGroup.add(mediaExpander)
+
+  mediaExpander.add_row(phoneStatusRow(settings))
+  mediaExpander.add_row(buildRow(settings, {
+    type: 'switch',
+    key: 'connect-media-control-volume',
+    title: 'Volume do PC pelo celular',
+    subtitle: 'Usa pactl (PipeWire/PulseAudio) e cai para wpctl quando o pactl não existe',
+  }))
+  mediaExpander.add_row(dimNote(
+    'O mesmo protocolo serve nos dois sentidos (modudock.media.* e ' +
+    'modudock.volume.*): quem recebe comando executa no próprio player.',
+  ))
+
+  /* --- Módulo 6: chamadas e Localizar Celular --- */
+  const callsExpander = new Adw.ExpanderRow({
+    title: _('Chamadas e Localizar Celular'),
+    subtitle: _('Aviso de chamada no GNOME com silenciar/recusar/atender e toque para achar o aparelho'),
+    icon_name: 'phone-symbolic',
+    show_enable_switch: true,
+  })
+  settings.bind('connect-calls-enabled', callsExpander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
+  connectGroup.add(callsExpander)
+
+  callsExpander.add_row(phoneStatusRow(settings))
+  callsExpander.add_row(buildRow(settings, {
+    type: 'switch',
+    key: 'connect-calls-pause-media',
+    title: 'Pausar a mídia do PC na chamada',
+    subtitle: 'Enquanto a chamada toca ou está ativa',
+  }))
+  callsExpander.add_row(buildRow(settings, {
+    type: 'switch',
+    key: 'connect-calls-resume-media',
+    title: 'Retomar a mídia ao encerrar',
+    subtitle: 'Só retoma o que este módulo pausou; o que já estava pausado fica pausado',
+  }))
+  callsExpander.add_row(mirroredRow(settings, {
+    title: 'Chamada atual',
+    key: 'connect-call-state',
+  }))
+
+  const ringRow = actionRow(
+    'Localizar Celular',
+    'Faz o aparelho tocar no volume máximo, mesmo no modo silencioso',
+  )
+  {
+    const state = new Gtk.Label({ xalign: 1 })
+    state.add_css_class('dim-label')
+
+    const sync = () => state.set_label(
+      safeBoolean(settings, 'connect-ring-active', false) ? _('tocando') : '',
+    )
+    settings.connect('changed::connect-ring-active', sync)
+    sync()
+
+    const button = new Gtk.Button({ label: _('Tocar agora'), valign: Gtk.Align.CENTER })
+    button.connect('clicked', () => {
+      settings.set_int('connect-ring-request', safeInt(settings, 'connect-ring-request', 0) + 1)
+    })
+
+    ringRow.add_suffix(state)
+    ringRow.add_suffix(button)
+  }
+  callsExpander.add_row(ringRow)
+  callsExpander.add_row(dimNote(
+    'O aviso de chamada tem as ações Silenciar, Recusar e Atender: quem executa é ' +
+    'sempre o celular (modudock.call.mute/reject/answer).',
+  ))
+
+  /* --- Módulo 7: armazenamento do celular no Nautilus --- */
+  const storageExpander = new Adw.ExpanderRow({
+    title: _('Armazenamento do Celular'),
+    subtitle: _('Monta a memória do aparelho no gerenciador de arquivos (SFTP/WebDAV local via GVfs)'),
+    icon_name: 'folder-remote-symbolic',
+    show_enable_switch: true,
+  })
+  settings.bind('connect-storage-enabled', storageExpander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
+  connectGroup.add(storageExpander)
+
+  storageExpander.add_row(phoneStatusRow(settings))
+  storageExpander.add_row(buildRow(settings, {
+    type: 'switch',
+    key: 'connect-storage-auto-mount',
+    title: 'Montar ao conectar',
+    subtitle: 'Assim que o celular manda o endereço, o GVfs monta sozinho',
+  }))
+  storageExpander.add_row(mirroredRow(settings, {
+    title: 'Estado',
+    key: 'connect-storage-status',
+  }))
+
+  const storageRow = actionRow(
+    'Montar e abrir',
+    'O endereço vem do app ModuDock; a montagem é feita pelo GVfs, sem root',
+  )
+  {
+    const box = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 6,
+      valign: Gtk.Align.CENTER,
+    })
+
+    const mount = new Gtk.Button({ label: _('Montar / Abrir'), valign: Gtk.Align.CENTER })
+    mount.connect('clicked', () => settings.set_string('connect-storage-request', 'mount'))
+
+    const unmount = new Gtk.Button({ label: _('Desmontar'), valign: Gtk.Align.CENTER })
+    unmount.connect('clicked', () => settings.set_string('connect-storage-request', 'unmount'))
+
+    const ask = new Gtk.Button({ label: _('Pedir endereço'), valign: Gtk.Align.CENTER })
+    ask.connect('clicked', () => settings.set_string('connect-storage-request', 'info'))
+
+    box.append(mount)
+    box.append(unmount)
+    box.append(ask)
+    storageRow.add_suffix(box)
+  }
+  storageExpander.add_row(storageRow)
+  storageExpander.add_row(dimNote(
+    'O Nautilus abre o endereço montado como qualquer pasta de rede; ' +
+    'desmontar aqui não apaga nada no celular.',
+  ))
+
+  /* --- Módulo 8: espelhamento e controle de tela --- */
+  const screenExpander = new Adw.ExpanderRow({
+    title: _('Espelhamento e Controle de Tela'),
+    subtitle: _('Abre a tela do celular numa janela do GNOME pelo scrcpy sobre ADB Wi-Fi'),
+    icon_name: 'video-display-symbolic',
+    show_enable_switch: true,
+  })
+  settings.bind('connect-screen-enabled', screenExpander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
+  connectGroup.add(screenExpander)
+
+  screenExpander.add_row(phoneStatusRow(settings))
+  screenExpander.add_row(buildRow(settings, {
+    type: 'spin',
+    key: 'connect-screen-max-size',
+    title: 'Resolução máxima',
+    subtitle: 'Largura em pixels (0 = tamanho natural do celular)',
+    min: 0,
+    max: 3840,
+  }))
+  screenExpander.add_row(buildRow(settings, {
+    type: 'spin',
+    key: 'connect-screen-bitrate',
+    title: 'Bitrate',
+    subtitle: 'Mbps do vídeo; mais alto gasta mais rede local',
+    min: 1,
+    max: 50,
+  }))
+  screenExpander.add_row(mirroredRow(settings, {
+    title: 'Estado',
+    key: 'connect-screen-status',
+  }))
+
+  const screenRow = actionRow(
+    'Janela de espelhamento',
+    'Precisa de scrcpy e adb: sudo dnf install scrcpy android-tools',
+  )
+  {
+    const box = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 6,
+      valign: Gtk.Align.CENTER,
+    })
+
+    const start = new Gtk.Button({ label: _('Abrir tela'), valign: Gtk.Align.CENTER })
+    start.connect('clicked', () => settings.set_string('connect-screen-request', 'start'))
+
+    const stop = new Gtk.Button({ label: _('Parar'), valign: Gtk.Align.CENTER })
+    stop.connect('clicked', () => settings.set_string('connect-screen-request', 'stop'))
+
+    box.append(start)
+    box.append(stop)
+    screenRow.add_suffix(box)
+  }
+  screenExpander.add_row(screenRow)
+  screenExpander.add_row(dimNote(
+    'O espelhamento usa a sessão autenticada do pareamento e o ADB por Wi‑Fi ' +
+    'anunciado pelo celular; sem scrcpy/adb o módulo avisa o que falta em vez de falhar em silêncio.',
+  ))
 
   const host = new Adw.PreferencesGroup({ title: _('Este computador') })
   host.add(buildRow(settings, {

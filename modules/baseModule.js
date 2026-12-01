@@ -91,6 +91,26 @@ export class BaseModule {
     return this._manager?.notify ?? null
   }
 
+  /** Serviço de mídia (MPRIS) e volume do sistema (null quando desligado). */
+  get media() {
+    return this._manager?.media ?? null
+  }
+
+  /** Serviço de chamadas e Localizar Celular (null quando desligado). */
+  get calls() {
+    return this._manager?.calls ?? null
+  }
+
+  /** Serviço de armazenamento remoto no Nautilus (null quando desligado). */
+  get storage() {
+    return this._manager?.storage ?? null
+  }
+
+  /** Serviço de espelhamento de tela (null quando desligado). */
+  get screen() {
+    return this._manager?.screen ?? null
+  }
+
   /**
    * Módulos que só fazem sentido com um celular conectado sobrescrevem isto
    * com `true`; o gerenciador então chama setPhoneLocked() ao ligar o módulo e

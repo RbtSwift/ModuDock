@@ -40,17 +40,18 @@ function iconFor(entry) {
   return SOURCE_ICON
 }
 
-/** Fonte única do celular: um "app" na lista de notificações. */
+/** Fonte do celular: um "app" na lista de notificações. */
 class PhoneSource extends MessageTray.Source {
-  constructor() {
+  constructor({ title = 'Celular', icon = SOURCE_ICON } = {}) {
     super({
-      title: 'Celular',
-      icon_name: SOURCE_ICON,
+      title,
+      icon_name: icon,
     })
+    this._icon = icon
   }
 
   getIcon() {
-    return new Gio.ThemedIcon({ name: SOURCE_ICON })
+    return new Gio.ThemedIcon({ name: this._icon })
   }
 }
 
@@ -213,6 +214,108 @@ export function createNativeNotifier({ onDismiss = null, onReply = null } = {}) 
       source = null
       live.clear()
       silent.clear()
+    },
+  }
+}
+
+/**
+ * Aviso de chamada: um banner só, com as três ações do celular.
+ *
+ * Fica numa fonte "Chamadas" separada para não se misturar com as
+ * notificações espelhadas do Módulo 4, e é residente: só sai quando a chamada
+ * termina ou quando o usuário escolhe uma ação.
+ */
+export function createCallNotifier({ onMute = null, onReject = null } = {}) {
+  let source = null
+  let current = null
+
+  function ensureSource() {
+    if (source) return source
+
+    try {
+      source = new PhoneSource({ title: 'Chamadas', icon: 'phone-symbolic' })
+      Main.messageTray.add(source)
+    } catch (error) {
+      console.error(`ModuDock: aviso de chamada indisponível — ${error}`)
+      source = null
+    }
+
+    return source
+  }
+
+  function clear() {
+    const notification = current
+    current = null
+
+    try {
+      notification?.destroy()
+    } catch {
+      // já saiu da lista
+    }
+  }
+
+  return {
+    showCall(call, actions = {}) {
+      const owner = ensureSource()
+      if (!owner) return
+
+      clear()
+
+      try {
+        const urgency = MessageTray.Urgency?.CRITICAL ?? 2
+        const notification = new MessageTray.Notification({
+          source: owner,
+          title: call.label,
+          body: call.state === 'active' ? 'Em chamada' : 'Chamando…',
+          gicon: new Gio.ThemedIcon({ name: 'phone-symbolic' }),
+          resident: true,
+          urgency,
+        })
+
+        notification.addAction('Silenciar', () => {
+          actions.onMute?.()
+        })
+        notification.addAction('Recusar', () => {
+          actions.onReject?.()
+          clear()
+        })
+        notification.addAction('Atender', () => {
+          actions.onAnswer?.()
+          clear()
+        })
+
+        notification.connect('destroy', () => {
+          if (current === notification) current = null
+        })
+
+        current = notification
+        owner.addNotification(notification)
+      } catch (error) {
+        console.error(`ModuDock: aviso de chamada não exibido — ${error}`)
+      }
+    },
+
+    update(call) {
+      if (!current) return
+      try {
+        current.title = call.label
+        current.body = call.muted ? 'Chamada silenciada' : 'Chamando…'
+      } catch {
+        // a notificação pode ter saído da lista
+      }
+    },
+
+    clear,
+
+    destroy() {
+      clear()
+
+      try {
+        source?.destroy?.()
+      } catch {
+        // a fonte pode já ter sido removida pela Shell
+      }
+      source = null
     },
   }
 }

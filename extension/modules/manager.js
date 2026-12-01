@@ -31,12 +31,16 @@ import { FinanceModule } from './finance.js'
 import { LiveAlertsModule } from './liveAlerts.js'
 import { MusicPlayerModule } from './musicPlayer.js'
 import { NetMonitorModule } from './netMonitor.js'
+import { PhoneCallsService } from './phoneCalls.js'
 import { PhoneClipboardService } from './phoneClipboard.js'
 import { PhoneFilesService } from './phoneFiles.js'
 import { PhoneLinkModule } from './phoneLink.js'
 import { getPhoneLinkCore, resetPhoneLinkCore } from './phoneLinkCore.js'
+import { MprisAdapter, PhoneMediaControlService, SystemVolume } from './phoneMediaControl.js'
 import { PhoneNotificationsService } from './phoneNotifications.js'
-import { createNativeNotifier } from './phoneNotifySource.js'
+import { createCallNotifier, createNativeNotifier } from './phoneNotifySource.js'
+import { PhoneScreenMirrorService, ScrcpyRunner } from './phoneScreenMirror.js'
+import { PhoneStorageService, GvfsMount } from './phoneStorage.js'
 import { PomodoroModule } from './pomodoro.js'
 import { QrShortenerModule } from './qrShortener.js'
 import { RssReaderModule } from './rssReader.js'
@@ -99,6 +103,10 @@ export class ZorinModules {
     this._browse = null
     this._clipboard = null
     this._notify = null
+    this._media = null
+    this._calls = null
+    this._storage = null
+    this._screen = null
     this._fixedHitId = 0
   }
 
@@ -180,6 +188,14 @@ export class ZorinModules {
     this._clipboard = null
     this._notify?.disable()
     this._notify = null
+    this._calls?.disable()
+    this._calls = null
+    this._media?.disable()
+    this._media = null
+    this._storage?.disable()
+    this._storage = null
+    this._screen?.disable()
+    this._screen = null
 
     if (this._fixedHitId) {
       GLib.source_remove(this._fixedHitId)
@@ -193,12 +209,42 @@ export class ZorinModules {
   }
 
   _onKeyChanged(key) {
+    // Pedidos das Preferências para os módulos que agem na hora (o popover
+    // faz o mesmo por clique direto no serviço).
+    if (key === 'connect-ring-request') {
+      this._calls?.toggleRing()
+      return
+    }
+
+    if (key === 'connect-storage-request') {
+      const request = this._settings.get_string(key)
+      if (!request) return
+      this._settings.set_string(key, '')
+      if (request === 'mount') this._storage?.mountAndOpen()
+      else if (request === 'unmount') this._storage?.unmount()
+      else if (request === 'info') this._storage?.requestInfo()
+      return
+    }
+
+    if (key === 'connect-screen-request') {
+      const request = this._settings.get_string(key)
+      if (!request) return
+      this._settings.set_string(key, '')
+      if (request === 'start') this._screen?.start()
+      else if (request === 'stop') this._screen?.stop()
+      return
+    }
+
     // Interruptores da página Connect (serviços, não botões da barra).
     if (
       key === 'connect-files-enabled' ||
       key === 'connect-browser-enabled' ||
       key === 'connect-clipboard-enabled' ||
-      key === 'connect-notify-enabled'
+      key === 'connect-notify-enabled' ||
+      key === 'connect-media-enabled' ||
+      key === 'connect-calls-enabled' ||
+      key === 'connect-storage-enabled' ||
+      key === 'connect-screen-enabled'
     ) {
       this._syncConnectServices()
       this._syncPhoneGate()
@@ -310,6 +356,10 @@ export class ZorinModules {
     this._files?.syncPhoneState?.(connected)
     this._clipboard?.syncPhoneState?.(connected)
     this._notify?.syncPhoneState?.(connected)
+    this._media?.syncPhoneState?.(connected)
+    this._calls?.syncPhoneState?.(connected)
+    this._storage?.syncPhoneState?.(connected)
+    this._screen?.syncPhoneState?.(connected)
 
     for (const module of this._modules.values()) {
       if (!module?.constructor?.requiresPhone) continue
@@ -342,6 +392,10 @@ export class ZorinModules {
     const browserEnabled = read('connect-browser-enabled')
     const clipboardEnabled = read('connect-clipboard-enabled')
     const notifyEnabled = read('connect-notify-enabled')
+    const mediaEnabled = read('connect-media-enabled')
+    const callsEnabled = read('connect-calls-enabled')
+    const storageEnabled = read('connect-storage-enabled')
+    const screenEnabled = read('connect-screen-enabled')
 
     if (filesEnabled && !this._files) {
       this._files = new PhoneFilesService(this._phone, this._settings)
@@ -382,6 +436,63 @@ export class ZorinModules {
     } else if (!notifyEnabled && this._notify) {
       this._notify.disable()
       this._notify = null
+    }
+
+    if (mediaEnabled && !this._media) {
+      this._media = new PhoneMediaControlService(this._phone, this._settings, {
+        mpris: new MprisAdapter(),
+        volume: new SystemVolume(),
+      })
+      this._media.enable()
+    } else if (!mediaEnabled && this._media) {
+      this._media.disable()
+      this._media = null
+    }
+
+    if (callsEnabled && !this._calls) {
+      const manager = this
+      // O Módulo 6 usa a mídia do Módulo 5 para pausar e retomar o PC, e
+      // continua funcionando quando ele está desligado: os métodos viram
+      // "nada a fazer".
+      const mediaHost = {
+        get enabled() {
+          return Boolean(manager._media)
+        },
+        get pc() {
+          return manager._media?.pc ?? null
+        },
+        pauseLocal: () => manager._media?.pauseLocal?.() ?? false,
+        playLocal: () => manager._media?.playLocal?.() ?? false,
+      }
+
+      this._calls = new PhoneCallsService(this._phone, this._settings, {
+        banner: createCallNotifier(),
+        media: mediaHost,
+      })
+      this._calls.enable()
+    } else if (!callsEnabled && this._calls) {
+      this._calls.disable()
+      this._calls = null
+    }
+
+    if (storageEnabled && !this._storage) {
+      this._storage = new PhoneStorageService(this._phone, this._settings, {
+        mount: new GvfsMount(),
+      })
+      this._storage.enable()
+    } else if (!storageEnabled && this._storage) {
+      this._storage.disable()
+      this._storage = null
+    }
+
+    if (screenEnabled && !this._screen) {
+      this._screen = new PhoneScreenMirrorService(this._phone, this._settings, {
+        runner: new ScrcpyRunner(),
+      })
+      this._screen.enable()
+    } else if (!screenEnabled && this._screen) {
+      this._screen.disable()
+      this._screen = null
     }
 
     if (!this._files && this._browse) this._browse.setFilesService?.(null)
@@ -486,6 +597,18 @@ export class ZorinModules {
       },
       get notify() {
         return owner._notify
+      },
+      get media() {
+        return owner._media
+      },
+      get calls() {
+        return owner._calls
+      },
+      get storage() {
+        return owner._storage
+      },
+      get screen() {
+        return owner._screen
       },
       attach: (button, module) => this._attach(button, module, entry),
       refresh: () => this._reorder(),

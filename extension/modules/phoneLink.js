@@ -125,7 +125,22 @@ export class PhoneLinkModule extends BaseModule {
 
     this._button = this.makePanelButton(box)
     this._button.add_style_class_name('pad2ps-phone-pill')
-    this._button.connect('clicked', () => this.toggleMenu())
+    this._button.connect('clicked', () => {
+      // Log curto de propósito: se o popover não abrir, o journal diz se o
+      // clique chegou no botão.
+      console.log('ModuDock: clique no botão do celular')
+      this.toggleMenu()
+    })
+  }
+
+  /** Sem popover montado o clique não faz nada — e isso precisa aparecer. */
+  toggleMenu() {
+    if (!this._menu) {
+      console.warn('ModuDock: botão do celular sem popover montado')
+      return
+    }
+
+    super.toggleMenu()
   }
 
   _updateButton() {
@@ -162,11 +177,18 @@ export class PhoneLinkModule extends BaseModule {
 
     this._section = new PopupMenu.PopupMenuSection()
     menu.addMenuItem(this._section)
+
+    // O conteúdo nasce aqui, como nos módulos que funcionam (pomodoro, rede,
+    // música): montar tudo dentro do `open-state-changed` deixava o popover
+    // sem posição no primeiro clique. Na abertura só atualizamos o que mudou.
+    this._render()
   }
 
   onMenuOpen() {
+    console.log('ModuDock: popover do celular aberto')
     this._updateButton()
-    this._render()
+    // Fora do sinal de abertura: um erro de desenho aqui não derruba o open().
+    this._scheduleRender()
   }
 
   onMenuClose() {
@@ -246,6 +268,10 @@ export class PhoneLinkModule extends BaseModule {
     this._renderBrowser()
     this._renderClipboard()
     this._renderNotify()
+    this._renderMedia()
+    this._renderCalls()
+    this._renderStorage()
+    this._renderScreen()
     this._renderFooter()
   }
 
@@ -1020,6 +1046,246 @@ export class PhoneLinkModule extends BaseModule {
     line.add_child(this._chip('Enviar', sendSms))
     compose.add_child(line)
     this._addBox(compose)
+  }
+
+  /* ------------------------------------ mídia e volume (Módulo 5) */
+
+  _renderMedia() {
+    const media = this.media
+    const connected = this._core.isDeviceConnected
+
+    this._addHeading('Mídia e volume')
+
+    if (!media) {
+      this._addBox(makeTextLabel({
+        text: 'Mídia do celular desligada. Ligue em Preferências → Connect.',
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    if (!connected) {
+      this._addBlocked('Conecte um celular para controlar a mídia dos dois lados.')
+      return
+    }
+
+    const pc = media.pc
+    if (pc?.title) {
+      const line = layout({ x_expand: true, spacing: 8 })
+      line.add_child(this.makeIcon(pc.playing ? 'media-playback-start-symbolic' : 'media-playback-pause-symbolic', { size: 16 }))
+      line.add_child(makeTextLabel({
+        text: pc.artist ? `${pc.title} · ${pc.artist}` : pc.title,
+        x_expand: true,
+        ellipsize: true,
+      }))
+      line.add_child(makeTextLabel({ text: pc.playing ? 'PC tocando' : 'PC pausado', dim: true }))
+      this._addBox(line)
+    }
+
+    const volume = media.volume
+    if (media.volumeAvailable && volume) {
+      const line = layout({ x_expand: true, spacing: 8 })
+      line.add_child(this.makeIcon(volume.muted ? 'audio-volume-muted-symbolic' : 'audio-volume-high-symbolic', { size: 16 }))
+      line.add_child(makeTextLabel({
+        text: `Volume do PC: ${volume.percent}%${volume.muted ? ' (mudo)' : ''}`,
+        x_expand: true,
+      }))
+      line.add_child(this._chip('−10', () => this._setPcVolume(-10)))
+      line.add_child(this._chip('+10', () => this._setPcVolume(10)))
+      line.add_child(this._chip(volume.muted ? 'Ouvir' : 'Mudo', () => {
+        media.toggleMute()
+        this._render()
+      }))
+      this._addBox(line)
+    }
+
+    const phone = media.phone
+    const line = layout({ x_expand: true, spacing: 8 })
+    line.add_child(this.makeIcon('phone-symbolic', { size: 16 }))
+    line.add_child(makeTextLabel({
+      text: phone?.title ? `Celular: ${phone.title}` : 'Celular: nada tocando',
+      dim: !phone,
+      x_expand: true,
+      ellipsize: true,
+    }))
+    line.add_child(this._chip('⏮', () => this._mediaCommand('previous')))
+    line.add_child(this._chip(phone?.playing ? '⏸' : '▶', () => this._mediaCommand('play-pause')))
+    line.add_child(this._chip('⏭', () => this._mediaCommand('next')))
+    this._addBox(line)
+  }
+
+  _mediaCommand(action) {
+    const media = this.media
+    if (!media?.sendCommand(action))
+      this.notify('ModuDock', 'Nenhum celular conectado para comandar a mídia.')
+    else this._render()
+  }
+
+  _setPcVolume(delta) {
+    const media = this.media
+    const current = media?.volume?.percent ?? 50
+    media?.setVolumePercent(current + delta)
+    this._render()
+  }
+
+  /* --------------------------- chamadas e Localizar (Módulo 6) */
+
+  _renderCalls() {
+    const calls = this.calls
+    const connected = this._core.isDeviceConnected
+
+    this._addHeading('Chamadas e Localizar Celular')
+
+    if (!calls) {
+      this._addBox(makeTextLabel({
+        text: 'Chamadas desligadas. Ligue em Preferências → Connect.',
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    if (!connected) {
+      this._addBlocked('Conecte um celular para receber chamadas e localizar o aparelho.')
+      return
+    }
+
+    const call = calls.call
+    if (call) {
+      const line = layout({ x_expand: true, spacing: 8 })
+      line.add_child(this.makeIcon('phone-symbolic', { size: 16 }))
+      line.add_child(makeTextLabel({
+        text: `${call.state === 'active' ? 'Em chamada' : 'Chamando'}: ${call.label}`,
+        x_expand: true,
+        ellipsize: true,
+      }))
+      line.add_child(this._chip('Silenciar', () => { calls.muteCall(); this._render() }))
+      line.add_child(this._chip('Recusar', () => { calls.rejectCall(); this._render() }))
+      this._addBox(line)
+    }
+
+    const ring = layout({ x_expand: true, spacing: 8 })
+    ring.add_child(this.makeIcon('find-location-symbolic', { size: 16 }))
+    ring.add_child(makeTextLabel({
+      text: calls.ringing
+        ? 'O celular está tocando no volume máximo'
+        : 'Faz o aparelho tocar, mesmo no silencioso',
+      dim: !calls.ringing,
+      x_expand: true,
+      wrap: true,
+    }))
+    ring.add_child(this._chip(calls.ringing ? 'Parar toque' : 'Localizar celular', () => {
+      calls.toggleRing()
+      this._render()
+    }))
+    this._addBox(ring)
+  }
+
+  /* --------------------------- armazenamento remoto (Módulo 7) */
+
+  _renderStorage() {
+    const storage = this.storage
+    const connected = this._core.isDeviceConnected
+
+    this._addHeading('Armazenamento do celular')
+
+    if (!storage) {
+      this._addBox(makeTextLabel({
+        text: 'Armazenamento remoto desligado. Ligue em Preferências → Connect.',
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    if (!connected) {
+      this._addBlocked('Conecte um celular para montar a memória dele no Nautilus.')
+      return
+    }
+
+    const line = layout({ x_expand: true, spacing: 8 })
+    line.add_child(this.makeIcon(storage.mounted ? 'folder-remote-symbolic' : 'folder-symbolic', { size: 16 }))
+    line.add_child(makeTextLabel({
+      text: storage.status || (storage.info
+        ? `${storage.info.protocol.toUpperCase()} · ${storage.info.host}`
+        : 'Fora do ar'),
+      dim: !storage.mounted,
+      x_expand: true,
+      ellipsize: true,
+    }))
+    line.add_child(this._chip(storage.mounted ? 'Abrir' : 'Montar', () => {
+      if (storage.mounted) storage.openFiles()
+      else storage.mountAndOpen()
+      this._render()
+    }))
+    if (storage.mounted) {
+      line.add_child(this._chip('Desmontar', () => {
+        storage.unmount()
+        this._render()
+      }))
+    }
+    this._addBox(line)
+
+    if (!storage.info) {
+      const ask = layout({ x_expand: true, spacing: 8 })
+      ask.add_child(makeTextLabel({
+        text: 'O endereço vem do app ModuDock no celular.',
+        dim: true,
+        x_expand: true,
+        wrap: true,
+      }))
+      ask.add_child(this._chip('Pedir endereço', () => {
+        storage.requestInfo()
+        this.notify('ModuDock', 'Pedido do endereço enviado ao celular.')
+      }))
+      this._addBox(ask)
+    }
+  }
+
+  /* ------------------------ espelhamento de tela (Módulo 8) */
+
+  _renderScreen() {
+    const screen = this.screen
+    const connected = this._core.isDeviceConnected
+
+    this._addHeading('Espelhamento de tela')
+
+    if (!screen) {
+      this._addBox(makeTextLabel({
+        text: 'Espelhamento desligado. Ligue em Preferências → Connect.',
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    if (!connected) {
+      this._addBlocked('Conecte um celular para abrir a tela dele aqui.')
+      return
+    }
+
+    const line = layout({ x_expand: true, spacing: 8 })
+    line.add_child(this.makeIcon('video-display-symbolic', { size: 16 }))
+    line.add_child(makeTextLabel({
+      text: screen.status || (screen.mirroring ? 'Espelhando' : 'Pronto para espelhar'),
+      dim: !screen.mirroring,
+      x_expand: true,
+      ellipsize: true,
+    }))
+    line.add_child(this._chip(screen.mirroring ? 'Parar' : 'Abrir tela', () => {
+      screen.toggle()
+      this._render()
+    }))
+    this._addBox(line)
+
+    if (!screen.available) {
+      this._addBox(makeTextLabel({
+        text: `Falta instalar: ${screen.missing.join(', ') || 'scrcpy'} — ${screen.installHint}`,
+        dim: true,
+        wrap: true,
+      }))
+    }
   }
 
   /** Uma conversa: nome, quantas não lidas e o atalho para responder. */

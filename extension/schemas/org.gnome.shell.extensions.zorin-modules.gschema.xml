@@ -746,5 +746,96 @@
       <default>[]</default>
       <summary>Resumo das conversas de SMS do celular</summary>
     </key>
+
+    <!-- Connect: Módulo 5, mídia (MPRIS) e volume do sistema. -->
+    <key type="b" name="connect-media-enabled">
+      <default>false</default>
+      <summary>Módulo de mídia e volume (exige celular conectado)</summary>
+    </key>
+    <key type="b" name="connect-media-control-volume">
+      <default>true</default>
+      <summary>Deixar o celular controlar o volume do PC (pactl/wpctl)</summary>
+    </key>
+
+    <!-- Connect: Módulo 6, chamadas e Localizar Celular. -->
+    <key type="b" name="connect-calls-enabled">
+      <default>false</default>
+      <summary>Módulo de chamadas e Localizar Celular (exige celular conectado)</summary>
+    </key>
+    <key type="b" name="connect-calls-pause-media">
+      <default>true</default>
+      <summary>Pausar a mídia do PC quando a chamada toca ou está ativa</summary>
+    </key>
+    <key type="b" name="connect-calls-resume-media">
+      <default>true</default>
+      <summary>Retomar a mídia do PC quando a chamada termina</summary>
+    </key>
+    <key type="s" name="connect-call-state">
+      <default>''</default>
+      <summary>Chamada atual do celular (escrito pela extensão)</summary>
+    </key>
+    <key type="b" name="connect-ring-active">
+      <default>false</default>
+      <summary>O Localizar Celular está tocando o aparelho agora</summary>
+    </key>
+
+    <!-- Connect: Módulo 7, armazenamento do celular no Nautilus (GVfs). -->
+    <key type="b" name="connect-storage-enabled">
+      <default>false</default>
+      <summary>Módulo de armazenamento remoto do celular (exige celular conectado)</summary>
+    </key>
+    <key type="b" name="connect-storage-auto-mount">
+      <default>false</default>
+      <summary>Montar o armazenamento sozinho assim que o celular conectar</summary>
+    </key>
+    <key type="b" name="connect-storage-mounted">
+      <default>false</default>
+      <summary>O armazenamento do celular está montado (escrito pela extensão)</summary>
+    </key>
+    <key type="s" name="connect-storage-uri">
+      <default>''</default>
+      <summary>URI GVfs do armazenamento do celular (escrita pela extensão)</summary>
+    </key>
+    <key type="s" name="connect-storage-status">
+      <default>''</default>
+      <summary>Estado do armazenamento do celular (escrito pela extensão)</summary>
+    </key>
+
+    <!-- Connect: Módulo 8, espelhamento de tela (scrcpy sobre ADB Wi-Fi). -->
+    <key type="b" name="connect-screen-enabled">
+      <default>false</default>
+      <summary>Módulo de espelhamento e controle de tela (exige celular conectado)</summary>
+    </key>
+    <key type="i" name="connect-screen-max-size">
+      <default>1280</default>
+      <range min="0" max="3840"/>
+      <summary>Largura máxima da janela do scrcpy (0 = tamanho natural)</summary>
+    </key>
+    <key type="i" name="connect-screen-bitrate">
+      <default>4</default>
+      <range min="1" max="50"/>
+      <summary>Bitrate do vídeo do espelhamento, em Mbps</summary>
+    </key>
+    <key type="b" name="connect-screen-active">
+      <default>false</default>
+      <summary>A janela de espelhamento está aberta (escrito pela extensão)</summary>
+    </key>
+    <key type="s" name="connect-screen-status">
+      <default>''</default>
+      <summary>Estado do espelhamento (escrito pela extensão)</summary>
+    </key>
+
+    <key type="i" name="connect-ring-request">
+      <default>0</default>
+      <summary>Contador que as Preferências incrementam para tocar/parar o Localizar Celular</summary>
+    </key>
+    <key type="s" name="connect-storage-request">
+      <default>''</default>
+      <summary>Pedido das Preferências ao armazenamento: mount, unmount ou info (a extensão executa e esvazia)</summary>
+    </key>
+    <key type="s" name="connect-screen-request">
+      <default>''</default>
+      <summary>Pedido das Preferências ao espelhamento: start ou stop (a extensão executa e esvazia)</summary>
+    </key>
   </schema>
 </schemalist>

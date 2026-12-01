@@ -141,7 +141,7 @@ padrão, para conviver com o LocalSend na `53317`); o nome deste computador na
 rede também. O pareamento e a sessão funcionam sem internet,
 com a ressalva óbvia de que o firewall precisa liberar as duas portas.
 
-## Módulos do Connect (Fases 1 e 2)
+## Módulos do Connect (Fases 1 a 4)
 
 Os dois primeiros módulos da aba Connect não têm botão na barra: eles moram no
 popover do Celular e em Preferências → **Connect**, cada um com o seu
@@ -235,6 +235,122 @@ modudock.sms.request / threads / send / sent / received
 
 Os dois módulos dependem do app ModuDock do outro lado, por isso ficam
 bloqueados sem celular conectado — o mesmo `requiresPhone` do Módulo 1.
+
+### 5. Mídia e Volume (`connect-media-*`)
+
+Bidirecional na mesma sessão do pareamento: o celular comanda o player do PC
+(MPRIS, o mesmo que o painel do GNOME usa) e o volume do sistema
+(`pactl` com `wpctl` de reserva); o popover comanda o player do celular e mostra
+o que está tocando dos dois lados. O volume pode ser bloqueado nas Preferências
+(`connect-media-control-volume`).
+
+### 6. Chamadas e Localizar Celular (`connect-calls-*`, `connect-ring-*`)
+
+Chamada tocando ou ativa vira um aviso nativo na dock com o contato e as ações
+**Silenciar**, **Recusar** e **Atender** — quem executa é o celular. Com
+`connect-calls-pause-media` o player do PC pausa na chamada e retoma no fim
+(`connect-calls-resume-media`), como o Sefirah faz. **Localizar Celular** faz o
+aparelho tocar no volume máximo, mesmo no silencioso, e para no toque de novo
+ou no fim do tempo pedido (30 s).
+
+### 7. Armazenamento do Celular (`connect-storage-*`)
+
+O app anuncia um servidor local autenticado (SFTP ou WebDAV) e o desktop monta
+pelo **GVfs** — o caminho nativo do Nautilus, sem root e sem FUSE extra. O
+popover tem **Montar / Abrir**, **Desmontar** e **Pedir endereço**, com montagem
+automática opcional ao conectar.
+
+### 8. Espelhamento e Controle de Tela (`connect-screen-*`)
+
+Abre a tela do Android numa janela normal do GNOME pelo **scrcpy** sobre ADB
+Wi‑Fi (a rota mais compatível com Wayland no Fedora). Resolução máxima e
+bitrate ficam nas Preferências; sem `scrcpy`/`adb` o módulo diz o que falta e o
+comando de instalação (`sudo dnf install scrcpy android-tools`), em vez de
+falhar em silêncio.
+
+## Contrato JSON do Connect (especificação do app ModuDock-Android)
+
+Tudo anda na **sessão WebSocket já autenticada** pelo pareamento
+(`modules/phoneLinkCore.js`): o celular abre a conexão, manda o PIN/QR e, a
+partir daí, as mensagens são JSON de uma linha. O envelope é sempre
+`{"t": "<mensagem>", ...campos}`. Quadros **binários** só existem no Módulo 1 e
+carregam pedaços de arquivo de até 32 KiB, crus, sem compressão.
+
+Convenção de direção: `celular → PC`, `PC → celular` ou `↔` (os dois). Quem
+recebe `state` só mostra; quem recebe `command` executa no próprio player.
+
+```
+Módulo 1 — arquivos (binário de 32 KiB entre begin e end de cada arquivo)
+  ↔ modudock.file.offer    {id, files:[{name, rel, size}], total, device}
+  ↔ modudock.file.accept   {id}
+  ↔ modudock.file.reject   {id, reason}
+  ↔ modudock.file.begin    {id, index}
+  (binário)                pedaços do arquivo `index`
+  ↔ modudock.file.end      {id, index}
+  ↔ modudock.file.done     {id}
+  ↔ modudock.file.cancel   {id, reason}
+  ↔ modudock.file.progress {id, received, total}
+
+Módulo 2 — link do navegador (HTTP local, fora do WebSocket)
+  GET  http://host:porta/<token>/                página em pt-BR
+  GET  http://host:porta/<token>/download/<arquivo>
+  PUT  http://host:porta/<token>/upload?name=<arquivo>
+
+Módulo 3 — texto e área de transferência
+  ↔ modudock.clipboard.sync {text, origin:'pc'|'phone'}
+  ↔ modudock.clipboard.set  {text, origin}
+  ↔ modudock.clipboard.open {url}
+
+Módulo 4 — notificações e SMS
+  celular → PC  modudock.notification.post      {id, app, title, text, time, package, ongoing}
+  celular → PC  modudock.notification.list      {items:[...]}
+  celular → PC  modudock.notification.dismiss   {id}
+  PC → celular  modudock.notification.dismissed {id}
+  PC → celular  modudock.notification.reply     {id, text}
+  PC → celular  modudock.sms.request            {}
+  celular → PC  modudock.sms.threads            {items:[{id, name, address, unread, messages:[{dir, text, time}]}]}
+  PC → celular  modudock.sms.send               {to, text}
+  celular → PC  modudock.sms.sent               {id, to, text, time}
+  celular → PC  modudock.sms.received           {id, from, text, time}
+
+Módulo 5 — mídia e volume
+  ↔ modudock.media.command  {action:'play-pause'|'play'|'pause'|'next'|'previous'|'stop'}
+  ↔ modudock.media.request  {}
+  ↔ modudock.media.state    {playing, title, artist, album, app, position, canControl}
+  ↔ modudock.volume.set     {percent}
+  ↔ modudock.volume.mute    {muted}
+  ↔ modudock.volume.request {}
+  ↔ modudock.volume.state   {percent, muted, backend:'pactl'|'wpctl'}
+
+Módulo 6 — chamadas
+  celular → PC  modudock.call.ringing {id, name, number, sim}
+  celular → PC  modudock.call.active  {id, name, number, sim}
+  celular → PC  modudock.call.ended   {id, reason}
+  PC → celular  modudock.call.mute    {id}
+  PC → celular  modudock.call.reject  {id}
+  PC → celular  modudock.call.answer  {id}
+
+Módulo 6 — Localizar Celular
+  PC → celular  modudock.ring.start   {seconds}
+  PC → celular  modudock.ring.stop    {}
+  celular → PC  modudock.ring.state   {ringing}
+
+Módulo 7 — armazenamento
+  celular → PC  modudock.storage.info    {protocol:'sftp'|'webdav', host, port, user, password, path, name}
+  PC → celular  modudock.storage.request {}
+  PC → celular  modudock.storage.state   {mounted, uri, protocol, name}
+
+Módulo 8 — espelhamento de tela
+  celular → PC  modudock.screen.offer {serial, host, port, name, width, height}
+  PC → celular  modudock.screen.start {}
+  PC → celular  modudock.screen.stop  {}
+  PC → celular  modudock.screen.state {mirroring, serial, name}
+```
+
+O `serial` do Módulo 8 é o endereço que o `adb` entende (`ip:porta`); o
+`storage.info` é consumido só pelo GVfs local e a senha nunca é gravada no
+histórico nem mostrada na interface. Campos desconhecidos são ignorados pelos
+dois lados, então o app pode evoluir sem quebrar a extensão.
 
 Toda chave de API (IA, clima, CoinGecko, Alpha Vantage, Twitch, YouTube das
 lives e do player, encurtador e TMDB) tem um botão **Verificar** logo abaixo
