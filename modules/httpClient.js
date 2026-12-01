@@ -11,7 +11,7 @@ import Soup from 'gi://Soup?version=3.0'
 
 const TIMEOUT_SECONDS = 15
 const DEFAULT_TTL_SECONDS = 300
-const USER_AGENT = 'ModuDock/5.6.0'
+const USER_AGENT = 'ModuDock/5.6.1'
 
 /** Host da URL para a mensagem de erro (GLib, não `URL`, que não existe em todo gjs). */
 function hostOf(url) {

@@ -34,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 97,
-  "version-name": "5.6.0",
+  "version": 98,
+  "version-name": "5.6.1",
   "url": "https://github.com/RbtSwift/ModuDock"
 }
 """
@@ -1027,6 +1027,10 @@ MODULES_PANEL_PAIRS = [
       this._pad2psModuleBoxes = {
         left: Utils.createBoxLayout({ name: 'pad2psModulesLeft' }),
         center: Utils.createBoxLayout({ name: 'pad2psModulesCenter' }),
+        // Celular: caixa própria, encostada nos indicadores do sistema. O
+        // painel do Zorin aloca elementos conhecidos e ignora filhos soltos,
+        // então o botão fixo precisa de uma caixa no mapa de alocação.
+        phone: Utils.createBoxLayout({ name: 'pad2psPhoneBox' }),
       }
 
       for (const box of Object.values(this._pad2psModuleBoxes))
@@ -1043,6 +1047,7 @@ MODULES_PANEL_PAIRS = [
       setMap(Pos.DESKTOP_BTN, this._showDesktopButton)
       setMap('pad2psLeftBox', this._pad2psModuleBoxes.left)
       setMap('pad2psCenterBox', this._pad2psModuleBoxes.center)
+      setMap('pad2psPhoneBox', this._pad2psModuleBoxes.phone)
 """),
     ("""    updateElementPositions() {
 """,
@@ -1056,7 +1061,7 @@ MODULES_PANEL_PAIRS = [
     _withPad2psModulePositions(positions) {
       if (!this._pad2psModuleBoxes) return positions
 
-      const own = ['pad2psLeftBox', 'pad2psCenterBox']
+      const own = ['pad2psLeftBox', 'pad2psCenterBox', 'pad2psPhoneBox']
       const result = positions.filter((pos) => !own.includes(pos.element))
 
       const insertAt = (element, position, index) => {
@@ -1080,6 +1085,18 @@ MODULES_PANEL_PAIRS = [
         'pad2psCenterBox',
         taskbarPosition ?? Pos.CENTERED,
         taskbarIndex < 0 ? -1 : taskbarIndex,
+      )
+
+      // Celular: logo à esquerda dos indicadores do sistema (rede, Wi-Fi,
+      // energia), no mesmo grupo deles. Sem o elemento do menu do sistema,
+      // entra no fim, que é onde a barra termina.
+      const systemIndex = result.findIndex(
+        (pos) => pos.element === Pos.SYSTEM_MENU,
+      )
+      insertAt(
+        'pad2psPhoneBox',
+        systemIndex < 0 ? Pos.STACKED_BR : result[systemIndex].position,
+        systemIndex < 0 ? -1 : systemIndex,
       )
 
       return result

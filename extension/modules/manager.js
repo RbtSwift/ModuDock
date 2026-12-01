@@ -644,9 +644,10 @@ export class ZorinModules {
       for (const { moduleClass, button } of items) {
         const side = this._modulePosition(moduleClass)
 
-        // Fixo junto dos indicadores: o pai do Quick Settings é a caixa certa.
+        // Fixo junto dos indicadores: caixa própria criada pelo build do
+        // painel (pad2psPhoneBox), alocada logo antes do menu do sistema.
         if (side === 'system') {
-          if (this._attachToStatusArea(entry.panel, button, boxes)) attached = true
+          if (this._attachFixedBox(entry.panel, button, boxes)) attached = true
           continue
         }
 
@@ -691,32 +692,29 @@ export class ZorinModules {
   }
 
   /**
-   * Coloca o botão fixo imediatamente antes do conjunto dos indicadores do
-   * sistema, que é onde ficam rede, Wi‑Fi, volume e energia. Sem o Quick
-   * Settings (Shell fora do padrão), cai na caixa da direita.
+   * Botões fixos moram em `pad2psPhoneBox`, caixa registrada no mapa de
+   * alocação do painel exatamente antes dos indicadores do sistema (rede,
+   * Wi‑Fi, energia). O painel do Zorin posiciona elementos conhecidos e não
+   * aloca filhos soltos — era por isso que o botão sumia quando entrava no
+   * contêiner do Quick Settings. Sem a caixa (build antigo), usa a da direita.
    */
-  _attachToStatusArea(panel, button, boxes) {
-    const status = panel?.statusArea?.quickSettings ?? null
-    const actor = status?.container ?? status ?? null
-    const parent = actor?.get_parent?.() ?? null
-    const target = parent ?? this._boxForSide(boxes, 'right')
-    if (!target) return false
-
-    const index = actor?.get_parent?.() === target
-      ? target.get_children().indexOf(actor)
-      : -1
-
-    if (button.get_parent() === target) {
-      const current = target.get_children().indexOf(button)
-      if (index < 0 || current === index - 1) return true
+  _attachFixedBox(panel, button, boxes) {
+    const box = panel?.pad2psModuleBoxes?.phone ?? this._boxForSide(boxes, 'right')
+    if (!box) {
+      if (!this._fixedBoxWarned) {
+        this._fixedBoxWarned = true
+        console.warn(
+          'ModuDock: painel sem caixa para o botão fixo do celular ' +
+            '(pad2psPhoneBox ausente: a extensão foi instalada sem make build?)',
+        )
+      }
+      return false
     }
+    if (button.get_parent() === box) return true
 
     if (button.get_parent()) button.get_parent().remove_child(button)
-
-    if (index >= 0) target.insert_child_at_index(button, index)
-    else target.add_child(button)
-
-    this._ensureBoxVisible(target)
+    box.add_child(button)
+    this._ensureBoxVisible(box)
     return true
   }
 
