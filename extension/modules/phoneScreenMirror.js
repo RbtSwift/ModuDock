@@ -20,6 +20,8 @@
 import Gio from 'gi://Gio'
 import GLib from 'gi://GLib'
 
+import { localIPv4Interfaces } from './phoneLinkProtocol.js'
+
 /* Mensagens do protocolo. */
 export const SCREEN_MESSAGE = {
   OFFER: 'modudock.screen.offer',
@@ -125,6 +127,50 @@ export function scrcpyArgs(offer, { maxSize = 1280, bitrate = 4, title = null, b
   return args
 }
 
+/**
+ * O que o `adb devices -l` lista agora.
+ *
+ * O USB aparece pelo número de série; o Wi‑Fi pelos `ip:porta` conectados. O
+ * `unauthorized` é o celular que ainda não aceitou a chave deste PC — o
+ * popover usa esse estado para pedir o "Permitir depuração USB".
+ */
+export function parseAdbDevices(text) {
+  const devices = []
+  const states = [
+    'device',
+    'unauthorized',
+    'offline',
+    'authorizing',
+    'recovery',
+    'sideload',
+  ]
+
+  for (const raw of String(text ?? '').split('\n')) {
+    const line = raw.trim()
+    if (!line || line.startsWith('List of devices') || line.startsWith('*')) continue
+
+    const [serial, state] = line.split(/\s+/)
+    if (!serial || !states.includes(state)) continue
+
+    const model = line.match(/model:(\S+)/)?.[1]?.replace(/_/g, ' ') ?? ''
+    devices.push({ serial, state, model })
+  }
+
+  return devices
+}
+
+/** Aceita `192.168.1.8:40483` (com espaço em volta); sem porta, porta 0. */
+export function parseAddress(text) {
+  const value = String(text ?? '').trim().replace(/\s+/g, '')
+  const match = value.match(/^([A-Za-z0-9][A-Za-z0-9._-]*)(?::(\d{1,5}))?$/)
+  if (!match) return null
+
+  const port = match[2] ? Number(match[2]) : 0
+  if (port > 65535) return null
+
+  return { host: match[1], port }
+}
+
 /** Laçador de verdade: `scrcpy`/`adb` do sistema, sem shell no meio. */
 export class ScrcpyRunner {
   constructor({ root = SCRCPY_HOME } = {}) {
@@ -154,6 +200,76 @@ export class ScrcpyRunner {
 
   get available() {
     return Boolean(this.scrcpy)
+  }
+
+  /**
+   * Roda um comando curto e entrega a saída no callback — o popover não fica
+   * esperando o subprocesso terminar no meio do desenho.
+   */
+  command(argv, onDone) {
+    let process
+    try {
+      process = Gio.Subprocess.new(
+        argv,
+        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+      )
+    } catch (error) {
+      onDone({ ok: false, output: String(error.message ?? error) })
+      return
+    }
+
+    process.communicate_utf8_async(null, null, (source, result) => {
+      let stdout = ''
+      let stderr = ''
+      try {
+        ;[, stdout, stderr] = source.communicate_utf8_finish(result)
+      } catch (error) {
+        stderr = String(error.message ?? error)
+      }
+      onDone({ ok: true, output: `${stdout ?? ''}${stderr ?? ''}`.trim() })
+    })
+  }
+
+  /** Relê o `adb devices -l` (USB e os `ip:porta` já conectados). */
+  devices(onDone) {
+    if (!this.adb) {
+      onDone([])
+      return
+    }
+
+    this.command([this.adb, 'devices', '-l'], (result) => {
+      onDone(result.ok ? parseAdbDevices(result.output) : [])
+    })
+  }
+
+  /** `adb pair` com o código de 6 dígitos que o celular mostra. */
+  pair(address, code, onDone) {
+    if (!this.adb) {
+      onDone({ ok: false, message: 'falta o adb' })
+      return
+    }
+
+    this.command([this.adb, 'pair', address, code], (result) => {
+      onDone({
+        ok: /Successfully paired/i.test(result.output),
+        message: result.output,
+      })
+    })
+  }
+
+  /** `adb connect` no IP:porta da Depuração sem fio (pela ponte do PC). */
+  connect(address, onDone) {
+    if (!this.adb) {
+      onDone({ ok: false, message: 'falta o adb' })
+      return
+    }
+
+    this.command([this.adb, 'connect', address], (result) => {
+      onDone({
+        ok: /connected to/i.test(result.output) && !/failed/i.test(result.output),
+        message: result.output,
+      })
+    })
   }
 
   /** Roda um comando curto e devolve a saída (usado no `adb connect`). */
@@ -213,6 +329,233 @@ export class ScrcpyRunner {
   }
 }
 
+/* ---------------------------------------------------------------- ponte */
+
+/**
+ * Ponte TCP entre o adb e o celular.
+ *
+ * O adb não escolhe por qual placa sai: com o PC no cabo (192.168.1.10, rota
+ * padrão) e no Wi‑Fi (192.168.1.9), a conexão para o celular sai pelo cabo e
+ * morre em `No route to host` — o roteador isola o com fio do Wi‑Fi. Aqui o
+ * adb fala com `127.0.0.1:porta` e cada conexão nasce presa ao endereço deste
+ * PC que realmente alcança o celular: `bind` antes do `connect`, sem root.
+ *
+ * A leitura é assíncrona (o `read_bytes_async` usa uma thread do GIO, então o
+ * Shell continua desenhando); a escrita é curta, no tamanho do handshake do
+ * adb. A ponte vale enquanto o espelhamento usa o celular; sair do módulo a
+ * fecha.
+ */
+export class AdbBridge {
+  constructor({ localAddress, host, port }) {
+    this.localAddress = localAddress
+    this.host = host
+    this.port = port
+
+    this.address = ''
+    this._listener = null
+    this._links = new Set()
+  }
+
+  get listening() {
+    return Boolean(this._listener)
+  }
+
+  start() {
+    if (this._listener) return true
+
+    const listener = Gio.SocketListener.new()
+
+    try {
+      // O `add_address` devolve [ok, endereço efetivo] no GJS; só escuta
+      // em 127.0.0.1, senão a ponte ficaria aberta para a rede.
+      const [ok, effective] = listener.add_address(
+        Gio.InetSocketAddress.new_from_string('127.0.0.1', 0),
+        Gio.SocketType.STREAM,
+        Gio.SocketProtocol.TCP,
+        null,
+      )
+
+      if (!ok) throw new Error('o listener não abriu')
+      this.address = `127.0.0.1:${effective.get_port()}`
+    } catch (error) {
+      console.error(`ModuDock: ponte do adb não abriu — ${error}`)
+      try {
+        listener.close()
+      } catch {
+        // já fechado
+      }
+      return false
+    }
+
+    this._listener = listener
+    this._accept()
+    return true
+  }
+
+  stop() {
+    for (const link of [...this._links]) this._close(link)
+    this._links.clear()
+
+    try {
+      this._listener?.close()
+    } catch {
+      // já fechado
+    }
+    this._listener = null
+    this.address = ''
+  }
+
+  /**
+   * Aceita a próxima conexão do adb. O `accept_async` espera na thread do
+   * GIO, então o Shell continua desenhando; depois de aceitar, já arma a
+   * seguinte.
+   */
+  _accept() {
+    const listener = this._listener
+    if (!listener) return
+
+    listener.accept_async(null, (source, result) => {
+      let connection = null
+      try {
+        // O fim do aceite também devolve o `source_object`: o GJS entrega
+        // [conexão, source_object], e só a conexão interessa aqui.
+        ;[connection] = source.accept_finish(result)
+      } catch (error) {
+        // listener fechado (módulo desligado): nada a fazer
+        return
+      }
+
+      if (!this._listener) {
+        try {
+          connection.close(null)
+        } catch {
+          // já fechado
+        }
+        return
+      }
+
+      console.log(`ModuDock: adb chegou na ponte ${this.address}`)
+      this._accept()
+      this._open(connection)
+    })
+  }
+
+  /** O lado do celular sai preso ao endereço deste PC que o alcança. */
+  _open(inbound) {
+    const socket = Gio.Socket.new(
+      Gio.SocketFamily.IPV4,
+      Gio.SocketType.STREAM,
+      Gio.SocketProtocol.TCP,
+    )
+
+    let outbound = null
+    try {
+      // Sem o timeout, um celular que sumiu da rede deixaria o Shell
+      // esperando o TCP desistir; 5 s é o bastante para a rede local.
+      socket.set_timeout(5)
+      socket.bind(Gio.InetSocketAddress.new_from_string(this.localAddress, 0), false)
+      socket.connect(Gio.InetSocketAddress.new_from_string(this.host, this.port), null)
+      outbound = socket.connection_factory_create_connection()
+
+      console.log(
+        `ModuDock: ponte ${this.localAddress} → ${this.host}:${this.port} aberta`,
+      )
+    } catch (error) {
+      console.error(
+        `ModuDock: ponte ${this.localAddress} → ${this.host}:${this.port} falhou — ${error.message}`,
+      )
+      try {
+        inbound.close(null)
+      } catch {
+        // já fechado
+      }
+      try {
+        socket.close()
+      } catch {
+        // já fechado
+      }
+      return
+    }
+
+    const link = {
+      inbound,
+      outbound,
+      inboundSocket: inbound.get_socket(),
+      outboundSocket: outbound.get_socket(),
+      closed: false,
+    }
+    this._links.add(link)
+
+    // Dois sentidos; a ponte só fecha quando os dois acabam.
+    let ended = 0
+    const finish = () => {
+      ended++
+      if (ended >= 2) this._close(link)
+    }
+
+    this._pump(link, inbound.get_input_stream(), outbound.get_output_stream(), link.outboundSocket, finish)
+    this._pump(link, outbound.get_input_stream(), inbound.get_output_stream(), link.inboundSocket, finish)
+  }
+
+  /**
+   * Copia um sentido. O fim dos dados de um lado é só meio-fim: desliga a
+   * escrita do outro com `shutdown` e deixa o sentido contrário vivo — é o
+   * que o adb faz ao terminar de mandar o comando e ainda esperar a resposta.
+   */
+  _pump(link, input, output, target, onEnd) {
+    const read = () => {
+      if (link.closed) return
+
+      input.read_bytes_async(64 * 1024, GLib.PRIORITY_DEFAULT, null, (source, result) => {
+        if (link.closed) return
+
+        let bytes = null
+        try {
+          bytes = source.read_bytes_finish(result)
+        } catch (error) {
+          this._close(link)
+          return
+        }
+
+        if (!bytes || !bytes.get_size()) {
+          try {
+            target.shutdown(Gio.SocketShutdown.SEND, null)
+          } catch {
+            // o outro lado já saiu
+          }
+          onEnd?.()
+          return
+        }
+
+        try {
+          output.write_bytes(bytes, null)
+        } catch (error) {
+          this._close(link)
+          return
+        }
+
+        read()
+      })
+    }
+
+    read()
+  }
+
+  _close(link) {
+    if (!link || link.closed) return
+    link.closed = true
+    this._links.delete(link)
+
+    for (const connection of [link.inbound, link.outbound]) {
+      try {
+        connection?.close(null)
+      } catch {
+        // já fechado
+      }
+    }
+  }
+}
+
 /* ---------------------------------------------------------- instalação */
 
 /** Última linha útil de um comando, para caber no popover. */
@@ -222,6 +565,15 @@ function lastLine(text) {
     .map((line) => line.trim())
     .filter(Boolean)
   return (lines[lines.length - 1] ?? '').slice(0, 140)
+}
+
+/**
+ * Falha de caminho: o endereço do PC que a ponte escolheu não alcança o
+ * celular. Erro de código, de pareamento ou de porta fechada não é caminho —
+ * e aí a ponte não pode ser descartada (o próximo endereço seria pior).
+ */
+function routeFailure(message) {
+  return /no route|unreachable|timed out|network is down/i.test(String(message ?? ''))
 }
 
 /** URL do build x86_64 no JSON da release mais recente. */
@@ -387,6 +739,11 @@ export class PhoneScreenMirrorService {
     this._mirroring = false
     this._status = ''
     this._missing = []
+
+    this._adbDevices = []
+    this._pairedHost = ''
+    this._bridges = new Map()
+    this._tried = new Map()
   }
 
   /* ------------------------------------------------------------- ciclo */
@@ -401,6 +758,10 @@ export class PhoneScreenMirrorService {
     this._publishMirrors()
 
     if (this._offer) this._status = this._describeOffer()
+
+    // Os aparelhos no adb (cabo ou Wi‑Fi pareado) valem mesmo sem o app do
+    // celular conectado: o espelhamento é do adb, não do Connect.
+    this.refreshDevices()
   }
 
   disable() {
@@ -420,6 +781,10 @@ export class PhoneScreenMirrorService {
       // a janela já pode ter fechado
     }
     this._mirroring = false
+
+    for (const bridge of this._bridges.values()) bridge.stop()
+    this._bridges.clear()
+    this._tried.clear()
   }
 
   /* ------------------------------------------------------------ estado */
@@ -455,6 +820,16 @@ export class PhoneScreenMirrorService {
 
   get installHint() {
     return INSTALL_HINT
+  }
+
+  /** Aparelhos que o adb está vendo (cabo e Wi‑Fi pareados). */
+  get adbDevices() {
+    return [...this._adbDevices]
+  }
+
+  /** IP do celular que acabou de parear (o popover já deixa o campo pronto). */
+  get pairedHost() {
+    return this._pairedHost
   }
 
   /** Instalação em andamento (o popover mostra "Instalando…"). */
@@ -516,7 +891,7 @@ export class PhoneScreenMirrorService {
 
     if (result?.ok && this.available) {
       this._status = 'scrcpy e adb instalados'
-      this.requestOffer()
+      this.refreshDevices()
     } else if (result?.ok) {
       this._status = `Baixou, mas o scrcpy não apareceu em ${this.installHome}`
     } else {
@@ -526,7 +901,7 @@ export class PhoneScreenMirrorService {
     this._publishMirrors()
   }
 
-  /** Abre a janela do scrcpy. */
+  /** Abre a janela do scrcpy no aparelho que o adb está vendo. */
   start() {
     if (!this.available) {
       this._missing = this._runner?.missing ?? ['scrcpy']
@@ -536,26 +911,20 @@ export class PhoneScreenMirrorService {
       return false
     }
 
-    if (!this._offer) {
-      this.requestOffer()
-      this._status = 'Esperando o celular liberar o ADB por Wi‑Fi'
+    const serial = this._serialToMirror()
+    if (!serial) {
+      this._status = 'Nenhum aparelho no adb — use o cabo USB ou pareie por Wi‑Fi.'
       this._publishMirrors()
+      this._click(SCREEN_EVENT.ERROR, { reason: 'no-device' })
       return false
     }
 
-    // `adb connect` primeiro: o scrcpy precisa do aparelho já na lista.
-    if (this._runner?.adb && this._offer.host) {
-      try {
-        this._runner.run([this._runner.adb, 'connect', `${this._offer.host}:${this._offer.port}`])
-      } catch {
-        // o scrcpy ainda pode achar o aparelho sozinho
-      }
-    }
+    const name = this._nameFor(serial)
 
-    const argv = scrcpyArgs(this._offer, {
+    const argv = scrcpyArgs({ serial }, {
       maxSize: this.maxSize,
       bitrate: this.bitrate,
-      title: `ModuDock — ${this._offer.name}`,
+      title: `ModuDock — ${name}`,
       binary: this._runner?.scrcpy || 'scrcpy',
     })
 
@@ -569,11 +938,188 @@ export class PhoneScreenMirrorService {
     }
 
     this._mirroring = true
-    this._status = `Espelhando ${this._offer.name}`
+    this._status = `Espelhando ${name}`
     this._publishMirrors()
     this._announce()
-    this._click(SCREEN_EVENT.CHANGED, { mirroring: true, serial: this._offer.serial })
+    this._click(SCREEN_EVENT.CHANGED, { mirroring: true, serial })
     return true
+  }
+
+  /** Relê o `adb devices -l` sem travar o desenho do popover. */
+  refreshDevices() {
+    if (!this._enabled) return
+    if (!this._runner?.devices) return
+
+    this._runner.devices((devices) => {
+      if (!this._enabled) return
+
+      this._adbDevices = devices
+      this._publishMirrors()
+      this._click(SCREEN_EVENT.CHANGED, { devices: devices.length })
+    })
+  }
+
+  /**
+   * Pareia a Depuração sem fio: o celular mostra o código de 6 dígitos e o
+   * IP:porta em Opções do desenvolvedor. Quem pareia é o adb, não o Connect
+   * — o app do celular não entra no meio.
+   */
+  pairWireless(address, code) {
+    const target = parseAddress(address)
+    const pin = String(code ?? '').replace(/\D/g, '').slice(0, 6)
+
+    if (!target?.port) {
+      this._status = 'Informe o IP:porta do pareamento (ex.: 192.168.1.8:40483).'
+      this._publishMirrors()
+      return false
+    }
+
+    if (pin.length !== 6) {
+      this._status = 'O código de pareamento tem 6 dígitos.'
+      this._publishMirrors()
+      return false
+    }
+
+    if (!this._runner?.pair) {
+      this._status = `Falta o ${this._missing?.join(' e ') || 'adb'} — ${INSTALL_HINT}`
+      this._publishMirrors()
+      return false
+    }
+
+    const bridge = this._bridgeTo(target.host, target.port)
+    if (!bridge) {
+      this._status = `Nenhum endereço deste PC alcança ${target.host}.`
+      this._publishMirrors()
+      return false
+    }
+
+    this._status = `Pareando com ${target.host}…`
+    this._publishMirrors()
+
+    this._runner.pair(bridge.address, pin, (result) => {
+      if (!result.ok) {
+        // Só falha de rede troca o endereço do PC; código errado mantém a
+        // ponte, senão a próxima tentativa sairia pela placa errada.
+        if (routeFailure(result.message)) this._dropBridge(target.host, target.port)
+        this._status = `Não pareou: ${lastLine(result.message) || 'confira o código'}`
+      } else {
+        this._pairedHost = target.host
+        this._status = 'Pareado — informe a porta da Depuração sem fio.'
+      }
+
+      this._publishMirrors()
+      this._click(SCREEN_EVENT.CHANGED, { paired: Boolean(result.ok) })
+    })
+
+    return true
+  }
+
+  /** Conecta no IP:porta que a Depuração sem fio mostra, pela ponte. */
+  connectWireless(address) {
+    const target = parseAddress(address)
+
+    if (!target?.port) {
+      this._status = 'Informe o IP:porta da Depuração sem fio (ex.: 192.168.1.8:39757).'
+      this._publishMirrors()
+      return false
+    }
+
+    if (!this._runner?.connect) {
+      this._status = `Falta o ${this._missing?.join(' e ') || 'adb'} — ${INSTALL_HINT}`
+      this._publishMirrors()
+      return false
+    }
+
+    const bridge = this._bridgeTo(target.host, target.port)
+    if (!bridge) {
+      this._status = `Nenhum endereço deste PC alcança ${target.host}.`
+      this._publishMirrors()
+      return false
+    }
+
+    this._status = `Conectando em ${target.host}:${target.port}…`
+    this._publishMirrors()
+
+    this._runner.connect(bridge.address, (result) => {
+      if (!result.ok) {
+        if (routeFailure(result.message)) this._dropBridge(target.host, target.port)
+        this._status = `Não conectou: ${lastLine(result.message) || 'sem resposta'}`
+      } else {
+        this._status = 'ADB por Wi‑Fi conectado'
+        this.refreshDevices()
+      }
+
+      this._publishMirrors()
+      this._click(SCREEN_EVENT.CHANGED, { connected: Boolean(result.ok) })
+    })
+
+    return true
+  }
+
+  /* -------------------------------------------------------------- ponte */
+
+  _bridgeKey(host, port) {
+    return `${host}:${port}`
+  }
+
+  /**
+   * Abre (ou reaproveita) a ponte para o celular pelo endereço deste PC que
+   * o alcança. Cada endereço é tentado uma vez, Wi‑Fi primeiro; quando a
+   * tentativa falha, `_dropBridge` faz a seguinte começar no próximo.
+   */
+  _bridgeTo(host, port) {
+    const key = this._bridgeKey(host, port)
+    const existing = this._bridges.get(key)
+    if (existing?.listening) return existing
+
+    const tried = this._tried.get(key) ?? new Set()
+
+    for (const iface of localIPv4Interfaces()) {
+      if (tried.has(iface.address)) continue
+
+      const bridge = new AdbBridge({
+        localAddress: iface.address,
+        host,
+        port,
+      })
+      if (!bridge.start()) continue
+
+      tried.add(iface.address)
+      this._tried.set(key, tried)
+      this._bridges.set(key, bridge)
+
+      console.log(
+        `ModuDock: ponte do adb ${iface.name || iface.address} ` +
+          `(${iface.address}) → ${host}:${port} em ${bridge.address}`,
+      )
+      return bridge
+    }
+
+    return null
+  }
+
+  _dropBridge(host, port) {
+    const key = this._bridgeKey(host, port)
+    const bridge = this._bridges.get(key)
+    if (!bridge) return
+
+    bridge.stop()
+    this._bridges.delete(key)
+  }
+
+  /* ----------------------------------------------------------- aparelhos */
+
+  /** USB primeiro (não precisa de rede); depois o `ip:porta` já conectado. */
+  _serialToMirror() {
+    const ready = (this._adbDevices ?? []).filter((device) => device.state === 'device')
+    const usb = ready.find((device) => !device.serial.includes(':'))
+
+    return usb?.serial ?? ready[0]?.serial ?? this._offer?.serial ?? null
+  }
+
+  _nameFor(serial) {
+    const device = (this._adbDevices ?? []).find((item) => item.serial === serial)
+    return device?.model || this._offer?.name || serial
   }
 
   stop() {

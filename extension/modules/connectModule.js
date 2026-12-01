@@ -149,7 +149,13 @@ export class ConnectModule extends BaseModule {
   /** Serviços que mudam sozinhos (volume, transferência, espelhamento). */
   _onTick() {
     this._updateButton()
-    if (this._menu?.isOpen) this._scheduleRender()
+    if (!this._menu?.isOpen) return
+
+    // O redesenho recria os campos: com um deles em foco, espera sair para
+    // não apagar o que está sendo digitado (código de pareamento, caminho…).
+    if (this._entries.some(({ entry }) => entry?.has_key_focus?.())) return
+
+    this._scheduleRender()
   }
 
   _scheduleRender() {
