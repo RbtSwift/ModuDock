@@ -42,11 +42,41 @@ export class ConnectScreenModule extends ConnectModule {
     return screen.mirroring ? 'espelhando' : ''
   }
 
+  /** Popover quando falta scrcpy/adb: um clique baixa o build oficial. */
+  _renderInstall(screen) {
+    const feature = screen.missing.join(' e ') || 'scrcpy'
+    this._addNote(screen.status || `O computador ainda não tem o ${feature}.`)
+
+    const line = layout({ x_expand: true, spacing: 8 })
+    line.add_child(makeTextLabel({
+      text: screen.installing ? 'Baixando do GitHub…' : 'Instalar scrcpy e adb',
+      x_expand: true,
+      ellipsize: true,
+    }))
+    line.add_child(this._chip(screen.installing ? 'Aguarde' : 'Instalar', () => {
+      screen.installTools()
+      this._render()
+    }))
+    this._addBox(line)
+
+    this._addNote(
+      'Sem root e sem senha: baixa o build estático oficial do GitHub (~18 MB, ' +
+        'com scrcpy, adb e o server) e extrai em ~/.local/share/modudock/scrcpy.',
+    )
+  }
+
   _renderBody() {
     const screen = this.screen
 
     if (!screen) {
       this._addNote('Espelhamento desligado. Ligue em Preferências → Connect.')
+      return
+    }
+
+    // Sem as ferramentas nada mais faz sentido — e isso não depende do
+    // celular estar conectado, então a instalação aparece primeiro.
+    if (screen.available === false) {
+      this._renderInstall(screen)
       return
     }
 
@@ -68,13 +98,6 @@ export class ConnectScreenModule extends ConnectModule {
       this._render()
     }))
     this._addBox(line)
-
-    if (screen.available === false) {
-      this._addNote(
-        `Falta instalar: ${screen.missing.join(', ') || 'scrcpy'} — ${screen.installHint}`,
-      )
-      return
-    }
 
     let maxSize = 0
     let bitrate = 0

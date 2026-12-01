@@ -1423,7 +1423,9 @@ export function buildConnectPage(settings) {
 
   const screenRow = actionRow(
     'Janela de espelhamento',
-    'Precisa de scrcpy e adb: sudo dnf install scrcpy android-tools',
+    'O botão Instalar do módulo baixa o build estático oficial do scrcpy do ' +
+      'GitHub (sem root); no terminal: sudo dnf copr enable zeno/scrcpy && ' +
+      'sudo dnf install scrcpy',
   )
   {
     const box = new Gtk.Box({

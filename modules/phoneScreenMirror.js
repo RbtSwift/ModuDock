@@ -36,7 +36,59 @@ export const SCREEN_EVENT = {
 }
 
 const DEFAULT_ADB_PORT = 5555
-const INSTALL_HINT = 'sudo dnf install scrcpy android-tools'
+const INSTALL_HINT = 'use o botão Instalar do módulo'
+
+/** Pasta do build estático oficial (do usuário, sem root). */
+export const SCRCPY_HOME = GLib.build_filenamev([
+  GLib.get_user_data_dir(),
+  'modudock',
+  'scrcpy',
+])
+
+/** Release mais recente: de lá saem o nome e a URL do tar.gz x86_64. */
+const RELEASE_API = 'https://api.github.com/repos/genymobile/scrcpy/releases/latest'
+
+function isExecutable(path) {
+  try {
+    return GLib.file_test(path, GLib.FileTest.IS_EXECUTABLE)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * Executável dentro da pasta do build estático: o tar.gz extrai uma pasta
+ * `scrcpy-linux-x86_64-vX.Y.Z/` com `scrcpy` e `adb` lado a lado.
+ */
+function executableIn(dir, name) {
+  if (!dir) return null
+
+  const direct = GLib.build_filenamev([dir, name])
+  if (isExecutable(direct)) return direct
+
+  try {
+    const children = Gio.File.new_for_path(dir).enumerate_children(
+      'standard::name,standard::type',
+      Gio.FileQueryInfoFlags.NONE,
+      null,
+    )
+    let info
+    while ((info = children.next_file(null))) {
+      if (info.get_file_type() !== Gio.FileType.DIRECTORY) continue
+      const nested = GLib.build_filenamev([dir, info.get_name(), name])
+      if (isExecutable(nested)) return nested
+    }
+  } catch {
+    // a pasta ainda não existe
+  }
+
+  return null
+}
+
+/** scrcpy/adb do sistema ou do build estático baixado pelo módulo. */
+export function findTool(name, root = SCRCPY_HOME) {
+  return GLib.find_program_in_path(name) ?? executableIn(root, name)
+}
 
 /**
  * Oferta de espelhamento normalizada.
@@ -63,8 +115,8 @@ export function normalizeOffer(raw) {
 }
 
 /** Argumentos do scrcpy a partir das preferências. */
-export function scrcpyArgs(offer, { maxSize = 1280, bitrate = 4, title = null } = {}) {
-  const args = ['scrcpy', '--serial', offer.serial]
+export function scrcpyArgs(offer, { maxSize = 1280, bitrate = 4, title = null, binary = 'scrcpy' } = {}) {
+  const args = [binary, '--serial', offer.serial]
 
   if (maxSize > 0) args.push('--max-size', String(Math.round(maxSize)))
   if (bitrate > 0) args.push('--video-bitrate', `${Math.round(bitrate)}M`)
@@ -75,10 +127,22 @@ export function scrcpyArgs(offer, { maxSize = 1280, bitrate = 4, title = null } 
 
 /** Laçador de verdade: `scrcpy`/`adb` do sistema, sem shell no meio. */
 export class ScrcpyRunner {
-  constructor() {
-    this.scrcpy = GLib.find_program_in_path('scrcpy')
-    this.adb = GLib.find_program_in_path('adb')
+  constructor({ root = SCRCPY_HOME } = {}) {
+    this.root = root
+    this.scrcpy = null
+    this.adb = null
     this._process = null
+    this.refresh()
+  }
+
+  /**
+   * Relê o PATH **e** a pasta do build estático: instalar pelo módulo passa a
+   * valer na hora, sem reiniciar o Shell.
+   */
+  refresh() {
+    this.scrcpy = findTool('scrcpy', this.root)
+    this.adb = findTool('adb', this.root)
+    return this.missing
   }
 
   get missing() {
@@ -149,6 +213,159 @@ export class ScrcpyRunner {
   }
 }
 
+/* ---------------------------------------------------------- instalação */
+
+/** Última linha útil de um comando, para caber no popover. */
+function lastLine(text) {
+  const lines = String(text ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean)
+  return (lines[lines.length - 1] ?? '').slice(0, 140)
+}
+
+/** URL do build x86_64 no JSON da release mais recente. */
+export function assetUrl(json) {
+  const match = String(json ?? '').match(
+    /"browser_download_url"\s*:\s*"(https:\/\/[^"]*scrcpy-linux-x86_64-v[\d.]+\.tar\.gz)"/,
+  )
+  return match?.[1] ?? ''
+}
+
+/**
+ * Baixa o build estático oficial do scrcpy para `~/.local/share/modudock`.
+ *
+ * Não usa root nem senha: o scrcpy não pede privilégio — o Fedora é que não
+ * empacota mais o programa (a receita do próprio projeto é o COPR ou este
+ * tar.gz). O arquivo traz `scrcpy`, `adb` e `scrcpy-server`, então o módulo
+ * fica completo sem depender de mais nada. `curl` e `tar` vêm do sistema e a
+ * conferência final é a releitura do PATH pelo `ScrcpyRunner`.
+ */
+export class ScrcpyInstaller {
+  constructor({
+    root = SCRCPY_HOME,
+    apiUrl = RELEASE_API,
+    curl = GLib.find_program_in_path('curl'),
+    tar = GLib.find_program_in_path('tar'),
+  } = {}) {
+    this.root = root
+    this.apiUrl = apiUrl
+    this.curl = curl
+    this.tar = tar
+    this._process = null
+  }
+
+  get installing() {
+    return Boolean(this._process)
+  }
+
+  /** O download precisa de curl e tar; sem eles o botão avisa em vez de sumir. */
+  get ready() {
+    return Boolean(this.curl && this.tar)
+  }
+
+  install(onProgress = null, onDone = null) {
+    if (this._process) return false
+
+    if (!this.ready) {
+      onDone?.({ ok: false, message: 'faltam curl e tar no sistema' })
+      return false
+    }
+
+    const archive = GLib.build_filenamev([
+      GLib.get_tmp_dir(),
+      `modudock-scrcpy-${GLib.get_real_time()}.tar.gz`,
+    ])
+
+    const finish = (result) => {
+      try {
+        GLib.unlink(archive)
+      } catch {
+        // já saiu do tmp
+      }
+      this._process = null
+      onDone?.(result)
+    }
+
+    onProgress?.('Procurando a versão mais recente do scrcpy…')
+
+    return this._run([this.curl, '-fsSL', '--max-time', '25', this.apiUrl], (api) => {
+      if (!api.ok) return finish({ ok: false, message: `GitHub não respondeu (${api.message})` })
+
+      const url = assetUrl(api.stdout)
+      if (!url) return finish({ ok: false, message: 'a release não tem build x86_64' })
+
+      onProgress?.('Baixando o scrcpy do GitHub (18 MB)…')
+
+      this._run([this.curl, '-fL', '--retry', '2', '--create-dirs', '-o', archive, url], (down) => {
+        if (!down.ok) return finish({ ok: false, message: `download falhou (${down.message})` })
+
+        onProgress?.('Extraindo o scrcpy…')
+
+        try {
+          GLib.mkdir_with_parents(this.root, 0o755)
+        } catch (error) {
+          return finish({ ok: false, message: `sem permissão em ${this.root}` })
+        }
+
+        this._run([this.tar, '-xzf', archive, '-C', this.root], (extract) => {
+          finish({
+            ok: extract.ok,
+            url,
+            message: extract.ok ? '' : `extração falhou (${extract.message})`,
+          })
+        })
+      })
+    })
+  }
+
+  /** Um comando por vez, com a saída capturada para o popover. */
+  _run(argv, onDone) {
+    let process
+    try {
+      process = Gio.Subprocess.new(
+        argv,
+        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+      )
+    } catch (error) {
+      onDone({ ok: false, status: -1, stdout: '', message: String(error.message ?? error) })
+      return true
+    }
+
+    this._process = process
+    process.communicate_utf8_async(null, null, (source, result) => {
+      let ok = false
+      let stdout = ''
+      let stderr = ''
+
+      try {
+        ;[ok, stdout, stderr] = source.communicate_utf8_finish(result)
+      } catch (error) {
+        stderr = String(error.message ?? error)
+      }
+
+      let status = -1
+      try {
+        status = source.get_exit_status()
+      } catch {
+        // processo encerrado por sinal
+      }
+
+      if (this._process === process) this._process = null
+
+      const success = Boolean(ok) && status === 0
+      onDone({
+        ok: success,
+        status,
+        stdout: String(stdout ?? ''),
+        message: success ? '' : lastLine(stderr) || lastLine(stdout) || `código ${status}`,
+      })
+    })
+
+    return true
+  }
+}
+
 /* -------------------------------------------------------------- serviço */
 
 /**
@@ -157,10 +374,11 @@ export class ScrcpyRunner {
  * `runner` é o lançador; nos testes entra um falso e nada é executado.
  */
 export class PhoneScreenMirrorService {
-  constructor(core, settings, { runner = null } = {}) {
+  constructor(core, settings, { runner = null, installer = null } = {}) {
     this._core = core
     this._settings = settings ?? null
     this._runner = runner
+    this._installer = installer ?? new ScrcpyInstaller()
 
     this._hooks = []
     this._enabled = false
@@ -239,6 +457,16 @@ export class PhoneScreenMirrorService {
     return INSTALL_HINT
   }
 
+  /** Instalação em andamento (o popover mostra "Instalando…"). */
+  get installing() {
+    return Boolean(this._installer?.installing)
+  }
+
+  /** Pasta onde o build estático fica guardado (o popover mostra o caminho). */
+  get installHome() {
+    return this._installer?.root ?? SCRCPY_HOME
+  }
+
   get maxSize() {
     return this._read('connect-screen-max-size', (s, k) => s.get_int(k), 1280)
   }
@@ -254,11 +482,55 @@ export class PhoneScreenMirrorService {
     return this._send(SCREEN_MESSAGE.START, {})
   }
 
+  /**
+   * Instala o scrcpy sem sair da barra: baixa o build estático oficial do
+   * GitHub (traz `scrcpy`, `adb` e `scrcpy-server`) e extrai na pasta do
+   * usuário. Sem root e sem senha; no fim o runner relê o PATH e o módulo já
+   * fica pronto para abrir a tela.
+   */
+  installTools() {
+    if (this._installer?.installing) return false
+
+    this._status = 'Instalando o scrcpy…'
+    this._publishMirrors()
+
+    const started = this._installer?.install?.(
+      (text) => {
+        this._status = text
+        this._publishMirrors()
+      },
+      (result) => this._onInstalled(result),
+    ) ?? false
+
+    if (!started) {
+      this._status = 'Não foi possível instalar agora (sem curl/tar ou já instalando)'
+      this._publishMirrors()
+    }
+
+    return started
+  }
+
+  _onInstalled(result) {
+    this._runner?.refresh?.()
+    this._missing = this._runner?.missing ?? (result?.ok ? [] : ['scrcpy'])
+
+    if (result?.ok && this.available) {
+      this._status = 'scrcpy e adb instalados'
+      this.requestOffer()
+    } else if (result?.ok) {
+      this._status = `Baixou, mas o scrcpy não apareceu em ${this.installHome}`
+    } else {
+      this._status = `Não instalou: ${result?.message || 'tente de novo'}`
+    }
+
+    this._publishMirrors()
+  }
+
   /** Abre a janela do scrcpy. */
   start() {
     if (!this.available) {
       this._missing = this._runner?.missing ?? ['scrcpy']
-      this._status = `Falta instalar: ${this._missing.join(', ')} — ${INSTALL_HINT}`
+      this._status = `Falta o ${this._missing.join(' e ')} — ${INSTALL_HINT}`
       this._publishMirrors()
       this._click(SCREEN_EVENT.ERROR, { reason: 'missing', missing: this._missing })
       return false
@@ -284,6 +556,7 @@ export class PhoneScreenMirrorService {
       maxSize: this.maxSize,
       bitrate: this.bitrate,
       title: `ModuDock — ${this._offer.name}`,
+      binary: this._runner?.scrcpy || 'scrcpy',
     })
 
     const started = this._runner?.spawn?.(argv, () => this._onExit()) ?? false
@@ -378,7 +651,7 @@ export class PhoneScreenMirrorService {
 
     const status = this._status || (this.available
       ? (this._offer ? this._describeOffer() : 'Esperando o celular')
-      : `Falta instalar: ${(this._missing?.length ? this._missing : ['scrcpy']).join(', ')}`)
+      : `Falta o ${(this._missing?.length ? this._missing : ['scrcpy']).join(' e ')}`)
 
     this._write('connect-screen-status', (s, k) => s.set_string(k, status))
   }
