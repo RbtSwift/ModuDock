@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 5: clima e previsão.
+ * ModuDock — Módulo 5: clima e previsão.
  *
  * A base não é mais o Weather O'Clock/GWeather do sistema: o libgweather
  * resolve "Itapevi" para o município vizinho (aparecia Barueri) e só conhece
@@ -7,7 +7,7 @@
  * Lefler, GPL-3.0-or-later, https://github.com/romanlefler/SimpleWeather):
  * provedores plugáveis e a cidade buscada no Nominatim (OpenStreetMap), então
  * o menu mostra exatamente o lugar digitado. O código aqui é próprio — o
- * Pad2PS é GPL-2.0-or-later e não incorpora fonte GPL-3; o que veio da
+ * ModuDock é GPL-2.0-or-later e não incorpora fonte GPL-3; o que veio da
  * referência foi a arquitetura, não as linhas.
  *
  * Fontes: Open-Meteo (padrão, sem chave), OpenWeatherMap One Call 3.0 e

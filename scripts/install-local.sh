@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pad2PS Dock Beta Zorin — barra de tarefas e menu de aplicativos do Zorin OS 18.
+# ModuDock — barra de tarefas e menu de aplicativos do Zorin OS 18.
 #
 # Padrão: instala e habilita SOMENTE
 #   • zorin-taskbar@zorinos.com — UMA extensão, com a barra de tarefas e o menu
@@ -22,13 +22,18 @@
 #
 # Tudo sai da ISO oficial (Zorin-OS-18.1-Core-64-bit.iso), copiado em zorin/.
 # Nada é escrito fora do prefixo do usuário (~/.local) e as chaves alteradas são
-# salvas em ~/.config/pad2ps-zorin/ para o uninstall-local.sh devolver.
+# salvas em ~/.config/modudock/ para o uninstall-local.sh devolver.
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 BIN_HOME="${XDG_BIN_HOME:-$HOME/.local/bin}"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
+
+# Rebranding: o backup do nome anterior vira o do ModuDock com o mesmo conteúdo.
+if [[ ! -d "$CONFIG_HOME/modudock" && -d "$CONFIG_HOME/pad2ps-zorin" ]]; then
+    cp -a "$CONFIG_HOME/pad2ps-zorin" "$CONFIG_HOME/modudock"
+fi
 
 EXT_DIR="$DATA_HOME/gnome-shell/extensions"
 SCHEMA_DIR="$DATA_HOME/glib-2.0/schemas"
@@ -57,7 +62,7 @@ Uso: $(basename "$0") [--bar|--appearance|--full] [--icons] [--no-settings]
                   os padrões de gsettings
   --icons         instala também o tema Reversal (ícones e pastas) em
                   \$XDG_DATA_HOME/icons, nas 12 cores de pasta; nada é
-                  aplicado — a escolha fica na página "Pad2PS" das preferências
+                  aplicado — a escolha fica na página "ModuDock" das preferências
   --no-settings   copia arquivos mas não escreve em gsettings
 
 Instala em \$XDG_DATA_HOME (padrão ~/.local/share). Depois de instalar, saia e
@@ -96,7 +101,7 @@ SHELL_MAJOR="${SHELL_MAJOR:-0}"
 # ---------------------------------------------------------------- schemas
 # Só os schemas do que vai ser instalado: a barra e o menu usam os seus, e o app
 # Aparência precisa também do user-theme (tema do Shell) e do dele próprio.
-# O schema dos Módulos Extras não vem da ISO: é do Pad2PS e vive em modules/.
+# O schema dos Módulos Extras não vem da ISO: é do ModuDock e vive em modules/.
 MODULES_SCHEMA="$ROOT/modules/schemas/org.gnome.shell.extensions.zorin-modules.gschema.xml"
 # O schema do menu sai do build, não da cópia da ISO: o builder acrescenta o
 # layout Windows 11 (WIN11) ao enum de layouts.
@@ -283,7 +288,7 @@ if [[ "$MODE" != "bar" ]]; then
 fi
 
 # ------------------------------------------------------ ícones do Reversal
-# Opcional e nunca aplicado sozinho: preferências → Pad2PS → "Usar o Reversal".
+# Opcional e nunca aplicado sozinho: preferências → ModuDock → "Usar o Reversal".
 if [[ "$WITH_ICONS" -eq 1 ]]; then
     step "Instalando o tema Reversal (ícones e pastas) em $ICON_DIR"
     bash "$ROOT/scripts/install-reversal.sh" --dest "$ICON_DIR"
@@ -318,7 +323,7 @@ o GNOME Shell só carrega extensões na inicialização.
   • ajustes: clique com o botão direito na barra, ou
              gnome-extensions prefs zorin-taskbar@zorinos.com
 
-Backups desta instalação: $CONFIG_HOME/pad2ps-zorin/
+Backups desta instalação: $CONFIG_HOME/modudock/
 Desfazer tudo:            bash scripts/uninstall-local.sh
 EOF
 else
@@ -332,7 +337,7 @@ Saia da sessão e entre de novo (Wayland) ou use Alt+F2, "r", Enter (X11).
   • temas e layouts:       "Zorin Appearance" no menu de aplicativos
                            (ou $BIN_HOME/zorin-appearance)
 
-Backups desta instalação: $CONFIG_HOME/pad2ps-zorin/
+Backups desta instalação: $CONFIG_HOME/modudock/
 Desfazer tudo:            bash scripts/uninstall-local.sh
 EOF
 fi

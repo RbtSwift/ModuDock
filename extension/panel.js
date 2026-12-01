@@ -304,7 +304,7 @@ export const Panel = GObject.registerClass(
 
       this._setShowDesktopButton(true)
 
-      // Caixas dos módulos do Pad2PS: são elementos próprios da barra, com
+      // Caixas dos módulos do ModuDock: são elementos próprios da barra, com
       // posição fixa (canto esquerdo, centro e antes da bandeja).
       this._pad2psModuleBoxes = {
         left: Utils.createBoxLayout({ name: 'pad2psModulesLeft' }),

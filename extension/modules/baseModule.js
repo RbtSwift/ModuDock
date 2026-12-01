@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulos Extras: base comum.
+ * ModuDock — Módulos Extras: base comum.
  *
  * Regra de ouro deste arquivo: nada de estilo próprio. Todo botão da barra é
  * um St.Button com a classe nativa `.panel-button` e todo ícone é symbolic com
@@ -219,7 +219,7 @@ export class BaseModule {
     if (pertoX && pertoY) return
 
     console.log(
-      `Pad2PS: popover de ${this.constructor.moduleId} fora do botão ` +
+      `ModuDock: popover de ${this.constructor.moduleId} fora do botão ` +
         `(menu ${menuX},${menuY} ${menuWidth}x${menuHeight} · botão ${buttonX},${buttonY}) — reancorando`,
     )
     pointer._updatePosition()
@@ -378,7 +378,7 @@ export class BaseModule {
       St.Clipboard.get_default().set_text(St.ClipboardType.CLIPBOARD, text)
       return true
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): não foi possível copiar — ${error}`)
+      console.error(`ModuDock: não foi possível copiar — ${error}`)
       return false
     }
   }

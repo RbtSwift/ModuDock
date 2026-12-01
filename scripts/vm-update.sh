@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
-# Pad2PS Dock Beta Zorin — atualiza a base do Zorin dentro da VM de testes.
+# ModuDock — atualiza a base do Zorin dentro da VM de testes.
 #
 # Uso (na VM):
-#   ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh           # puxa o main e reinstala
-#   ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh --check   # só relata o estado
-#   ~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh --full    # desktop inteiro
+#   ~/ModuDock/scripts/vm-update.sh           # puxa o main e reinstala
+#   ~/ModuDock/scripts/vm-update.sh --check   # só relata o estado
+#   ~/ModuDock/scripts/vm-update.sh --full    # desktop inteiro
 #
-# O primeiro uso sem checkout clona o repositório em ~/Pad2PS-Dock-Beta-Zorin.
+# O primeiro uso sem checkout clona o repositório em ~/ModuDock.
 #
 # Por que o relogin continua necessário: o GNOME Shell carrega as extensões uma
 # única vez por processo. O instalador deixa os arquivos e os schemas atuais;
@@ -14,8 +14,8 @@
 # no Wayland, ou Alt+F2 "r" no X11.
 set -euo pipefail
 
-REPO_URL="${PAD2PS_REPO_URL:-https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin.git}"
-REPO_BRANCH="${PAD2PS_BRANCH:-main}"
+REPO_URL="${MODUDOCK_REPO_URL:-${PAD2PS_REPO_URL:-https://github.com/RbtSwift/ModuDock.git}}"
+REPO_BRANCH="${MODUDOCK_BRANCH:-${PAD2PS_BRANCH:-main}}"
 CHECK_ONLY=0
 INSTALL_ARGS=()
 TARGET=""
@@ -30,7 +30,7 @@ relata o que está instalado e se bate com o checkout.
   --check        não altera nada: só relata o estado atual
   --appearance   reinstala com temas, ícones, fontes, wallpapers e o app
   --full         reinstala o desktop inteiro do Zorin (16 extensões)
-  diretório      checkout a usar (padrão: o deste script ou ~/Pad2PS-Dock-Beta-Zorin)
+  diretório      checkout a usar (padrão: o deste script ou ~/ModuDock)
 
 Variáveis: PAD2PS_REPO_URL, PAD2PS_BRANCH, PAD2PS_DIR.
 EOF
@@ -55,7 +55,7 @@ fi
 if [[ -z "$TARGET" && -n "$SCRIPT_DIR" && -d "$SCRIPT_DIR/../zorin/extensions" ]]; then
     TARGET="$(cd -- "$SCRIPT_DIR/.." && pwd)"
 fi
-TARGET="${TARGET:-${PAD2PS_DIR:-$HOME/Pad2PS-Dock-Beta-Zorin}}"
+TARGET="${TARGET:-${MODUDOCK_DIR:-${PAD2PS_DIR:-$HOME/ModuDock}}}"
 
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 EXT_DIR="$DATA_HOME/gnome-shell/extensions"

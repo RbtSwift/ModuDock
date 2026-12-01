@@ -21,7 +21,7 @@
     <key name="logo-icon" type='b'>
       <default>true</default>
       <summary>Logo icon</summary>
-      <description>Use the Pad2PS Dock logomark as the menu icon.</description>
+      <description>Use the ModuDock logomark as the menu icon.</description>
     </key>
   </schema>
 </schemalist>

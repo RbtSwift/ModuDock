@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 3: seletor rápido de emojis.
+ * ModuDock — Módulo 3: seletor rápido de emojis.
  *
  * Catálogo em pt-BR vindo do Emojibase (emojibase-data, arquivo compact.json).
  * O download é assíncrono (Soup 3.0, pela sessão compartilhada de httpClient.js)

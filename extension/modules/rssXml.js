@@ -3,7 +3,7 @@
  * MIT License — Copyright (c) 2015 Tobias Nickel
  *
  * Arquivo vendorizado sem alterações de lógica (só a nota de licença e a
- * formatação). O leitor do Pad2PS Dock usa este parser no lugar da regex de
+ * formatação). O leitor do ModuDock usa este parser no lugar da regex de
  * antes: RSS 2.0, RSS 1.0 (RDF), Atom e FeedBurner trazem CDATA, namespaces e
  * descrições com marcação, coisas que a regex tratava como texto solto.
  *

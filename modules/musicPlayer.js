@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 1: player de música (MPRIS).
+ * ModuDock — Módulo 1: player de música (MPRIS).
  *
  * A pílula segue o desenho do player do Dhruva GNOME Extension (NarkAgni,
  * GPL-3.0-or-later): fundo, borda, botão de play e progresso saem da cor da
@@ -32,6 +32,7 @@ import { colorsFromFile } from './musicColors.js'
 import { http } from './httpClient.js'
 import { LyricsClient } from './musicLyrics.js'
 import { PillProgress } from './musicProgress.js'
+import { TmdbClient } from './tmdb.js'
 
 /* O anel anda a cada 200 ms, lendo o relógio interpolado do serviço. */
 const PROGRESS_TICK_MS = 200
@@ -76,6 +77,9 @@ export class MusicPlayerModule extends BaseModule {
     this._lyricLayoutId = 0
     this._lyricMarqueeId = 0
     this._progressTickId = 0
+    this._tmdbInfo = null
+    this._tmdbToken = 0
+    this._tmdbPosterUri = ''
 
     this._cacheDir = GLib.build_filenamev([
       GLib.get_user_cache_dir(),
@@ -113,12 +117,15 @@ export class MusicPlayerModule extends BaseModule {
       () => this._onLyricsSettingChanged(),
       'changed::music-show-progress',
       () => this._applyProgressVisibility(),
+      'changed::music-tmdb-key',
+      () => this._onTmdbKeyChanged(),
       this,
     )
   }
 
   destroy() {
     this._destroyed = true
+    this._tmdbToken++
 
     this._service?.disconnectObject(this)
     this._service?.destroy()
@@ -441,9 +448,13 @@ export class MusicPlayerModule extends BaseModule {
 
     if (!artUrl) {
       this._resetArt()
+      this._tmdbPosterUri = ''
+      // A capa do TMDB só entra quando o MPRIS não manda uma.
+      if (this._tmdbInfo?.posterUrl) this._loadTmdbArt(this._tmdbInfo.posterUrl)
       return
     }
 
+    this._tmdbPosterUri = ''
     const cached = this._artCache.get(artUrl)
     if (cached) {
       this._applyArt(cached, artUrl)
@@ -528,6 +539,93 @@ export class MusicPlayerModule extends BaseModule {
     this._progress.reset()
   }
 
+  /* ---------------------------------------------------------------- TMDB */
+
+  /**
+   * Procura a obra no TMDB com a chave do usuário. Sem chave, não faz nada —
+   * o módulo é o mesmo de antes, só sem pôster e sem temporada/episódio.
+   */
+  async _lookupTmdb(title, artist, album) {
+    const key = this._settings.get_string('music-tmdb-key').trim()
+    if (!key || !title) return
+
+    const token = this._tmdbToken
+    const trackId = `${title}|${artist}`
+    const result = await this.attempt(() =>
+      new TmdbClient(key).lookup({ title, artist, album }),
+    )
+
+    // Falha aqui é silenciosa de propósito: pôster é enfeite, não propósito.
+    if (!result.ok || !result.value) return
+    if (token !== this._tmdbToken || this._lastTrackId !== trackId) return
+
+    this._tmdbInfo = result.value
+    this._popupWork.text = this._tmdbLabel(result.value)
+
+    if (result.value.posterUrl && !this._artUrl)
+      this._loadTmdbArt(result.value.posterUrl)
+  }
+
+  _tmdbLabel(info) {
+    const parts = [info.workName].filter(Boolean)
+
+    if (info.kind === 'tv' && info.season > 0 && info.episode > 0)
+      parts.push(`Temporada ${info.season}, Episódio ${info.episode}`)
+    else if (info.year > 0) parts.push(String(info.year))
+
+    if (info.episodeName && info.episodeName !== info.workName)
+      parts.push(info.episodeName)
+
+    return parts.join(' · ')
+  }
+
+  /** Pôster do TMDB na pílula e no popover, com as cores tiradas dele. */
+  async _loadTmdbArt(posterUrl) {
+    if (!posterUrl || this._artUrl || this._destroyed) return
+
+    const token = this._tmdbToken
+    const result = await this.attempt(() => this._resolveArtPath(posterUrl))
+    if (!result.ok || !result.value) return
+    if (token !== this._tmdbToken || this._artUrl || this._destroyed) return
+
+    const path = result.value
+    const entry = {
+      uri: Gio.File.new_for_path(path).get_uri(),
+      colors: colorsFromFile(path),
+    }
+    this._artCache.set(posterUrl, entry)
+    this._tmdbPosterUri = posterUrl
+    this._applyArt(entry, posterUrl)
+  }
+
+  _clearTmdbArt() {
+    if (!this._tmdbPosterUri) return
+    this._tmdbPosterUri = ''
+    if (!this._artUrl) this._resetArt()
+  }
+
+  _clearTmdb() {
+    this._tmdbToken++
+    this._tmdbInfo = null
+    if (this._popupWork) this._popupWork.text = ''
+    this._clearTmdbArt()
+  }
+
+  /** Chave digitada nas Preferências: refaz a busca da faixa atual. */
+  _onTmdbKeyChanged() {
+    if (this._destroyed || !this._lastTrackId) return
+
+    const title = this._titleLabel?.text ?? ''
+    if (!title) return
+
+    this._clearTmdb()
+    this._lookupTmdb(
+      title,
+      this._artistLabel?.text ?? '',
+      this._service?.album ?? '',
+    )
+  }
+
   /* -------------------------------------------------------------- popover */
 
   _buildMenu() {
@@ -568,10 +666,13 @@ export class MusicPlayerModule extends BaseModule {
     this._popupTitle.x_expand = true
     this._popupArtist = makeTextLabel({ dim: true, ellipsize: true })
     this._popupAlbum = makeTextLabel({ dim: true, ellipsize: true })
+    // Obra e temporada/episódio vindos do TMDB (vazio sem chave ou sem match).
+    this._popupWork = makeTextLabel({ dim: true, ellipsize: true })
 
     info.add_child(this._popupTitle)
     info.add_child(this._popupArtist)
     info.add_child(this._popupAlbum)
+    info.add_child(this._popupWork)
     header.add_child(info)
     this._headerItem.add_child(header)
     menu.addMenuItem(this._headerItem)
@@ -735,6 +836,7 @@ export class MusicPlayerModule extends BaseModule {
       this._clearLyrics()
       this._setLyricsMode(false)
       this._progress.reset()
+      this._clearTmdb()
       return
     }
 
@@ -745,7 +847,9 @@ export class MusicPlayerModule extends BaseModule {
       this._clearLyrics()
       this._setLyricsMode(false)
       this._progress.reset()
+      this._clearTmdb()
       this._fetchLyrics(title, artist, duration)
+      this._lookupTmdb(title, artist, this._service?.album ?? '')
     }
 
     this._titleLabel.text = title || 'Sem título'

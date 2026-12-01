@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock Beta Zorin — sem aviso de outros projetos.
+ * ModuDock — sem aviso de outros projetos.
  *
  * O menu e a barra do Zorin ocupam o lugar de ArcMenu, Dash to Panel, Dash to
  * Dock e dos docks Pad2PS anteriores. Quando algum deles (ou um parente) ainda
@@ -15,7 +15,7 @@
  * Os nomes vêm da chave pad2ps-silenced-projects (texto livre, comparação sem
  * diferenciar maiúsculas: "Pad2PS" cobre "Pad2PS Dock Beta" e "Pad2PS Dock").
  *
- * Não há interruptor: como o Pad2PS Dock é o único menu e a única barra do
+ * Não há interruptor: como o ModuDock é o único menu e a única barra do
  * desktop, os avisos de outros menus/docks são descartados sempre.
  */
 
@@ -138,7 +138,7 @@ export class Pad2psNotificationFilter {
     )
 
     if (!installPatch()) {
-      console.error('Pad2PS Dock (Beta): não foi possível filtrar notificações')
+      console.error('ModuDock: não foi possível filtrar notificações')
       return
     }
 

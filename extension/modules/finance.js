@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 6: cotações e cripto.
+ * ModuDock — Módulo 6: cotações e cripto.
  *
  * AwesomeAPI para pares de moeda (sem chave), CoinGecko para cripto (opcional
  * com Demo API Key) e Alpha Vantage para ações (chave opcional). As cores de

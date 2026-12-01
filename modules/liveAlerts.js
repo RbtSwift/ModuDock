@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 7: alertas de live (Twitch + YouTube + Kick).
+ * ModuDock — Módulo 7: alertas de live (Twitch + YouTube + Kick).
  *
  * A consulta segue a abordagem do Parasocial (corngoblin/Parasocial, GPL-3.0):
  * Twitch em lotes de 100 logins por pedido, perfil (avatar e nome de exibição)
@@ -885,7 +885,7 @@ export class LiveAlertsModule extends BaseModule {
   _removeChannel(line) {
     const lines = this._settings.get_strv('live-channels').filter((item) => item !== line)
     this._settings.set_strv('live-channels', lines)
-    this.notify('Pad2PS Dock (Beta)', `Canal removido: ${line}`)
+    this.notify('ModuDock', `Canal removido: ${line}`)
   }
 
   async _replaceChannel(line) {
@@ -894,7 +894,7 @@ export class LiveAlertsModule extends BaseModule {
 
     if (!parsed) {
       this.notify(
-        'Pad2PS Dock (Beta)',
+        'ModuDock',
         'Copie o link do canal novo (twitch.tv, youtube.com ou kick.com) e tente de novo.',
       )
       return
@@ -904,7 +904,7 @@ export class LiveAlertsModule extends BaseModule {
     const lines = this._settings.get_strv('live-channels').map((item) => (item === line ? novo : item))
 
     this._settings.set_strv('live-channels', [...new Set(lines)])
-    this.notify('Pad2PS Dock (Beta)', `Canal atualizado: ${line} → ${novo}`)
+    this.notify('ModuDock', `Canal atualizado: ${line} → ${novo}`)
   }
 
   _open(url) {
@@ -917,7 +917,7 @@ export class LiveAlertsModule extends BaseModule {
     const text = await this.pasteFromClipboard()
 
     if (!text?.trim()) {
-      this.notify('Pad2PS Dock (Beta)', 'A área de transferência está vazia — copie o link do canal e tente de novo.')
+      this.notify('ModuDock', 'A área de transferência está vazia — copie o link do canal e tente de novo.')
       return
     }
 
@@ -925,7 +925,7 @@ export class LiveAlertsModule extends BaseModule {
 
     if (!parsed) {
       this.notify(
-        'Pad2PS Dock (Beta)',
+        'ModuDock',
         'Link não reconhecido. Aceito twitch.tv/canal, youtube.com/@handle e kick.com/canal.',
       )
       return
@@ -945,12 +945,12 @@ export class LiveAlertsModule extends BaseModule {
     })
 
     if (already) {
-      this.notify('Pad2PS Dock (Beta)', `${platform}:${name} já está na lista.`)
+      this.notify('ModuDock', `${platform}:${name} já está na lista.`)
       return false
     }
 
     this._settings.set_strv('live-channels', [...current, `${platform}:${name}`])
-    this.notify('Pad2PS Dock (Beta)', `Canal adicionado: ${platform}:${name}`)
+    this.notify('ModuDock', `Canal adicionado: ${platform}:${name}`)
     // `changed::live-channels` já refaz a consulta.
     return true
   }

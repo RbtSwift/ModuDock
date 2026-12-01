@@ -64,7 +64,7 @@ export const MenuButton = GObject.registerClass({
             useLogo ? '/pad2ps-logo.svg' : '/app-grid-symbolic.svg'
         );
 
-        // O logo do Pad2PS é colorido: a classe tira o estilo simbólico do St,
+        // O logo do ModuDock é colorido: a classe tira o estilo simbólico do St,
         // que recolore SVGs com a cor do tema. A grade do Zorin segue simbólica.
         this._icon.set_style_class_name(
             useLogo ? 'popup-menu-icon pad2ps-logo-icon' : 'popup-menu-icon',

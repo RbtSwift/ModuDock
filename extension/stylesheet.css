@@ -388,7 +388,7 @@
 /* ---- Layout Windows 11 do menu (menuextras/stylesheet.css) ---- */
 
 /*
- * Pad2PS Dock Beta Zorin — layout "Windows 11" do menu de aplicativos.
+ * ModuDock — layout "Windows 11" do menu de aplicativos.
  *
  * Só arranjo: largura, espaçamento e alinhamento. Nenhuma cor, fonte ou raio
  * fixos — o fundo do popup, o texto, o hover e a cor de destaque continuam
@@ -484,9 +484,9 @@
 .zorin-menu .win11-footer .user-menu-item:rtl {
     padding-right: 2px;
 }
-/* ---- Pad2PS: logo colorido e modo claro da barra e do menu ---- */
+/* ---- ModuDock: logo colorido e modo claro da barra e do menu ---- */
 
-/* O logo do Pad2PS é colorido: sem isto o St o recolore como simbólico. */
+/* O logo do ModuDock é colorido: sem isto o St o recolore como simbólico. */
 .pad2ps-logo-icon {
   -st-icon-style: regular;
 }

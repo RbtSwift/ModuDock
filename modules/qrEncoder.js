@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — codificador de QR Code em JavaScript puro.
+ * ModuDock — codificador de QR Code em JavaScript puro.
  *
  * Sem serviço externo e sem dependência: o módulo QR precisa desenhar o código
  * localmente (St.DrawingArea + Cairo), então a matriz é montada aqui.

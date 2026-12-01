@@ -32,11 +32,11 @@ uninstall:
 
 pack:
 	mkdir -p dist
-	tar czf dist/pad2ps-dock-beta-zorin-$(VERSION).tar.gz \
+	tar czf dist/modudock-$(VERSION).tar.gz \
 		--exclude-vcs --exclude=./dist --exclude=./build \
-		--transform 's,^\.,pad2ps-dock-beta-zorin-$(VERSION),' \
+		--transform 's,^\.,modudock-$(VERSION),' \
 		.
-	@echo "dist/pad2ps-dock-beta-zorin-$(VERSION).tar.gz"
+	@echo "dist/modudock-$(VERSION).tar.gz"
 
 status:
 	python3 scripts/zorin-extensions.py status

@@ -1,11 +1,11 @@
 {
   "uuid": "zorin-taskbar@zorinos.com",
-  "name": "Pad2PS Dock Config",
-  "description": "Barra de tarefas e menu de aplicativos do Zorin OS 18 numa extensão só: zorin-taskbar v70 e zorin-menu da ISO oficial, fundidos por Pad2PS.",
+  "name": "ModuDock",
+  "description": "Barra de tarefas e menu de aplicativos numa extensão só, com base no Zorin OS 18 (zorin-taskbar + zorin-menu da ISO oficial) e os Módulos Extras do ModuDock.",
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 91,
-  "version-name": "5.2.0-zorin.21",
-  "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
+  "version": 94,
+  "version-name": "5.4.0",
+  "url": "https://github.com/RbtSwift/ModuDock"
 }

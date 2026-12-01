@@ -1,9 +1,9 @@
 /*
- * Pad2PS Dock (Beta) — player de música (MPRIS/D-Bus).
+ * ModuDock — player de música (MPRIS/D-Bus).
  *
  * Portado do Dhruva GNOME Extension (https://github.com/NarkAgni/dhruva),
  * arquivo src/ui/modules/music/MusicPlayerService.js, Copyright (C) 2026
- * NarkAgni, GPL-3.0-or-later, com as seguintes adaptações para o Pad2PS Dock:
+ * NarkAgni, GPL-3.0-or-later, com as seguintes adaptações para o ModuDock:
  *
  *  - o TimeoutTracker do Dhruva virou um Set de ids de GLib, para não trazer a
  *    dependência do núcleo daquele projeto;

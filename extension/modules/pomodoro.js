@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 10: Pomodoro e cronômetro.
+ * ModuDock — Módulo 10: Pomodoro e cronômetro.
  *
  * Contador compacto na barra, abas de foco/pausa e cronômetro livre no popover,
  * ciclos do dia em GSettings, alerta sonoro (canberra) e notificação nativa.
@@ -233,7 +233,7 @@ export class PomodoroModule extends BaseModule {
       GLib.spawn_command_line_async('canberra-gtk-play -i complete 2>/dev/null || true')
 
     this.notify(
-      'Pad2PS Dock (Beta)',
+      'ModuDock',
       this._mode === 'focus' ? 'Foco concluído. Hora da pausa!' : 'Pausa concluída. Bora focar!',
     )
 

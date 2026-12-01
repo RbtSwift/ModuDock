@@ -1,11 +1,11 @@
 /*
- * Pad2PS Dock (Beta) — Player de música: cores tiradas da capa.
+ * ModuDock — Player de música: cores tiradas da capa.
  *
  * O método (reduzir a capa, agrupar os pixels por faixa de matiz e escolher a
  * faixa com mais peso, escurecendo o tom para o fundo da pílula) vem do Dhruva
  * GNOME Extension, src/ui/modules/music/MusicColorExtractor.js, de NarkAgni
  * (GPL-3.0-or-later). Aqui está reescrito em versão curta e sem estado, para o
- * Pad2PS: nada de cor fixa, o tom sai sempre da capa que está tocando.
+ * ModuDock: nada de cor fixa, o tom sai sempre da capa que está tocando.
  */
 
 import GdkPixbuf from 'gi://GdkPixbuf'

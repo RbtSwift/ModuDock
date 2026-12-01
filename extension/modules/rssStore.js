@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 12: cache das manchetes e estado de leitura.
+ * ModuDock — Módulo 12: cache das manchetes e estado de leitura.
  *
  * Segue a divisão de responsabilidades do gnome-shell-extension-rss-feed
  * (GPL-3.0-or-later, https://github.com/todevelopers/gnome-shell-extension-rss-feed):
@@ -105,7 +105,7 @@ export class RssStore {
         try {
           [, contents] = file.load_contents_finish(result)
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): não foi possível ler o cache do RSS — ${error}`)
+          console.error(`ModuDock: não foi possível ler o cache do RSS — ${error}`)
           resolve(empty)
           return
         }
@@ -114,7 +114,7 @@ export class RssStore {
         try {
           parsed = JSON.parse(new TextDecoder().decode(contents))
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): cache do RSS ilegível, recomeçando — ${error}`)
+          console.error(`ModuDock: cache do RSS ilegível, recomeçando — ${error}`)
           resolve(empty)
           return
         }
@@ -167,7 +167,7 @@ export class RssStore {
     try {
       GLib.file_set_contents(this._path, this._serialize(state))
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): falha ao gravar o cache do RSS — ${error}`)
+      console.error(`ModuDock: falha ao gravar o cache do RSS — ${error}`)
     }
   }
 
@@ -221,7 +221,7 @@ export class RssStore {
         try {
           file.replace_contents_finish(result)
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): falha ao gravar o cache do RSS — ${error}`)
+          console.error(`ModuDock: falha ao gravar o cache do RSS — ${error}`)
         }
 
         this.#writing = false

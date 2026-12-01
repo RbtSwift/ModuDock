@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Player de música: letra sincronizada.
+ * ModuDock — Player de música: letra sincronizada.
  *
  * Consulta o lrclib.net (API pública, sem chave) e devolve as linhas já com o
  * tempo em milissegundos. O fluxo é o mesmo do Dhruva GNOME Extension,

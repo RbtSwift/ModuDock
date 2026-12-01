@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Pad2PS Dock Beta Zorin: schemas dos Módulos Extras. Todos os módulos nascem
+<!-- ModuDock: schemas dos Módulos Extras. Todos os módulos nascem
      desligados; as preferências escrevem aqui e o ModuleManager observa as
      chaves *-enabled para montar ou remover o botão da barra. -->
 <schemalist gettext-domain="zorin-taskbar">
@@ -26,6 +26,10 @@
       <default>150</default>
       <range min="90" max="320"/>
       <summary>Largura da área de título/letra, em pixels</summary>
+    </key>
+    <key type="s" name="music-tmdb-key">
+      <default>''</default>
+      <summary>Chave da API do TMDB v3, opcional e apenas estética: pôster, nome da obra e temporada/episódio</summary>
     </key>
     <key type="s" name="music-bar-position">
       <default>'right'</default>
@@ -336,6 +340,80 @@
       <summary>Processos listados no popover</summary>
     </key>
 
+    <!-- 12. Rede e velocidade -->
+    <key type="b" name="netmon-enabled">
+      <default>false</default>
+      <summary>Mostrar o monitor de rede na barra</summary>
+    </key>
+    <key type="b" name="netmon-show-label">
+      <default>true</default>
+      <summary>Mostrar as velocidades de download e upload na barra</summary>
+    </key>
+    <key type="s" name="netmon-unit">
+      <default>'bits'</default>
+      <choices>
+        <choice value='bits'/>
+        <choice value='bytes'/>
+      </choices>
+      <summary>Unidade das velocidades: bits (Mb/s, como o provedor anuncia) ou bytes (MB/s)</summary>
+    </key>
+    <key type="s" name="netmon-interface">
+      <default>''</default>
+      <summary>Interface monitorada; vazia, usa a rota padrão de /proc/net/route</summary>
+    </key>
+    <key type="i" name="netmon-interval">
+      <default>1</default>
+      <range min="1" max="5"/>
+      <summary>Intervalo de amostragem do tráfego, em segundos</summary>
+    </key>
+    <key type="i" name="netmon-test-size">
+      <default>25</default>
+      <range min="5" max="100"/>
+      <summary>Tamanho do download do teste de velocidade, em MB (o upload usa até 10 MB)</summary>
+    </key>
+
+    <!-- 13. Lançador de comandos -->
+    <key type="b" name="launcher-enabled">
+      <default>false</default>
+      <summary>Mostrar o lançador de comandos na barra</summary>
+    </key>
+    <key type="b" name="launcher-show-label">
+      <default>false</default>
+      <summary>Mostrar o rótulo "Comandos" ao lado do ícone</summary>
+    </key>
+    <key type="as" name="launcher-commands">
+      <default>['Pasta pessoal|xdg-open "$HOME"|0', 'Captura de tela|gnome-screenshot --interactive|0']</default>
+      <summary>Comandos favoritos no formato Nome | comando | 1 (o 1 abre num terminal)</summary>
+    </key>
+    <key type="i" name="launcher-max-items">
+      <default>12</default>
+      <range min="3" max="40"/>
+      <summary>Comandos listados no popover</summary>
+    </key>
+
+    <!-- 14. Conta-gotas e régua -->
+    <key type="b" name="colorpicker-enabled">
+      <default>false</default>
+      <summary>Mostrar o conta-gotas de cor na barra</summary>
+    </key>
+    <key type="s" name="colorpicker-format">
+      <default>'hex'</default>
+      <choices>
+        <choice value='hex'/>
+        <choice value='rgb'/>
+        <choice value='hsl'/>
+      </choices>
+      <summary>Formato usado para copiar a cor: hex, rgb ou hsl</summary>
+    </key>
+    <key type="b" name="colorpicker-copy-auto">
+      <default>true</default>
+      <summary>Copiar a cor automaticamente ao pegá-la na tela</summary>
+    </key>
+    <key type="as" name="colorpicker-history">
+      <default>[]</default>
+      <summary>Cores recentes em hexadecimal, da mais nova para a mais antiga</summary>
+    </key>
+
     <!-- Ícones e pastas (Reversal) e avisos de outros projetos -->
     <!-- Posição e monitores de cada módulo. -->
     <key type="s" name="clipboard-bar-position">
@@ -474,6 +552,48 @@
       <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
     </key>
     <key type="i" name="taskmanager-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="netmon-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="netmon-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="launcher-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="launcher-monitor">
+      <default>-1</default>
+      <range min="-1" max="16"/>
+      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
+    </key>
+    <key type="s" name="colorpicker-bar-position">
+      <default>'right'</default>
+      <choices>
+        <choice value='right'/>
+        <choice value='center'/>
+        <choice value='left'/>
+      </choices>
+      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
+    </key>
+    <key type="i" name="colorpicker-monitor">
       <default>-1</default>
       <range min="-1" max="16"/>
       <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>

@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock Beta Zorin — menu de aplicativos no layout "Windows 11".
+ * ModuDock — menu de aplicativos no layout "Windows 11".
  *
  * O desenho é o do menu Iniciar do Windows 11 (o mesmo do Dhruva Dock): busca
  * no topo, "Fixados" em grade de seis colunas com o atalho para todos os

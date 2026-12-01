@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Assistente de IA: provedores e cliente HTTP.
+ * ModuDock — Assistente de IA: provedores e cliente HTTP.
  *
  * Camada sem widgets, usada pelo popover (processo do Shell) e pelas
  * Preferências (processo do GTK). O padrão é o "OpenAI-compatible":
@@ -304,7 +304,7 @@ export class AiClient {
     this._session = new Soup.Session({
       timeout,
       idle_timeout: 30,
-      user_agent: 'Pad2PS-Dock-Beta/4.2.0 (AI Assistant)',
+      user_agent: 'ModuDock/5.4.0 (AI Assistant)',
     })
   }
 

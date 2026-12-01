@@ -1,7 +1,7 @@
-# Pad2PS Dock Beta Zorin
+# ModuDock
 
 Barra de tarefas e menu de aplicativos do **Zorin OS 18**, tirados da ISO
-oficial — nada além disso.
+oficial, com os **Módulos Extras** — agora sob o nome **ModuDock**.
 
 O instalador padrão instala **uma extensão** — barra de tarefas e menu de
 aplicativos juntos, como no Zorin — e três chaves de configuração.
@@ -13,7 +13,7 @@ exatamente como está.
 
 | O quê | Onde | Origem |
 | --- | --- | --- |
-| **Uma** extensão com barra + menu, "**Pad2PS Dock Config**" em Extensões | `zorin-taskbar@zorinos.com` (v71) | `extension/`, montada das duas da ISO |
+| **Uma** extensão com barra + menu, "**ModuDock**" em Extensões | `zorin-taskbar@zorinos.com` (v71) | `extension/`, montada das duas da ISO |
 | Barra de tarefas | `extension/` (raiz) | `zorin-taskbar@zorinos.com` v70 da ISO |
 | Menu de aplicativos | `extension/menu/` | `zorin-menu@zorinos.com` da ISO |
 | Schemas dos dois | `org.gnome.shell.extensions.zorin-{taskbar,menu}` | `/usr/share/glib-2.0/schemas/` da ISO |
@@ -30,12 +30,12 @@ o menu cair no painel padrão do GNOME).
 
 ## Módulos Extras
 
-Os módulos do **Pad2PS Dock (Beta)** vêm junto: player de música (MPRIS),
+Os módulos do **ModuDock** vêm junto: player de música (MPRIS),
 previsão do tempo, finanças, alertas de live, pomodoro, histórico da área de
-transferência, seletor de emojis, encurtador/QR, assistente de IA, leitor RSS e
-gerenciador de tarefas.
-São **onze botões opcionais** na barra, todos **desligados por padrão**, ligados
-em Preferências → **Módulos Extras**.
+transferência, seletor de emojis, encurtador/QR, assistente de IA, leitor RSS,
+gerenciador de tarefas, rede e velocidade, lançador de comandos e conta-gotas/régua.
+São **quatorze botões opcionais** na barra, todos **desligados por padrão**,
+ligados em Preferências → **Módulos Extras**.
 
 | Onde | O quê |
 | --- | --- |
@@ -58,6 +58,14 @@ módulos usam os widgets nativos
 (`.panel-button`, `.system-status-icon`, `PopupMenu`), então seguem o tema
 claro/escuro e a cor de destaque do sistema. Os textos são em pt-BR.
 
+O **Player de Música** (`music`) segue o MPRIS de qualquer player aberto
+(Spotify, YouTube Music, VLC, Rhythmbox): pílula colorida pela capa, letra
+sincronizada e controles. A chave do **TMDB (v3)** em Preferências → Módulos
+Extras → Player de Música é **opcional e puramente estética**: com ela, o
+popover mostra o pôster, o nome da obra e a temporada/episódio quando o título
+traz marcas como `S02E05`, `2x05` ou `Temporada 2, Episódio 5`; sem ela, o
+módulo funciona exatamente como antes.
+
 O **Gerenciador de Tarefas** (`taskmanager`) é o resumo do monitor do sistema
 na barra: CPU e memória em porcentagem, e um popover com o processador, a
 memória, o swap e os processos que mais consomem — ordenados por CPU, memória
@@ -65,6 +73,27 @@ ou nome, com busca e botão **×** para encerrar (SIGTERM). Os números saem de
 `/proc` (`stat`, `meminfo`, `<pid>/stat`), sem libgtop, então funciona em
 qualquer distro com GNOME. O processo do próprio Shell nunca ganha o botão de
 encerrar.
+
+O **Rede & Velocidade** (`netmon`) mostra o tráfego de download e upload na
+barra a partir de `/proc/net/dev` (interface padrão por `/proc/net/route`) e
+traz no popover as interfaces ativas, os totais desde o boot, ping assíncrono
+para `1.1.1.1` e um teste de velocidade que baixa e envia MB para o
+`speed.cloudflare.com`, medindo bytes ÷ tempo real.
+
+O **Lançador de Comandos** (`launcher`) guarda favoritos em `launcher-commands`
+no formato `Nome | comando | 1` (o `1` abre num terminal), com busca, execução
+por clique, edição e remoção no próprio popover. O comando roda por
+`/bin/sh -c`, então pipes e redirecionamentos funcionam.
+
+O **Conta-Gotas & Régua** (`colorpicker`) usa o seletor nativo do Shell
+(`org.gnome.Shell.Screenshot.PickColor`, com lupa e Esc para cancelar), copia a
+cor em hex/RGB/HSL e guarda as recentes; a régua é um overlay no monitor
+principal onde clique e arraste medem a distância em pixels.
+
+Toda chave de API (IA, clima, CoinGecko, Alpha Vantage, Twitch, YouTube,
+encurtador e TMDB) tem um botão **Verificar** logo abaixo dela nas
+Preferências: ele faz uma consulta mínima no serviço e responde se a chave foi
+aceita ou, quando o serviço recusa, o status HTTP e o motivo que ele devolveu.
 
 ## Ícones e pastas (Reversal)
 
@@ -86,7 +115,7 @@ em uso antes, guardado em `pad2ps-icons-previous`.
 O `install-reversal.sh` monta o tema base uma vez (58 MB de vetores) e as 11
 outras cores são symlinks para ele, cada uma com a pasta `places` copiada de
 verdade e recoloreada (~3 MB por versão). Sem `--source`, o repositório é
-baixado uma vez para `~/.cache/pad2ps/reversal` e reaproveitado. Nada disso é
+baixado uma vez para `~/.cache/modudock/reversal` e reaproveitado. Nada disso é
 obrigatório: sem o tema instalado, o interruptor simplesmente não muda nada.
 
 A cópia real é necessária porque o Reversal só traz 25 pastas prontas por cor em
@@ -100,7 +129,7 @@ base, em todos os tamanhos (scalable, 16, 22, 24 e symbolic).
 ## Avisos de outros projetos
 
 ArcMenu, Dash to Panel, Dash to Dock e os docks Pad2PS anteriores avisam pela
-área de notificações mesmo quando não estão em uso. Como o Pad2PS Dock é o
+área de notificações mesmo quando não estão em uso. Como o ModuDock é o
 único menu e a única barra do desktop, os avisos dessas fontes são **sempre**
 descartados — não há interruptor. O filtro descarta a notificação antes do
 banner e tira da lista as que já estavam lá, inclusive as que chegam com a
@@ -136,7 +165,7 @@ alinhamento (`menuextras/stylesheet.css`), e o layout fica em
 
 ## Categorias do menu de apps
 
-As 12 categorias do menu usam os ícones coloridos do projeto de logos do Pad2PS
+As 12 categorias do menu usam os ícones coloridos do projeto de logos do ModuDock
 (`assets/categories/*.svg`, copiados para `extension/menu/category-icons/`):
 Acessórios, Desenvolvimento, Educação, Escritório, Ferramentas de Sistema,
 Gráficos, Internet, Jogos, Multimídia, Utilitários, Aplicativos do Windows
@@ -162,8 +191,8 @@ org.gnome.shell.extensions.zorin-taskbar   global-border-radius = 3
 ## Instalar (na VM)
 
 ```bash
-git clone --depth 1 https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin.git ~/Pad2PS-Dock-Beta-Zorin
-cd ~/Pad2PS-Dock-Beta-Zorin
+git clone --depth 1 https://github.com/RbtSwift/ModuDock.git ~/ModuDock
+cd ~/ModuDock
 bash scripts/install-local.sh
 ```
 
@@ -173,7 +202,7 @@ Depois **saia da sessão e entre de novo** (Wayland) ou `Alt+F2`, `r`, `Enter`
 Com o checkout no lugar, as próximas rodadas são só:
 
 ```bash
-~/Pad2PS-Dock-Beta-Zorin/scripts/vm-update.sh
+~/ModuDock/scripts/vm-update.sh
 ```
 
 ### Opções
@@ -191,7 +220,7 @@ Com o checkout no lugar, as próximas rodadas são só:
 ```
 ~/.local/share/gnome-shell/extensions/zorin-taskbar@zorinos.com   barra + menu
 ~/.local/share/glib-2.0/schemas/      2 schemas compilados (gschemas.compiled)
-~/.config/pad2ps-zorin/               backup das chaves e das listas de extensões
+~/.config/modudock/                    backup das chaves e das listas de extensões
 ```
 
 Extensões que criam uma segunda barra ou um segundo menu (ArcMenu, Dash to Panel,
@@ -214,7 +243,7 @@ fontes, wallpaper e atalhos do Zorin. Para voltar atrás e ficar só com a barra
 o menu:
 
 ```bash
-cd ~/Pad2PS-Dock-Beta-Zorin && git pull
+cd ~/ModuDock && git pull
 bash scripts/uninstall-local.sh   # devolve gsettings e remove temas/fontes/app
 bash scripts/install-local.sh     # instala só barra + menu
 ```
@@ -268,7 +297,7 @@ zorin/locale/       traduções do app Aparência
 assets/categories/  ícones das 12 categorias do menu (SVG colorido)
 menuextras/         layout Windows 11 do menu (win11Layout.js) e o CSS dele,
                     copiados para extension/ no build
-modules/            Módulos Extras (código do Pad2PS Dock Beta), com o schema,
+modules/            Módulos Extras (código do ModuDock), com o schema,
                     mais iconTheme.js (Reversal) e notificationFilter.js
                     e o CSS deles
 scripts/            instalador, desinstalador, gsettings, extensões, checks

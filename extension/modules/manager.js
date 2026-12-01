@@ -1,7 +1,7 @@
 /*
- * Pad2PS Dock Beta Zorin — Módulos Extras: gerenciador.
+ * ModuDock — Módulos Extras: gerenciador.
  *
- * Porte do ModuleManager do Pad2PS Dock (Beta). Aqui ele fala com as caixas da
+ * Porte do ModuleManager do ModuDock. Aqui ele fala com as caixas da
  * barra do Zorin (global.zorinTaskbar.panels, panel._leftBox/_centerBox/
  * _rightBox) em vez do global.pad2psDock — o resto do contrato com os módulos é
  * o mesmo: um módulo só existe enquanto a chave `<id>-enabled` estiver ligada,
@@ -20,10 +20,13 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js'
 
 import { AiAssistantModule } from './aiAssistant.js'
 import { ClipboardModule } from './clipboard.js'
+import { ColorPickerModule } from './colorPicker.js'
+import { CommandLauncherModule } from './commandLauncher.js'
 import { EmojiPickerModule } from './emojiPicker.js'
 import { FinanceModule } from './finance.js'
 import { LiveAlertsModule } from './liveAlerts.js'
 import { MusicPlayerModule } from './musicPlayer.js'
+import { NetMonitorModule } from './netMonitor.js'
 import { PomodoroModule } from './pomodoro.js'
 import { QrShortenerModule } from './qrShortener.js'
 import { RssReaderModule } from './rssReader.js'
@@ -43,6 +46,9 @@ const MODULE_CLASSES = [
   AiAssistantModule,
   RssReaderModule,
   TaskManagerModule,
+  NetMonitorModule,
+  CommandLauncherModule,
+  ColorPickerModule,
 ]
 
 /* Caixas nativas da barra onde um módulo pode morar. */
@@ -194,7 +200,7 @@ export class ZorinModules {
       } catch (error) {
         logError(
           error,
-          `Pad2PS Dock Beta Zorin: falha ao ativar o módulo ${key}`,
+          `ModuDock: falha ao ativar o módulo ${key}`,
         )
         this._destroyModule(key)
       }
@@ -218,7 +224,7 @@ export class ZorinModules {
     } catch (error) {
       logError(
         error,
-        `Pad2PS Dock Beta Zorin: falha ao desativar o módulo ${key}`,
+        `ModuDock: falha ao desativar o módulo ${key}`,
       )
     }
     this._modules.delete(key)

@@ -1,9 +1,9 @@
 /*
- * Pad2PS Dock Beta Zorin — Preferências: página "Pad2PS".
+ * ModuDock — Preferências: página "ModuDock".
  *
  * Sobrou aqui o que não é módulo da barra e não é aparência: a lista dos
  * avisos de ArcMenu, Dash to Panel e outros projetos que ocupavam o mesmo
- * lugar do menu e da barra. O silenciamento é sempre ligado — o Pad2PS Dock é
+ * lugar do menu e da barra. O silenciamento é sempre ligado — o ModuDock é
  * o único menu/barra do desktop, então não existe interruptor para desligar.
  *
  * O tema de ícones e pastas (Reversal) fica em Estilo, junto das outras
@@ -29,7 +29,7 @@ import {
 
 export function buildPad2psPage(settings) {
   const page = new Adw.PreferencesPage({
-    title: _('Pad2PS'),
+    title: _('ModuDock'),
     icon_name: 'preferences-desktop-theme-symbolic',
     name: 'Pad2psPage',
   })
@@ -119,7 +119,7 @@ function buildNotificationsGroup(settings) {
       'ArcMenu, Dash to Panel, Dash to Dock e os docks Pad2PS anteriores ' +
       'avisam pela área de notificações mesmo quando não estão em uso. Os ' +
       'avisos desses nomes são sempre descartados — nem como banner nem na ' +
-      'lista —, porque o menu e a barra do desktop são só os do Pad2PS Dock.',
+      'lista —, porque o menu e a barra do desktop são só os do ModuDock.',
     ),
   })
 
@@ -168,7 +168,7 @@ function buildNotificationsGroup(settings) {
 
   const listRow = new Adw.ActionRow({
     title: _('Projetos silenciados'),
-    subtitle: _('Um nome por linha — "Pad2PS" cobre todas as versões do dock'),
+    subtitle: _('Um nome por linha — "ModuDock" cobre todas as versões do dock'),
   })
   listRow.add_suffix(box)
   listRow.set_activatable(false)

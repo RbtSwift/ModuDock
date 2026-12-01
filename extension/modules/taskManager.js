@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock Beta Zorin — Módulo 11: Gerenciador de Tarefas.
+ * ModuDock — Módulo 11: Gerenciador de Tarefas.
  *
  * Mesma ideia do win10-task-manager-on-linux e do TuxManager, mas sem janela:
  * o resumo de CPU, memória e swap fica na barra e o popover lista os processos
@@ -333,7 +333,7 @@ export class TaskManagerModule extends BaseModule {
       enumerator = Gio.File.new_for_path('/proc').enumerate_children(
         'standard::name', Gio.FileQueryInfoFlags.NONE, null)
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): não foi possível listar /proc — ${error}`)
+      console.error(`ModuDock: não foi possível listar /proc — ${error}`)
       return list
     }
 

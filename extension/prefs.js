@@ -181,7 +181,7 @@ function buildMenuPage(settings) {
   const buttonGroup = new Adw.PreferencesGroup({ title: _('Menu button') })
 
   const logoRow = new Adw.SwitchRow({
-    title: _('Use the Pad2PS Dock logo as the menu icon'),
+    title: _('Use the ModuDock logo as the menu icon'),
   })
   settings.bind('logo-icon', logoRow, 'active', Gio.SettingsBindFlags.DEFAULT)
   buttonGroup.add(logoRow)

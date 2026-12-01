@@ -1,7 +1,7 @@
 /*
- * Pad2PS Dock (Beta) — Preferências: página "Módulos Extras".
+ * ModuDock — Preferências: página "Módulos Extras".
  *
- * Dez Adw.ExpanderRow, cada um com o interruptor principal ligado à chave
+ * Um Adw.ExpanderRow por módulo, cada um com o interruptor principal ligado à chave
  * `<id>-enabled` (todos desligados por padrão) e as configurações do módulo nas
  * sub-linhas. Tudo em pt-BR; as chaves de API usam Gtk.PasswordEntry.
  */
@@ -15,6 +15,7 @@ import Gtk from 'gi://Gtk'
 import { gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js'
 
 import { AI_PRESETS, AiClient, describeAiError, presetById, resolvePresetChange } from './aiProviders.js'
+import { runApiCheck } from './apiChecks.js'
 
 const MODULES = [
   {
@@ -27,6 +28,9 @@ const MODULES = [
       { type: 'switch', key: 'music-show-progress', title: 'Progresso em volta da pílula', subtitle: 'Anel na cor da capa que avança com a música' },
       { type: 'switch', key: 'music-show-inline-buttons', title: 'Anterior e próxima sempre visíveis', subtitle: 'Sem isso, os botões só aparecem com o mouse em cima' },
       { type: 'spin', key: 'music-title-width', title: 'Largura da área de texto', subtitle: 'Título e letra, em pixels', min: 90, max: 320 },
+      { type: 'password', key: 'music-tmdb-key', title: 'TMDB — Chave da API (v3)', subtitle: 'Opcional: pôster, nome da obra e temporada/episódio' },
+      { type: 'note', text: 'A chave do TMDB é opcional e puramente estética: sem ela, o player funciona exatamente como antes.' },
+      { type: 'test', check: 'tmdb', title: 'Verificar chave do TMDB', subtitle: 'Consulta a configuração da API com a chave digitada acima' },
     ],
   },
   {
@@ -76,6 +80,7 @@ const MODULES = [
       { type: 'entry', key: 'weather-city', title: 'Cidade', subtitle: 'Qualquer lugar do mundo: o nome é pesquisado no OpenStreetMap (ex.: Itapevi, SP)' },
       { type: 'combo', key: 'weather-unit', title: 'Unidade', choices: ['metric', 'imperial'], labels: ['Celsius (°C)', 'Fahrenheit (°F)'] },
       { type: 'spin', key: 'weather-refresh-minutes', title: 'Atualizar a cada', subtitle: 'Minutos', min: 5, max: 240 },
+      { type: 'test', check: 'weather', title: 'Verificar chave do clima', subtitle: 'Faz uma consulta mínima com o provedor e a chave escolhidos acima' },
     ],
     extraNote: 'A cidade vem de Preferências e é pesquisada no Nominatim (OpenStreetMap), então o menu mostra o lugar digitado — antes o libgweather trocava Itapevi por Barueri. Também aceita coordenadas no campo da cidade, como -23.55, -46.93.',
   },
@@ -87,7 +92,9 @@ const MODULES = [
     rows: [
       { type: 'list', key: 'finance-assets', title: 'Ativos monitorados', subtitle: 'Um por linha: USD-BRL, EUR-BRL, BTC-USD…' },
       { type: 'password', key: 'finance-coingecko-key', title: 'Demo API Key — CoinGecko', subtitle: 'Opcional' },
+      { type: 'test', check: 'coingecko', title: 'Verificar chave do CoinGecko', subtitle: 'Consulta o preço de teste (BTC) com a chave acima' },
       { type: 'password', key: 'finance-alphavantage-key', title: 'Chave — Alpha Vantage', subtitle: 'Opcional, para ações' },
+      { type: 'test', check: 'alphavantage', title: 'Verificar chave da Alpha Vantage', subtitle: 'Pede a cotação de teste (IBM) com a chave acima' },
       { type: 'spin', key: 'finance-refresh-minutes', title: 'Atualizar a cada', subtitle: 'Minutos', min: 1, max: 120 },
     ],
   },
@@ -100,7 +107,9 @@ const MODULES = [
       { type: 'entry', key: 'live-twitch-client-id', title: 'Twitch — Client ID', subtitle: 'dev.twitch.tv/console → seu aplicativo' },
       { type: 'password', key: 'live-twitch-client-secret', title: 'Twitch — Client Secret', subtitle: 'O módulo gera e renova o token da Helix sozinho com ele' },
       { type: 'password', key: 'live-twitch-token', title: 'Twitch — Access Token', subtitle: 'Opcional: só se você já tem um token válido' },
+      { type: 'test', check: 'twitch', title: 'Verificar credenciais da Twitch', subtitle: 'Pede um token de aplicativo com o Client ID/Secret (ou usa o Access Token)' },
       { type: 'password', key: 'live-youtube-key', title: 'YouTube — API Key' },
+      { type: 'test', check: 'youtube', title: 'Verificar chave do YouTube', subtitle: 'Consulta GET /videos com a chave acima' },
       { type: 'list', key: 'live-channels', title: 'Canais', subtitle: 'Um por linha: twitch:nome, youtube:@handle ou kick:nome — ou use "Colar link do canal" no popover' },
       { type: 'switch', key: 'live-notify', title: 'Notificar quando entrar ao vivo' },
       { type: 'switch', key: 'live-notify-game-change', title: 'Notificar quando trocar de jogo' },
@@ -117,6 +126,7 @@ const MODULES = [
     rows: [
       { type: 'combo', key: 'qr-service', title: 'Serviço de encurtamento', choices: ['isgd', 'tinyurl', 'bitly', 'dub'], labels: ['is.gd', 'TinyURL', 'Bitly', 'Dub.co'] },
       { type: 'password', key: 'qr-api-key', title: 'Chave do serviço', subtitle: 'Só para Bitly/Dub.co' },
+      { type: 'test', check: 'qr', title: 'Verificar chave do encurtador', subtitle: 'Testa o serviço escolhido (is.gd e TinyURL não usam chave)' },
     ],
   },
   {
@@ -154,6 +164,43 @@ const MODULES = [
       { type: 'spin', key: 'taskmanager-process-count', title: 'Processos listados', subtitle: 'Do maior consumo para o menor', min: 3, max: 20 },
     ],
     extraNote: 'Os números saem de /proc, sem libgtop: porcentagem de CPU, memória e swap em GB/MB. O × encerra o processo com SIGTERM; o próprio Shell nunca aparece com o botão.',
+  },
+  {
+    id: 'netmon',
+    title: 'Rede & Velocidade',
+    subtitle: 'Tráfego em tempo real na barra, latência e teste de download/upload',
+    icon: 'network-transmit-receive-symbolic',
+    rows: [
+      { type: 'switch', key: 'netmon-show-label', title: 'Mostrar as velocidades na barra', subtitle: 'Desligado, fica só o ícone de rede' },
+      { type: 'combo', key: 'netmon-unit', title: 'Unidade', subtitle: 'Mb/s é o que o provedor anuncia; MB/s é o que aparece nos downloads', choices: ['bits', 'bytes'], labels: ['Bits (Mb/s)', 'Bytes (MB/s)'] },
+      { type: 'entry', key: 'netmon-interface', title: 'Interface monitorada', subtitle: 'Vazio = rota padrão (ex.: wlp3s0, enp4s0, eth0)' },
+      { type: 'spin', key: 'netmon-interval', title: 'Amostrar a cada', subtitle: 'Segundos', min: 1, max: 5 },
+      { type: 'spin', key: 'netmon-test-size', title: 'Download do teste', subtitle: 'MB; o upload usa até 10 MB', min: 5, max: 100 },
+    ],
+    extraNote: 'O tráfego vem de /proc/net/dev e a interface padrão de /proc/net/route — nenhum processo externo fica rodando. O ping usa /bin/ping de forma assíncrona. O teste de velocidade baixa e envia MB para o speed.cloudflare.com e calcula bytes ÷ tempo real; o resultado e a latência ficam no popover até você fechar a sessão.',
+  },
+  {
+    id: 'launcher',
+    title: 'Lançador de Comandos',
+    subtitle: 'Scripts e comandos favoritos com busca, edição e execução por clique',
+    icon: 'utilities-terminal-symbolic',
+    rows: [
+      { type: 'switch', key: 'launcher-show-label', title: 'Mostrar o rótulo "Comandos" na barra' },
+      { type: 'spin', key: 'launcher-max-items', title: 'Comandos listados', min: 3, max: 40 },
+      { type: 'list', key: 'launcher-commands', title: 'Favoritos', subtitle: 'Um por linha: Nome | comando | 1 — o 1 abre o comando num terminal' },
+    ],
+    extraNote: 'O comando roda por /bin/sh -c com pipes e redirecionamentos, sem parar o Shell. Também dá para adicionar, editar e remover pelo próprio popover. "1" no fim usa o gnome-terminal (ou kgx/x-terminal-emulator/xterm) para comandos interativos; sem ele, o processo roda em segundo plano.',
+  },
+  {
+    id: 'colorpicker',
+    title: 'Conta-Gotas & Régua',
+    subtitle: 'Pega a cor exata da tela com a lupa do GNOME e mede distâncias em pixels',
+    icon: 'applications-graphics-symbolic',
+    rows: [
+      { type: 'combo', key: 'colorpicker-format', title: 'Formato da cor', choices: ['hex', 'rgb', 'hsl'], labels: ['Hexadecimal (#RRGGBB)', 'RGB', 'HSL'] },
+      { type: 'switch', key: 'colorpicker-copy-auto', title: 'Copiar ao pegar', subtitle: 'A cor vai direto para a área de transferência' },
+    ],
+    extraNote: 'O conta-gotas abre o seletor nativo do Shell (org.gnome.Shell.Screenshot.PickColor), o mesmo de \"Capturar cor\" da interface de captura: tem lupa e Esc cancela. A régua cobre o monitor principal — clique e arraste para medir, Esc ou botão direito fecha. As cores recentes ficam guardadas para copiar de novo.',
   },
 ]
 
@@ -193,7 +240,7 @@ export function buildModulesPage(settings) {
   })
 
   const intro = new Adw.PreferencesGroup({
-    title: _('Módulos Extras (Beta)'),
+    title: _('Módulos Extras'),
     description: _(
       'Todos os módulos começam desligados. Ao ligar, o botão aparece na barra; cada módulo escolhe se fica à direita (antes da bandeja), no meio ou à esquerda, e em quais monitores aparece.',
     ),
@@ -486,6 +533,16 @@ function buildRow(settings, row) {
     action.add_suffix(box)
     return action
   }
+  case 'note': {
+    // Aviso curto logo abaixo da linha que ele explica (ex.: chave opcional).
+    const note = new Adw.ActionRow({
+      ...rowOptions(row.text),
+      title_lines: 2,
+    })
+    note.add_css_class('dim-label')
+    note.set_activatable(false)
+    return note
+  }
   case 'test': {
     const box = new Gtk.Box({
       orientation: Gtk.Orientation.HORIZONTAL,
@@ -502,36 +559,53 @@ function buildRow(settings, row) {
     status.add_css_class('dim-label')
     box.append(status)
 
-    const button = new Gtk.Button({ label: _('Testar Conexão'), valign: Gtk.Align.CENTER })
+    const button = new Gtk.Button({
+      label: row.check ? _('Verificar') : _('Testar Conexão'),
+      valign: Gtk.Align.CENTER,
+    })
     box.append(button)
+
+    const succeed = ({ message }) => {
+      status.set_label(message)
+      status.add_css_class('success')
+    }
+    const fail = (error) => {
+      status.set_label(String(error?.message ?? error))
+      status.add_css_class('error')
+    }
 
     button.connect('clicked', () => {
       button.set_sensitive(false)
       status.remove_css_class('success')
       status.remove_css_class('error')
-      status.set_label(_('Testando…'))
+      status.set_label(row.check ? _('Verificando…') : _('Testando…'))
 
-      const client = new AiClient({ timeout: 30 })
-      const baseUrl = settings.get_string('ai-base-url')
+      // Sem `check`, a linha é a do Assistente de IA (já tinha o teste antes).
+      if (!row.check) {
+        const client = new AiClient({ timeout: 30 })
+        const baseUrl = settings.get_string('ai-base-url')
 
-      client.testConnection({
-        baseUrl,
-        apiKey: settings.get_string('ai-api-key'),
-        extraHeaders: settings.get_string('ai-extra-headers'),
-        preset: presetById(settings.get_string('ai-preset')),
-      }).then(({ message }) => {
-        status.set_label(message)
-        status.add_css_class('success')
-      }).catch((error) => {
-        status.set_label(describeAiError(error, {
-          preset: presetById(settings.get_string('ai-preset')),
+        client.testConnection({
           baseUrl,
-        }))
-        status.add_css_class('error')
-      }).finally(() => {
-        client.destroy()
-        button.set_sensitive(true)
-      })
+          apiKey: settings.get_string('ai-api-key'),
+          extraHeaders: settings.get_string('ai-extra-headers'),
+          preset: presetById(settings.get_string('ai-preset')),
+        }).then(succeed).catch((error) => {
+          fail(new Error(describeAiError(error, {
+            preset: presetById(settings.get_string('ai-preset')),
+            baseUrl,
+          })))
+        }).finally(() => {
+          client.destroy()
+          button.set_sensitive(true)
+        })
+        return
+      }
+
+      runApiCheck(row.check, settings)
+        .then(succeed)
+        .catch(fail)
+        .finally(() => button.set_sensitive(true))
     })
 
     const action = new Adw.ActionRow(rowOptions(row.title, row.subtitle))

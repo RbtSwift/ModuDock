@@ -11,11 +11,11 @@ import * as BaseMenuItem from './baseMenuItem.js';
 import * as Constants from '../constants.js';
 import * as Utils from '../utils.js';
 
-/* ---- Pad2PS: ícones das categorias do menu de aplicativos ----
+/* ---- ModuDock: ícones das categorias do menu de aplicativos ----
  *
  * Cada <Menu> do XDG chega com um id do gnome-menus — 'Accessories',
  * 'Games', 'wine-wine'… — e um ícone próprio. Aqui o id vira a arte do
- * Pad2PS que veio do projeto de logos (SVG colorido, na pasta
+ * ModuDock que veio do projeto de logos (SVG colorido, na pasta
  * category-icons/ desta extensão). O id é comparado sem caixa e sem o
  * caminho do menu; o que não estiver na lista continua com o ícone do
  * sistema.

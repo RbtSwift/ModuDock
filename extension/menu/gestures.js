@@ -8,7 +8,7 @@
  *
  * A escolha é por detecção de recurso, não por versão, e o callback recebe só
  * o deslocamento vertical em pixels — o que os dois modelos têm em comum depois
- * de normalizados. Mesmo padrão usado no Pad2PS Dock Beta (createAction).
+ * de normalizados. Mesmo padrão usado no ModuDock (createAction).
  */
 
 import Clutter from 'gi://Clutter';
@@ -74,7 +74,7 @@ export function createClick(actor, {enabled = true, onClick, onLongPress, onPres
             return gesture.get_button();
         },
         // ClickAction.release() cancelava o clique em curso; no gesto não há
-        // equivalente necessário (o Pad2PS Dock Beta também o dispensa na 49+).
+        // equivalente necessário (o ModuDock também o dispensa na 49+).
         release() {},
     };
 }

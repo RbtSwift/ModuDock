@@ -1,16 +1,15 @@
 {
-  "name": "pad2ps-dock-beta-zorin",
-  "version": "5.2.0-zorin.20",
-  "description": "Canal Pad2PS Dock Beta Zorin: instala a barra de tarefas e o menu de aplicativos do Zorin OS 18 numa extensão só (build de zorin-taskbar + zorin-menu da ISO oficial) e três chaves de configuração; temas, ícones, fontes, wallpapers, sons e o app Zorin Appearance são opcionais (--appearance / --full).",
+  "name": "modudock",
+  "version": "5.4.0",
+  "description": "ModuDock: barra de tarefas e menu de aplicativos numa extensão só, com base no Zorin OS 18 (zorin-taskbar + zorin-menu da ISO oficial) e Módulos Extras; temas, ícones, fontes, wallpapers, sons e o app Zorin Appearance são opcionais (--appearance / --full).",
   "private": true,
   "license": "MIT",
-  "homepage": "https://pad2ps.com.br/dock",
   "repository": {
     "type": "git",
-    "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin.git"
+    "url": "https://github.com/RbtSwift/ModuDock.git"
   },
   "bugs": {
-    "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin/issues"
+    "url": "https://github.com/RbtSwift/ModuDock/issues"
   },
   "scripts": {
     "build": "python3 scripts/build-extension.py",

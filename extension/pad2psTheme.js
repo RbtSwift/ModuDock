@@ -1,10 +1,10 @@
 /*
- * Pad2PS: paleta única da barra e do menu.
+ * ModuDock: paleta única da barra e do menu.
  *
  * A Shell 51 não acompanha sozinha org.gnome.desktop.interface color-scheme:
  * com o sistema no claro a barra e os menus continuam escuros. A paleta repete
  * os tons de superfície do tema do Shell (os mesmos do menu de apps) para a
- * barra e o menu do Pad2PS ficarem com a mesma cor, e o vigia abaixo refaz a
+ * barra e o menu do ModuDock ficarem com a mesma cor, e o vigia abaixo refaz a
  * escolha quando o usuário troca claro/escuro nas configurações do sistema.
  */
 

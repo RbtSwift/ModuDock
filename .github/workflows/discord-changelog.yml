@@ -45,7 +45,7 @@ jobs:
               "description": body or "Nova versão oficial publicada!",
               "url": os.environ["RELEASE_URL"],
               "color": 5793266,
-              "footer": {"text": f"{os.environ['REPOSITORY_NAME']} • Pad2PS Oficial"},
+              "footer": {"text": f"{os.environ['REPOSITORY_NAME']} • ModuDock"},
           }
           payload = {"embeds": [embed]}
           request = urllib.request.Request(
@@ -53,7 +53,7 @@ jobs:
               data=json.dumps(payload, ensure_ascii=False).encode("utf-8"),
               headers={
                   "Content-Type": "application/json",
-                  "User-Agent": "Pad2PS-Release-Notifier/1.0 (+https://github.com/RbtSwift/Pad2PS)",
+                  "User-Agent": "ModuDock-Release-Notifier/1.0",
               },
               method="POST",
           )

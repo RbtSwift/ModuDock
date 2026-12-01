@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 12: leitura de RSS 2.0, RSS 1.0 (RDF), Atom e
+ * ModuDock — Módulo 12: leitura de RSS 2.0, RSS 1.0 (RDF), Atom e
  * FeedBurner.
  *
  * Duas bases maduras, ambas GPL-3.0-or-later (compatíveis com a licença deste
@@ -460,7 +460,7 @@ export function buildOpml(feeds) {
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<opml version="2.0">',
     '\t<head>',
-    '\t\t<title>Pad2PS Dock (Beta)</title>',
+    '\t\t<title>ModuDock</title>',
     '\t</head>',
     '\t<body>',
   ]

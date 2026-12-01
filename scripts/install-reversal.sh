@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pad2PS Dock Beta Zorin — tema de ícones e pastas Reversal.
+# ModuDock — tema de ícones e pastas Reversal.
 #
 # Monta em ~/.local/share/icons as 12 versões de cor do Reversal
 # (https://github.com/yeyushengfan258/Reversal-icon-theme, GPL-3.0):
@@ -9,7 +9,7 @@
 #   Reversal-green    Reversal-grey     Reversal-lightblue
 #   Reversal-orange   Reversal-pink     Reversal-purple  Reversal-red
 #
-# Nada é aplicado: quem escolhe a versão é a página "Pad2PS" das preferências
+# Nada é aplicado: quem escolhe a versão é a página "ModuDock" das preferências
 # (chave pad2ps-icons-enabled/pad2ps-icons-variant). Nada é escrito fora de
 # $XDG_DATA_HOME e do cache do usuário.
 #
@@ -28,7 +28,7 @@ ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 CACHE_HOME="${XDG_CACHE_HOME:-$HOME/.cache}"
 ICON_DIR="$DATA_HOME/icons"
-CACHE_DIR="$CACHE_HOME/pad2ps/reversal"
+CACHE_DIR="$CACHE_HOME/modudock/reversal"
 URL="https://codeload.github.com/yeyushengfan258/Reversal-icon-theme/tar.gz/refs/heads/master"
 
 ALL_VARIANTS=(default black blue brown cyan green grey lightblue orange pink purple red)
@@ -243,4 +243,4 @@ done
 
 step "Pronto"
 echo "   $(find "$ICON_DIR" -maxdepth 1 -type d -name 'Reversal*' | wc -l) temas Reversal em $ICON_DIR"
-echo "   escolha a versão em: gnome-extensions prefs zorin-taskbar@zorinos.com → Pad2PS"
+echo "   escolha a versão em: gnome-extensions prefs zorin-taskbar@zorinos.com → ModuDock"

@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 2: modelo e cache da área de transferência.
+ * ModuDock — Módulo 2: modelo e cache da área de transferência.
  *
  * Porte reduzido do motor do Clipboard Indicator
  * (https://github.com/Tudmotu/gnome-shell-extension-clipboard-indicator),
@@ -128,7 +128,7 @@ export class ClipboardStore {
         try {
           [, contents] = file.load_contents_finish(result)
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): não foi possível ler o histórico — ${error}`)
+          console.error(`ModuDock: não foi possível ler o histórico — ${error}`)
           resolve([])
           return
         }
@@ -138,7 +138,7 @@ export class ClipboardStore {
           const parsed = JSON.parse(new TextDecoder().decode(contents))
           raw = Array.isArray(parsed) ? parsed : []
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): histórico ilegível, começando vazio — ${error}`)
+          console.error(`ModuDock: histórico ilegível, começando vazio — ${error}`)
         }
 
         resolve(raw
@@ -165,7 +165,7 @@ export class ClipboardStore {
       const [, bytes] = Gio.File.new_for_path(path).load_contents(null)
       return new ClipboardEntry(mimetype, bytes, pinned)
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): imagem do histórico indisponível — ${error}`)
+      console.error(`ModuDock: imagem do histórico indisponível — ${error}`)
       return null
     }
   }
@@ -177,7 +177,7 @@ export class ClipboardStore {
       .map((entry) => this.saveImage(entry))
 
     Promise.all(pending)
-      .catch((error) => console.error(`Pad2PS Dock (Beta): falha ao salvar imagem — ${error}`))
+      .catch((error) => console.error(`ModuDock: falha ao salvar imagem — ${error}`))
       .then(() => this._writeRegistry(entries))
   }
 
@@ -209,7 +209,7 @@ export class ClipboardStore {
         try {
           file.replace_contents_finish(result)
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): falha ao gravar o histórico — ${error}`)
+          console.error(`ModuDock: falha ao gravar o histórico — ${error}`)
         }
 
         this.#writing = false
@@ -229,7 +229,7 @@ export class ClipboardStore {
           try {
             file.replace_contents_finish(result)
           } catch (error) {
-            console.error(`Pad2PS Dock (Beta): falha ao gravar a imagem — ${error}`)
+            console.error(`ModuDock: falha ao gravar a imagem — ${error}`)
           }
           resolve()
         })
@@ -244,7 +244,7 @@ export class ClipboardStore {
         try {
           file.delete_finish(result)
         } catch (error) {
-          console.error(`Pad2PS Dock (Beta): falha ao apagar a imagem — ${error}`)
+          console.error(`ModuDock: falha ao apagar a imagem — ${error}`)
         }
       })
   }

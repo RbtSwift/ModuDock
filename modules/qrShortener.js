@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock (Beta) — Módulo 9: encurtador de links + QR Code.
+ * ModuDock — Módulo 9: encurtador de links + QR Code.
  *
  * O QR é desenhado localmente com Cairo em um St.DrawingArea (qrEncoder.js),
  * sem serviço externo. O encurtamento usa is.gd/TinyURL (sem chave) ou
@@ -98,7 +98,7 @@ export class QrShortenerModule extends BaseModule {
     this._copyButton.connect('clicked', () => {
       if (!this._shortUrl) return
       this.copyToClipboard(this._shortUrl)
-      this.notify('Pad2PS Dock (Beta)', 'Link curto copiado.')
+      this.notify('ModuDock', 'Link curto copiado.')
     })
     this._linkBox.add_child(this._copyButton)
 

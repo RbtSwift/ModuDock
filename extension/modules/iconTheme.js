@@ -1,5 +1,5 @@
 /*
- * Pad2PS Dock Beta Zorin — tema de ícones e pastas (Reversal).
+ * ModuDock — tema de ícones e pastas (Reversal).
  *
  * O Reversal não vem na ISO do Zorin: scripts/install-reversal.sh baixa o
  * repositório do projeto e monta as 12 versões de cor em ~/.local/share/icons.
@@ -71,7 +71,7 @@ export class Pad2psIconTheme {
         schema_id: 'org.gnome.desktop.interface',
       })
     } catch (error) {
-      console.error(`Pad2PS Dock (Beta): sem org.gnome.desktop.interface — ${error}`)
+      console.error(`ModuDock: sem org.gnome.desktop.interface — ${error}`)
       this._interface = null
       return
     }
@@ -110,7 +110,7 @@ export class Pad2psIconTheme {
 
     if (!isReversalInstalled(variant)) {
       console.warn(
-        `Pad2PS Dock (Beta): ${name} não está instalado — ` +
+        `ModuDock: ${name} não está instalado — ` +
         'rode bash scripts/install-reversal.sh',
       )
       return

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Pad2PS Dock Beta Zorin — desfaz o install-local.sh.
+# ModuDock — desfaz o install-local.sh.
 #
 # Remove só o que o instalador criou (extensões do Zorin, temas, ícones, fontes,
 # wallpapers, sons, app Aparência, launcher e atalho) e devolve as chaves de
-# gsettings e as listas de extensões salvas em ~/.config/pad2ps-zorin/.
+# gsettings e as listas de extensões salvas em ~/.config/modudock/.
 set -euo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -23,12 +23,12 @@ DESKTOP_DIR="$DATA_HOME/applications"
 step() { printf '\n→ %s\n' "$*"; }
 
 step "Restaurando gsettings e listas de extensões"
-if [[ -f "$CONFIG_HOME/pad2ps-zorin/gsettings.json" ]]; then
+if [[ -f "$CONFIG_HOME/modudock/gsettings.json" || -f "$CONFIG_HOME/pad2ps-zorin/gsettings.json" ]]; then
     python3 "$ROOT/scripts/zorin-settings.py" restore
 else
     echo "   sem backup de gsettings"
 fi
-if [[ -f "$CONFIG_HOME/pad2ps-zorin/extensions.json" ]]; then
+if [[ -f "$CONFIG_HOME/modudock/extensions.json" || -f "$CONFIG_HOME/pad2ps-zorin/extensions.json" ]]; then
     python3 "$ROOT/scripts/zorin-extensions.py" restore
 else
     echo "   sem backup de extensões"
@@ -75,8 +75,8 @@ rm -rf "$ICON_DIR/hicolor"/*/apps/zorin-appearance.png \
 
 cat <<EOF
 
-Removido. Os backups ficaram em $CONFIG_HOME/pad2ps-zorin/ (apague a pasta se
-não quiser mais voltar a esta instalação).
+Removido. Os backups ficaram em $CONFIG_HOME/modudock/ (instalações antigas
+usam $CONFIG_HOME/pad2ps-zorin/; apague a pasta se não quiser mais voltar).
 
 Saia da sessão e entre de novo para o GNOME Shell deixar de carregar as
 extensões do Zorin.

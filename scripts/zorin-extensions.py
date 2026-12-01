@@ -36,8 +36,13 @@ CONFIG_HOME = pathlib.Path(
     os.environ.get("XDG_CONFIG_HOME") or pathlib.Path.home() / ".config"
 )
 EXT_DIR = DATA_HOME / "gnome-shell/extensions"
-BACKUP_DIR = CONFIG_HOME / "pad2ps-zorin"
+BACKUP_DIR = CONFIG_HOME / "modudock"
 BACKUP_FILE = BACKUP_DIR / "extensions.json"
+# Backups do nome anterior continuam valendo para desfazer uma instalação antiga.
+LEGACY_BACKUP_DIR = CONFIG_HOME / "pad2ps-zorin"
+if not BACKUP_FILE.exists() and (LEGACY_BACKUP_DIR / "extensions.json").exists():
+    BACKUP_DIR = LEGACY_BACKUP_DIR
+    BACKUP_FILE = BACKUP_DIR / "extensions.json"
 
 TASKBAR = "zorin-taskbar@zorinos.com"
 MENU = "zorin-menu@zorinos.com"

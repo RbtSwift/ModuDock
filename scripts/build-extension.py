@@ -23,20 +23,20 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "zorin" / "extensions"
 TASKBAR = SRC / "zorin-taskbar@zorinos.com"
 MENU = SRC / "zorin-menu@zorinos.com"
-# Módulos Extras: código próprio (o do Pad2PS Dock Beta), não vem da ISO.
+# Módulos Extras: código próprio (o do ModuDock), não vem da ISO.
 MODULES = ROOT / "modules"
 OUT = ROOT / "extension"
 
 METADATA = """{
   "uuid": "zorin-taskbar@zorinos.com",
-  "name": "Pad2PS Dock Config",
-  "description": "Barra de tarefas e menu de aplicativos do Zorin OS 18 numa extensão só: zorin-taskbar v70 e zorin-menu da ISO oficial, fundidos por Pad2PS.",
+  "name": "ModuDock",
+  "description": "Barra de tarefas e menu de aplicativos numa extensão só, com base no Zorin OS 18 (zorin-taskbar + zorin-menu da ISO oficial) e os Módulos Extras do ModuDock.",
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 91,
-  "version-name": "5.2.0-zorin.21",
-  "url": "https://github.com/RbtSwift/Pad2PS-Dock-Beta-Zorin"
+  "version": 94,
+  "version-name": "5.4.0",
+  "url": "https://github.com/RbtSwift/ModuDock"
 }
 """
 
@@ -284,7 +284,7 @@ MENU_GESTURES = """/*
  *
  * A escolha é por detecção de recurso, não por versão, e o callback recebe só
  * o deslocamento vertical em pixels — o que os dois modelos têm em comum depois
- * de normalizados. Mesmo padrão usado no Pad2PS Dock Beta (createAction).
+ * de normalizados. Mesmo padrão usado no ModuDock (createAction).
  */
 
 import Clutter from 'gi://Clutter';
@@ -350,7 +350,7 @@ export function createClick(actor, {enabled = true, onClick, onLongPress, onPres
             return gesture.get_button();
         },
         // ClickAction.release() cancelava o clique em curso; no gesto não há
-        // equivalente necessário (o Pad2PS Dock Beta também o dispensa na 49+).
+        // equivalente necessário (o ModuDock também o dispensa na 49+).
         release() {},
     };
 }
@@ -385,10 +385,10 @@ export function createPanScroll(actor, onPan) {
 """
 
 # O ícone do botão do menu era o logo do Zorin (menu/zorin-icon-symbolic.svg,
-# da ISO). No Pad2PS ele é o logo do Pad2PS Dock, desenhado com currentColor
+# da ISO). No ModuDock ele é o logo do ModuDock, desenhado com currentColor
 # para o St recolorir como ícone simbólico.
 # O ícone do botão do menu era o logo do Zorin (menu/zorin-icon-symbolic.svg,
-# da ISO). No Pad2PS ele é o logo colorido do Pad2PS Dock, o mesmo do ícone do
+# da ISO). No ModuDock ele é o logo colorido do ModuDock, o mesmo do ícone do
 # app: ladrilho com gradiente índigo/rosa e a casinha branca. O nome do arquivo
 # NÃO termina em "-symbolic" e o St.Icon leva a classe pad2ps-logo-icon, senão
 # o St recolhe o SVG com a cor do tema e o colorido some.
@@ -413,15 +413,15 @@ PAD2PS_LOGO = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="32 32 448 448"
 
 # A Shell 51 não acompanha sozinha org.gnome.desktop.interface color-scheme:
 # com o sistema no claro a barra e os menus continuam escuros. Este módulo lê
-# a escolha do sistema, expõe a paleta do Pad2PS (a mesma superfície do menu
+# a escolha do sistema, expõe a paleta do ModuDock (a mesma superfície do menu
 # de apps do tema, nos dois tons) e avisa quando o usuário troca claro/escuro.
 PAD2PS_THEME = """/*
- * Pad2PS: paleta única da barra e do menu.
+ * ModuDock: paleta única da barra e do menu.
  *
  * A Shell 51 não acompanha sozinha org.gnome.desktop.interface color-scheme:
  * com o sistema no claro a barra e os menus continuam escuros. A paleta repete
  * os tons de superfície do tema do Shell (os mesmos do menu de apps) para a
- * barra e o menu do Pad2PS ficarem com a mesma cor, e o vigia abaixo refaz a
+ * barra e o menu do ModuDock ficarem com a mesma cor, e o vigia abaixo refaz a
  * escolha quando o usuário troca claro/escuro nas configurações do sistema.
  */
 
@@ -659,7 +659,7 @@ PT_BR = {
     "Use a fixed width for the application titles": "Usar largura fixa para os títulos dos aplicativos",
     "Use hotkeys to activate apps": "Usar teclas de atalho para ativar aplicativos",
     "Use the favorite icons as application launchers": "Usar os ícones favoritos como lançadores de aplicativos",
-    "Use the Pad2PS Dock logo as the menu icon": "Usar o logo do Pad2PS Dock como ícone do menu",
+    "Use the ModuDock logo as the menu icon": "Usar o logo do ModuDock como ícone do menu",
     "Visible": "Visível",
     "Weekday": "Dia da semana",
     "Window preview options": "Opções de pré-visualização de janelas",
@@ -698,9 +698,9 @@ PT_BR = {
 # O Shell carrega só este stylesheet.css. A barra recebe a cor da superfície do
 # menu por style inline (transparency.js); aqui ficam o logo colorido e as
 # regras do modo claro, ligadas pela classe pad2ps-light na uiGroup.
-PAD2PS_CSS = """/* ---- Pad2PS: logo colorido e modo claro da barra e do menu ---- */
+PAD2PS_CSS = """/* ---- ModuDock: logo colorido e modo claro da barra e do menu ---- */
 
-/* O logo do Pad2PS é colorido: sem isto o St o recolore como simbólico. */
+/* O logo do ModuDock é colorido: sem isto o St o recolore como simbólico. */
 .pad2ps-logo-icon {
   -st-icon-style: regular;
 }
@@ -1014,7 +1014,7 @@ MODULES_PANEL_PAIRS = [
     # caixas dos módulos.
     ("""      this._setAllocationMap()
 """,
-     """      // Caixas dos módulos do Pad2PS: são elementos próprios da barra, com
+     """      // Caixas dos módulos do ModuDock: são elementos próprios da barra, com
       // posição fixa (canto esquerdo, centro e antes da bandeja).
       this._pad2psModuleBoxes = {
         left: Utils.createBoxLayout({ name: 'pad2psModulesLeft' }),
@@ -1118,7 +1118,7 @@ APPICONS_PAIRS = [
 """),
 ]
 
-# Ícones das categorias do menu: SVG do Pad2PS no lugar da arte do XDG.
+# Ícones das categorias do menu: SVG do ModuDock no lugar da arte do XDG.
 MENU_CATEGORY_ICONS = {
     "menu/widgets/miscMenuItems.js": [
         ("""import Clutter from 'gi://Clutter';
@@ -1134,11 +1134,11 @@ import St from 'gi://St';
         ("import * as Utils from '../utils.js';\n",
          "import * as Utils from '../utils.js';\n"
          "\n"
-         "/* ---- Pad2PS: ícones das categorias do menu de aplicativos ----\n"
+         "/* ---- ModuDock: ícones das categorias do menu de aplicativos ----\n"
          " *\n"
          " * Cada <Menu> do XDG chega com um id do gnome-menus — 'Accessories',\n"
          " * 'Games', 'wine-wine'… — e um ícone próprio. Aqui o id vira a arte do\n"
-         " * Pad2PS que veio do projeto de logos (SVG colorido, na pasta\n"
+         " * ModuDock que veio do projeto de logos (SVG colorido, na pasta\n"
          " * category-icons/ desta extensão). O id é comparado sem caixa e sem o\n"
          " * caminho do menu; o que não estiver na lista continua com o ícone do\n"
          " * sistema.\n"
@@ -1213,9 +1213,9 @@ import St from 'gi://St';
 
 MENU_FILE_PAIRS = {
     "menu/widgets/menuButton.js": [
-        # O botão do menu usa o logo colorido do Pad2PS Dock, não o do Zorin.
+        # O botão do menu usa o logo colorido do ModuDock, não o do Zorin.
         ("    _setIcon() {\n        const menu_icon = EXTENSION_PATH + (\n            SETTINGS.get_boolean('logo-icon') ?\n            '/zorin-icon-symbolic.svg' :\n            '/app-grid-symbolic.svg'\n        );\n        this._icon.set_gicon(Gio.icon_new_for_string(menu_icon));\n    }\n",
-         "    _setIcon() {\n        const useLogo = SETTINGS.get_boolean('logo-icon');\n        const menu_icon = EXTENSION_PATH + (\n            useLogo ? '/pad2ps-logo.svg' : '/app-grid-symbolic.svg'\n        );\n\n        // O logo do Pad2PS é colorido: a classe tira o estilo simbólico do St,\n        // que recolore SVGs com a cor do tema. A grade do Zorin segue simbólica.\n        this._icon.set_style_class_name(\n            useLogo ? 'popup-menu-icon pad2ps-logo-icon' : 'popup-menu-icon',\n        );\n        this._icon.set_gicon(Gio.icon_new_for_string(menu_icon));\n    }\n"),
+         "    _setIcon() {\n        const useLogo = SETTINGS.get_boolean('logo-icon');\n        const menu_icon = EXTENSION_PATH + (\n            useLogo ? '/pad2ps-logo.svg' : '/app-grid-symbolic.svg'\n        );\n\n        // O logo do ModuDock é colorido: a classe tira o estilo simbólico do St,\n        // que recolore SVGs com a cor do tema. A grade do Zorin segue simbólica.\n        this._icon.set_style_class_name(\n            useLogo ? 'popup-menu-icon pad2ps-logo-icon' : 'popup-menu-icon',\n        );\n        this._icon.set_gicon(Gio.icon_new_for_string(menu_icon));\n    }\n"),
     ],
     "menu/layouts/layouts.js": [
         ("import * as StandardLayout from './standardLayout.js'\n",
@@ -1397,7 +1397,7 @@ function buildMenuPage(settings) {
   const buttonGroup = new Adw.PreferencesGroup({ title: _('Menu button') })
 
   const logoRow = new Adw.SwitchRow({
-    title: _('Use the Pad2PS Dock logo as the menu icon'),
+    title: _('Use the ModuDock logo as the menu icon'),
   })
   settings.bind('logo-icon', logoRow, 'active', Gio.SettingsBindFlags.DEFAULT)
   buttonGroup.add(logoRow)
@@ -1418,7 +1418,7 @@ function buildMenuPage(settings) {
 
 # A Shell entrega um AdwPreferencesWindow, que mostra as páginas como abas no
 # cabeçalho (a barra lateral dele não existe). Para as categorias ficarem à
-# esquerda, como no Pad2PS Dock Beta, a janela recebe um conteúdo próprio:
+# esquerda, como no ModuDock, a janela recebe um conteúdo próprio:
 # lista lateral + pilha de páginas. As páginas continuam sendo as mesmas
 # AdwPreferencesPage dos .ui.
 PREFS_SIDEBAR = """
@@ -1626,7 +1626,7 @@ def apply_pt_br(target):
     lines = [
         'msgid ""',
         'msgstr ""',
-        '"Project-Id-Version: Pad2PS Dock Beta Zorin\\n"',
+        '"Project-Id-Version: ModuDock\\n"',
         '"Language: pt_BR\\n"',
         '"MIME-Version: 1.0\\n"',
         '"Content-Type: text/plain; charset=UTF-8\\n"',
@@ -1670,7 +1670,7 @@ def main():
     copy_tree(MENU, OUT / "menu",
               skip=("metadata.json", "stylesheet.css", "locale"))
 
-    # Ícones das categorias do menu: SVG coloridos do Pad2PS (assets/categories).
+    # Ícones das categorias do menu: SVG coloridos do ModuDock (assets/categories).
     category_target = OUT / "menu" / "category-icons"
     category_target.mkdir()
     for svg in sorted((ROOT / "assets" / "categories").glob("*.svg")):
