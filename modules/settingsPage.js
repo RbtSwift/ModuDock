@@ -31,6 +31,9 @@ const MODULES = [
       { type: 'password', key: 'music-tmdb-key', title: 'TMDB — Chave da API (v3)', subtitle: 'Opcional: pôster, nome da obra e temporada/episódio' },
       { type: 'note', text: 'A chave do TMDB é opcional e puramente estética: sem ela, o player funciona exatamente como antes.' },
       { type: 'test', check: 'tmdb', title: 'Verificar chave do TMDB', subtitle: 'Consulta a configuração da API com a chave digitada acima' },
+      { type: 'password', key: 'music-youtube-key', title: 'YouTube — Chave da API (v3)', subtitle: 'Opcional: canal, ano e pôster quando toca um vídeo do YouTube' },
+      { type: 'note', text: 'Também é opcional e estético: o player só usa em vídeos do YouTube. Com a URL do vídeo a consulta custa 1 unidade; sem ela, a busca custa 100 por vídeo (limite diário do YouTube).' },
+      { type: 'test', check: 'youtubePlayer', title: 'Verificar chave do YouTube', subtitle: 'Consulta um vídeo público com a chave digitada acima' },
     ],
   },
   {

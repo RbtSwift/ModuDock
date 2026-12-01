@@ -11,6 +11,7 @@
 
 import { formatError, http, queryString } from './httpClient.js'
 import { describeTmdbError, TmdbClient } from './tmdb.js'
+import { describeYoutubeError, YoutubeClient } from './youtube.js'
 
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
 const TWITCH_API = 'https://api.twitch.tv/helix'
@@ -329,6 +330,17 @@ async function checkYouTube(settings) {
   }
 }
 
+async function checkYoutubePlayer(settings) {
+  const key = settings.get_string('music-youtube-key').trim()
+  if (!key) throw new Error('Informe a chave do YouTube Data API v3 no campo acima.')
+
+  try {
+    return await new YoutubeClient(key).validate()
+  } catch (error) {
+    throw new Error(describeYoutubeError(error))
+  }
+}
+
 /* ------------------------------------------------------------------ QR */
 
 async function checkQr(settings) {
@@ -398,6 +410,7 @@ const CHECKS = {
   alphavantage: checkAlphaVantage,
   twitch: checkTwitch,
   youtube: checkYouTube,
+  youtubePlayer: checkYoutubePlayer,
   qr: checkQr,
 }
 

@@ -31,6 +31,10 @@
       <default>''</default>
       <summary>Chave da API do TMDB v3, opcional e apenas estética: pôster, nome da obra e temporada/episódio</summary>
     </key>
+    <key type="s" name="music-youtube-key">
+      <default>''</default>
+      <summary>Chave da YouTube Data API v3, opcional e apenas estética: canal, ano e pôster de vídeos do YouTube</summary>
+    </key>
     <key type="s" name="music-bar-position">
       <default>'right'</default>
       <choices>

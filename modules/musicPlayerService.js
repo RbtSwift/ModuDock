@@ -35,6 +35,7 @@ const EMPTY_META = {
   artist: '',
   album: '',
   artUrl: '',
+  url: '',
   duration: 0,
   changed: false,
 }
@@ -496,6 +497,11 @@ export const MusicPlayerService = GObject.registerClass(
       const trackId = meta['mpris:trackid']
         ? this._extractVariantString(meta['mpris:trackid'])
         : ''
+      // Nem todo player expõe xesam:url; quando expõe, dá o vídeo do YouTube
+      // sem gastar a busca (100 unidades) da API.
+      const url = meta['xesam:url']
+        ? this._extractVariantString(meta['xesam:url'])
+        : ''
 
       const rawLen = meta['mpris:length']
       const lengthMicro = rawLen
@@ -526,6 +532,7 @@ export const MusicPlayerService = GObject.registerClass(
         current.trackId === trackId &&
         current.album === album &&
         current.artUrl === artUrl &&
+        current.url === url &&
         current.duration === knownDuration
       )
         return
@@ -536,6 +543,7 @@ export const MusicPlayerService = GObject.registerClass(
         artist,
         album,
         artUrl,
+        url,
         duration: knownDuration,
         changed: true,
       }
@@ -664,6 +672,10 @@ export const MusicPlayerService = GObject.registerClass(
 
     get album() {
       return this._currentMeta.album
+    }
+
+    get url() {
+      return this._currentMeta.url
     }
 
     get positionMs() {

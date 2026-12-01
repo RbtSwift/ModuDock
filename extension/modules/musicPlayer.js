@@ -33,6 +33,7 @@ import { http } from './httpClient.js'
 import { LyricsClient } from './musicLyrics.js'
 import { PillProgress } from './musicProgress.js'
 import { TmdbClient } from './tmdb.js'
+import { isYoutubeContext, YoutubeClient } from './youtube.js'
 
 /* O anel anda a cada 200 ms, lendo o relógio interpolado do serviço. */
 const PROGRESS_TICK_MS = 200
@@ -78,8 +79,9 @@ export class MusicPlayerModule extends BaseModule {
     this._lyricMarqueeId = 0
     this._progressTickId = 0
     this._tmdbInfo = null
-    this._tmdbToken = 0
-    this._tmdbPosterUri = ''
+    this._youtubeInfo = null
+    this._mediaToken = 0
+    this._remotePosterUri = ''
 
     this._cacheDir = GLib.build_filenamev([
       GLib.get_user_cache_dir(),
@@ -118,14 +120,16 @@ export class MusicPlayerModule extends BaseModule {
       'changed::music-show-progress',
       () => this._applyProgressVisibility(),
       'changed::music-tmdb-key',
-      () => this._onTmdbKeyChanged(),
+      () => this._onMediaKeyChanged(),
+      'changed::music-youtube-key',
+      () => this._onMediaKeyChanged(),
       this,
     )
   }
 
   destroy() {
     this._destroyed = true
-    this._tmdbToken++
+    this._mediaToken++
 
     this._service?.disconnectObject(this)
     this._service?.destroy()
@@ -448,13 +452,14 @@ export class MusicPlayerModule extends BaseModule {
 
     if (!artUrl) {
       this._resetArt()
-      this._tmdbPosterUri = ''
-      // A capa do TMDB só entra quando o MPRIS não manda uma.
-      if (this._tmdbInfo?.posterUrl) this._loadTmdbArt(this._tmdbInfo.posterUrl)
+      this._remotePosterUri = ''
+      // Pôster do TMDB ou do YouTube só entra quando o MPRIS não manda capa.
+      const poster = this._tmdbInfo?.posterUrl ?? this._youtubeInfo?.posterUrl
+      if (poster) this._loadRemoteArt(poster)
       return
     }
 
-    this._tmdbPosterUri = ''
+    this._remotePosterUri = ''
     const cached = this._artCache.get(artUrl)
     if (cached) {
       this._applyArt(cached, artUrl)
@@ -549,7 +554,7 @@ export class MusicPlayerModule extends BaseModule {
     const key = this._settings.get_string('music-tmdb-key').trim()
     if (!key || !title) return
 
-    const token = this._tmdbToken
+    const token = this._mediaToken
     const trackId = `${title}|${artist}`
     const result = await this.attempt(() =>
       new TmdbClient(key).lookup({ title, artist, album }),
@@ -557,13 +562,13 @@ export class MusicPlayerModule extends BaseModule {
 
     // Falha aqui é silenciosa de propósito: pôster é enfeite, não propósito.
     if (!result.ok || !result.value) return
-    if (token !== this._tmdbToken || this._lastTrackId !== trackId) return
+    if (token !== this._mediaToken || this._lastTrackId !== trackId) return
 
     this._tmdbInfo = result.value
     this._popupWork.text = this._tmdbLabel(result.value)
 
     if (result.value.posterUrl && !this._artUrl)
-      this._loadTmdbArt(result.value.posterUrl)
+      this._loadRemoteArt(result.value.posterUrl)
   }
 
   _tmdbLabel(info) {
@@ -579,14 +584,14 @@ export class MusicPlayerModule extends BaseModule {
     return parts.join(' · ')
   }
 
-  /** Pôster do TMDB na pílula e no popover, com as cores tiradas dele. */
-  async _loadTmdbArt(posterUrl) {
+  /** Pôster remoto (TMDB ou YouTube) na pílula e no popover. */
+  async _loadRemoteArt(posterUrl) {
     if (!posterUrl || this._artUrl || this._destroyed) return
 
-    const token = this._tmdbToken
+    const token = this._mediaToken
     const result = await this.attempt(() => this._resolveArtPath(posterUrl))
     if (!result.ok || !result.value) return
-    if (token !== this._tmdbToken || this._artUrl || this._destroyed) return
+    if (token !== this._mediaToken || this._artUrl || this._destroyed) return
 
     const path = result.value
     const entry = {
@@ -594,35 +599,80 @@ export class MusicPlayerModule extends BaseModule {
       colors: colorsFromFile(path),
     }
     this._artCache.set(posterUrl, entry)
-    this._tmdbPosterUri = posterUrl
+    this._remotePosterUri = posterUrl
     this._applyArt(entry, posterUrl)
   }
 
-  _clearTmdbArt() {
-    if (!this._tmdbPosterUri) return
-    this._tmdbPosterUri = ''
+  _clearRemoteArt() {
+    if (!this._remotePosterUri) return
+    this._remotePosterUri = ''
     if (!this._artUrl) this._resetArt()
   }
 
-  _clearTmdb() {
-    this._tmdbToken++
+  /** YouTube: só com chave e quando o player expõe um vídeo do YouTube. */
+  async _lookupYoutube(title, artist, album, identity, url, artUrl) {
+    const key = this._settings.get_string('music-youtube-key').trim()
+    if (!key || !title) return
+
+    const token = this._mediaToken
+    const trackId = `${title}|${artist}`
+    const result = await this.attempt(() =>
+      new YoutubeClient(key).lookup({ title, artist, album, identity, url, artUrl }),
+    )
+
+    if (!result.ok || !result.value) return
+    if (token !== this._mediaToken || this._lastTrackId !== trackId) return
+
+    this._youtubeInfo = result.value
+    this._popupWork.text = this._youtubeLabel(result.value)
+
+    if (result.value.posterUrl && !this._artUrl)
+      this._loadRemoteArt(result.value.posterUrl)
+  }
+
+  _youtubeLabel(info) {
+    const parts = ['YouTube']
+    const artist = this._artistLabel?.text ?? ''
+
+    if (info.channel && info.channel !== artist) parts.push(info.channel)
+    if (info.year > 0) parts.push(String(info.year))
+
+    return parts.join(' · ')
+  }
+
+  /** TMDB para obra/série; YouTube para vídeo — um não atropela o outro. */
+  _lookupVideoInfo(title, artist, album, identity, url, artUrl) {
+    if (isYoutubeContext({ title, album, identity, url, artUrl })) {
+      this._lookupYoutube(title, artist, album, identity, url, artUrl)
+      return
+    }
+
+    this._lookupTmdb(title, artist, album)
+  }
+
+  _clearMediaInfo() {
+    this._mediaToken++
     this._tmdbInfo = null
+    this._youtubeInfo = null
     if (this._popupWork) this._popupWork.text = ''
-    this._clearTmdbArt()
+    this._clearRemoteArt()
   }
 
   /** Chave digitada nas Preferências: refaz a busca da faixa atual. */
-  _onTmdbKeyChanged() {
+  _onMediaKeyChanged() {
     if (this._destroyed || !this._lastTrackId) return
 
     const title = this._titleLabel?.text ?? ''
     if (!title) return
 
-    this._clearTmdb()
-    this._lookupTmdb(
+    this._clearMediaInfo()
+    this._lookupVideoInfo(
       title,
       this._artistLabel?.text ?? '',
       this._service?.album ?? '',
+      this._service?.activePlayerName ?? '',
+      this._service?.url ?? '',
+      this._artUrl ?? '',
     )
   }
 
@@ -666,7 +716,7 @@ export class MusicPlayerModule extends BaseModule {
     this._popupTitle.x_expand = true
     this._popupArtist = makeTextLabel({ dim: true, ellipsize: true })
     this._popupAlbum = makeTextLabel({ dim: true, ellipsize: true })
-    // Obra e temporada/episódio vindos do TMDB (vazio sem chave ou sem match).
+    // Obra do TMDB ou vídeo do YouTube (vazio sem chave ou sem match).
     this._popupWork = makeTextLabel({ dim: true, ellipsize: true })
 
     info.add_child(this._popupTitle)
@@ -836,7 +886,7 @@ export class MusicPlayerModule extends BaseModule {
       this._clearLyrics()
       this._setLyricsMode(false)
       this._progress.reset()
-      this._clearTmdb()
+      this._clearMediaInfo()
       return
     }
 
@@ -847,9 +897,16 @@ export class MusicPlayerModule extends BaseModule {
       this._clearLyrics()
       this._setLyricsMode(false)
       this._progress.reset()
-      this._clearTmdb()
+      this._clearMediaInfo()
       this._fetchLyrics(title, artist, duration)
-      this._lookupTmdb(title, artist, this._service?.album ?? '')
+      this._lookupVideoInfo(
+        title,
+        artist,
+        this._service?.album ?? '',
+        this._service?.activePlayerName ?? '',
+        this._service?.url ?? '',
+        artUrl,
+      )
     }
 
     this._titleLabel.text = title || 'Sem título'

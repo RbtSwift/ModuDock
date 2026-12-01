@@ -64,7 +64,11 @@ sincronizada e controles. A chave do **TMDB (v3)** em Preferências → Módulos
 Extras → Player de Música é **opcional e puramente estética**: com ela, o
 popover mostra o pôster, o nome da obra e a temporada/episódio quando o título
 traz marcas como `S02E05`, `2x05` ou `Temporada 2, Episódio 5`; sem ela, o
-módulo funciona exatamente como antes.
+módulo funciona exatamente como antes. A chave do **YouTube Data API v3**, no
+mesmo lugar, também é opcional e estética: quando o player expõe um vídeo do
+YouTube (título, álbum ou nome do player), o popover mostra o canal, o ano e o
+pôster do vídeo. A consulta usa a cota do YouTube Data API: quando a URL do
+vídeo está disponível, custa 1 unidade; sem ela, a busca custa 100 por vídeo.
 
 O **Gerenciador de Tarefas** (`taskmanager`) é o resumo do monitor do sistema
 na barra: CPU e memória em porcentagem, e um popover com o processador, a
@@ -90,9 +94,9 @@ O **Conta-Gotas & Régua** (`colorpicker`) usa o seletor nativo do Shell
 cor em hex/RGB/HSL e guarda as recentes; a régua é um overlay no monitor
 principal onde clique e arraste medem a distância em pixels.
 
-Toda chave de API (IA, clima, CoinGecko, Alpha Vantage, Twitch, YouTube,
-encurtador e TMDB) tem um botão **Verificar** logo abaixo dela nas
-Preferências: ele faz uma consulta mínima no serviço e responde se a chave foi
+Toda chave de API (IA, clima, CoinGecko, Alpha Vantage, Twitch, YouTube das
+lives e do player, encurtador e TMDB) tem um botão **Verificar** logo abaixo
+dela nas Preferências: ele faz uma consulta mínima no serviço e responde se a chave foi
 aceita ou, quando o serviço recusa, o status HTTP e o motivo que ele devolveu.
 
 ## Ícones e pastas (Reversal)

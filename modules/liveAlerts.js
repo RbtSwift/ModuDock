@@ -26,10 +26,17 @@ import { BaseModule, makeHeading, makeTextLabel,
   layout,
 } from './baseModule.js'
 import { formatError, http, queryString } from './httpClient.js'
+import { parseFeed } from './rssParsers.js'
 
 const TWITCH_API = 'https://api.twitch.tv/helix'
 const TWITCH_TOKEN_URL = 'https://id.twitch.tv/oauth2/token'
 const YOUTUBE_API = 'https://www.googleapis.com/youtube/v3'
+/* O feed público lista a live ativa e não consome cota. */
+const YOUTUBE_FEED = 'https://www.youtube.com/feeds/videos.xml'
+/* Campos mínimos: a resposta fica pequena e o custo é o mesmo. */
+const YOUTUBE_CHANNEL_FIELDS = 'items(id,snippet(title,thumbnails/default/url))'
+const YOUTUBE_VIDEO_FIELDS =
+  'items(id,snippet(title,channelTitle,liveBroadcastContent),liveStreamingDetails(actualStartTime,actualEndTime,concurrentViewers))'
 const KICK_CHANNEL = 'https://kick.com/api/v2/channels'
 
 /** Logins por pedido na Helix: o limite da Twitch é 100 por chamada. */
@@ -545,77 +552,128 @@ export class LiveAlertsModule extends BaseModule {
 
   /* ------------------------------------------------------------- youtube */
 
+  /**
+   * YouTube sem queimar a cota: `search.list` custa 100 unidades por chamada e
+   * com uma verificação a cada 3 minutos derrubava a cota diária em poucas
+   * horas (HTTP 403 quotaExceeded). O feed público do canal lista a live ativa
+   * entre os vídeos recentes e não consome cota; o `videos.list` (1 unidade)
+   * confirma quais daqueles ids estão ao vivo agora.
+   */
   async _fetchYouTube(channels) {
-    const apiKey = this._settings.get_string('live-youtube-key')
+    const apiKey = this._settings.get_string('live-youtube-key').trim()
     if (!apiKey) throw new Error('Configure a API Key do YouTube.')
 
     const live = []
     const offline = []
+    const failures = []
 
     for (const channel of channels) {
       const handle = channel.name.startsWith('@') ? channel.name : `@${channel.name}`
       // Link /channel/UC… traz o id do canal, não o @handle.
       const byId = /^UC[\w-]{16,}$/.test(channel.name)
-      const info = await http.fetchJson(
-        `${YOUTUBE_API}/channels${queryString(
-          byId
-            ? { part: 'id,snippet', id: channel.name, key: apiKey }
-            : { part: 'id,snippet', forHandle: handle, key: apiKey },
-        )}`,
-        { ttl: 3600 },
+      const channelUrl = byId
+        ? `https://youtube.com/channel/${channel.name}`
+        : `https://youtube.com/${handle}`
+
+      const info = await this.attempt(() =>
+        http.fetchJson(
+          `${YOUTUBE_API}/channels${queryString(
+            byId
+              ? { part: 'id,snippet', id: channel.name, key: apiKey, fields: YOUTUBE_CHANNEL_FIELDS }
+              : { part: 'id,snippet', forHandle: handle, key: apiKey, fields: YOUTUBE_CHANNEL_FIELDS },
+          )}`,
+          { ttl: 3600 },
+        ),
       )
-      const channelId = info?.items?.[0]?.id
-      const channelAvatar = info?.items?.[0]?.snippet?.thumbnails?.default?.url ?? null
-      if (!channelId) {
-        offline.push({ platform: 'youtube', channel: handle, url: `https://youtube.com/${handle}` })
+
+      if (!info.ok) {
+        // Cota estourada não melhora tentando os outros canais.
+        if (/quota/i.test(String(info.error?.message ?? ''))) throw info.error
+        failures.push(`${handle}: ${formatError(info.error)}`)
         continue
       }
 
-      const search = await http.fetchJson(
-        `${YOUTUBE_API}/search${queryString({
-          part: 'snippet',
-          channelId,
-          eventType: 'live',
-          type: 'video',
-          maxResults: 1,
-          key: apiKey,
-        })}`,
-        { ttl: 120 },
-      )
+      const entry = info.value?.items?.[0]
+      const channelAvatar = entry?.snippet?.thumbnails?.default?.url ?? null
 
-      const item = search?.items?.[0]
-      if (!item?.id?.videoId) {
-        offline.push({ platform: 'youtube', channel: handle, url: `https://youtube.com/${handle}` })
+      if (!entry?.id) {
+        offline.push({ platform: 'youtube', channel: handle, url: channelUrl })
         continue
       }
 
-      // O /videos completa o que o /search não dá: audiência e hora de início.
-      // Se falhar, a live continua listada com o que já veio da busca.
+      const feed = await this.attempt(async () => {
+        const xml = await http.fetchText(
+          `${YOUTUBE_FEED}${queryString({ channel_id: entry.id })}`,
+          { ttl: 120 },
+        )
+        return parseFeed(xml)
+      })
+
+      if (!feed.ok) {
+        failures.push(`${handle}: ${formatError(feed.error)}`)
+        continue
+      }
+
+      const ids = []
+      for (const item of feed.value.items.slice(0, 15)) {
+        const id = item.link.match(/(?:[?&]v=|youtu\.be\/|\/shorts\/)([\w-]{11})/)?.[1]
+        if (id && !ids.includes(id)) ids.push(id)
+      }
+
+      if (ids.length === 0) {
+        offline.push({ platform: 'youtube', channel: handle, url: channelUrl })
+        continue
+      }
+
       const details = await this.attempt(() =>
         http.fetchJson(
           `${YOUTUBE_API}/videos${queryString({
-            part: 'liveStreamingDetails',
-            id: item.id.videoId,
+            part: 'snippet,liveStreamingDetails',
+            id: ids.join(','),
             key: apiKey,
+            fields: YOUTUBE_VIDEO_FIELDS,
           })}`,
           { ttl: 120 },
         ),
       )
-      const streaming = details.ok ? details.value?.items?.[0]?.liveStreamingDetails : null
+
+      if (!details.ok) {
+        failures.push(`${handle}: ${formatError(details.error)}`)
+        continue
+      }
+
+      const stream = (details.value?.items ?? []).find(
+        (item) =>
+          item?.snippet?.liveBroadcastContent === 'live' ||
+          (item?.liveStreamingDetails?.actualStartTime &&
+            !item?.liveStreamingDetails?.actualEndTime),
+      )
+
+      if (!stream?.id) {
+        offline.push({ platform: 'youtube', channel: handle, url: channelUrl })
+        continue
+      }
 
       live.push({
-        id: `youtube:${item.id.videoId}`,
+        id: `youtube:${stream.id}`,
         platform: 'youtube',
-        channel: item.snippet?.channelTitle ?? handle,
-        title: item.snippet?.title ?? '',
+        channel: stream.snippet?.channelTitle ?? entry.snippet?.title ?? handle,
+        title: stream.snippet?.title ?? '',
         game: PLATFORM_NAMES.youtube,
-        viewers: streaming?.concurrentViewers ? Number(streaming.concurrentViewers) : null,
-        startedAt: streaming?.actualStartTime ?? null,
+        viewers: stream.liveStreamingDetails?.concurrentViewers
+          ? Number(stream.liveStreamingDetails.concurrentViewers)
+          : null,
+        startedAt: stream.liveStreamingDetails?.actualStartTime ?? null,
         rerun: false,
         avatar: channelAvatar,
-        url: `https://youtube.com/watch?v=${item.id.videoId}`,
+        url: `https://youtube.com/watch?v=${stream.id}`,
       })
     }
+
+    // Só é erro da plataforma se nada respondeu; um canal com problema não
+    // pode apagar a lista dos outros.
+    if (failures.length > 0 && live.length === 0 && offline.length === 0)
+      throw new Error(failures.join(' · '))
 
     return { live, offline }
   }
