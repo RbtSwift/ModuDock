@@ -227,29 +227,18 @@ export class ConnectModule extends BaseModule {
     return button
   }
 
-  /** Linha com interruptor nativo (St.Switch), como os itens do Quick Settings. */
+  /**
+   * Linha com interruptor nativo, como os itens do Quick Settings.
+   *
+   * `St.Switch` não existe no Shell (o interruptor de verdade é o
+   * `PopupMenu.Switch`), e o `PopupSwitchMenuItem` já entrega rótulo, estado e
+   * o sinal `toggled`. Isso importa além da aparência: com `St.Switch` o
+   * `enable()` do módulo lançava `TypeError: Switch is not a constructor`, o
+   * gerenciador destruía o módulo e o botão nunca chegava à barra.
+   */
   _switchItem(label, active, onChange) {
-    const box = layout({ x_expand: true, spacing: 8 })
-
-    const text = makeTextLabel({ text: label, x_expand: true })
-    const toggle = new St.Switch({
-      active,
-      can_focus: true,
-      reactive: true,
-      y_align: Clutter.ActorAlign.CENTER,
-    })
-
-    toggle.connect('notify::active', () => onChange(toggle.active))
-
-    box.add_child(text)
-    box.add_child(toggle)
-
-    const item = new PopupMenu.PopupBaseMenuItem({ reactive: true, can_focus: false })
-    item.add_child(box)
-    item.connect('activate', () => {
-      toggle.active = !toggle.active
-    })
-
+    const item = new PopupMenu.PopupSwitchMenuItem(label, active, { reactive: true })
+    item.connect('toggled', (_item, state) => onChange(state))
     this._section.addMenuItem(item)
     return item
   }

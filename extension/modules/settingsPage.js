@@ -870,7 +870,7 @@ export function buildConnectPage(settings) {
 
   /* --- Módulo 1: transferência de arquivos P2P --- */
   const filesExpander = new Adw.ExpanderRow({
-    title: _('Transferência de Arquivos P2P'),
+    title: _('Transferência de Arquivos'),
     subtitle: _('Vários arquivos, pastas inteiras e APKs, sem compressão, na rede local'),
     icon_name: 'send-to-symbolic',
     show_enable_switch: true,
@@ -952,7 +952,7 @@ export function buildConnectPage(settings) {
 
   /* --- Módulo 2: envio via navegador --- */
   const browserExpander = new Adw.ExpanderRow({
-    title: _('Envio via Navegador (Link / QR Code)'),
+    title: _('Compartilhamento Web e QR'),
     subtitle: _('Link HTTP local e QR Code para baixar ou enviar arquivos sem instalar nada'),
     icon_name: 'web-browser-symbolic',
     show_enable_switch: true,
@@ -1073,7 +1073,7 @@ export function buildConnectPage(settings) {
 
   /* --- Módulo 3: área de transferência e texto rápido --- */
   const clipExpander = new Adw.ExpanderRow({
-    title: _('Área de Transferência e Texto Rápido'),
+    title: _('Clipboard e Texto Rápido'),
     subtitle: _('Sincroniza o texto copiado e manda links para o celular em um clique'),
     icon_name: 'edit-paste-symbolic',
     show_enable_switch: true,
@@ -1169,7 +1169,7 @@ export function buildConnectPage(settings) {
 
   /* --- Módulo 4: notificações do Android e SMS --- */
   const notifyExpander = new Adw.ExpanderRow({
-    title: _('Notificações do Android e SMS'),
+    title: _('Notificações e SMS'),
     subtitle: _('Espelha os avisos do celular no GNOME, com resposta rápida, e manda SMS'),
     icon_name: 'mail-unread-symbolic',
     show_enable_switch: true,
@@ -1338,7 +1338,7 @@ export function buildConnectPage(settings) {
 
   /* --- Módulo 7: armazenamento do celular no Nautilus --- */
   const storageExpander = new Adw.ExpanderRow({
-    title: _('Armazenamento do Celular'),
+    title: _('Armazenamento Remoto'),
     subtitle: _('Monta a memória do aparelho no gerenciador de arquivos (SFTP/WebDAV local via GVfs)'),
     icon_name: 'folder-remote-symbolic',
     show_enable_switch: true,
@@ -1391,7 +1391,7 @@ export function buildConnectPage(settings) {
 
   /* --- Módulo 8: espelhamento e controle de tela --- */
   const screenExpander = new Adw.ExpanderRow({
-    title: _('Espelhamento e Controle de Tela'),
+    title: _('Espelhamento de Tela'),
     subtitle: _('Abre a tela do celular numa janela do GNOME pelo scrcpy sobre ADB Wi-Fi'),
     icon_name: 'video-display-symbolic',
     show_enable_switch: true,

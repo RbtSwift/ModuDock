@@ -24,7 +24,7 @@ export class ConnectScreenModule extends ConnectModule {
   }
 
   static get label() {
-    return 'Espelhamento de tela'
+    return 'Espelhamento de Tela'
   }
 
   _ready() {

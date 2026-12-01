@@ -23,7 +23,7 @@ export class ConnectMediaModule extends ConnectModule {
   }
 
   static get label() {
-    return 'Mídia e volume'
+    return 'Mídia e Volume'
   }
 
   _ready() {

@@ -24,7 +24,7 @@ export class ConnectBrowserModule extends ConnectModule {
   }
 
   static get label() {
-    return 'Enviar pelo navegador'
+    return 'Compartilhamento Web e QR'
   }
 
   static get menuWidth() {

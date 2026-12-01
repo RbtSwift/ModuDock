@@ -23,7 +23,7 @@ export class ConnectClipboardModule extends ConnectModule {
   }
 
   static get label() {
-    return 'Clipboard e texto'
+    return 'Clipboard e Texto Rápido'
   }
 
   static get menuWidth() {

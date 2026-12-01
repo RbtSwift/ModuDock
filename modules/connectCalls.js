@@ -23,7 +23,7 @@ export class ConnectCallsModule extends ConnectModule {
   }
 
   static get label() {
-    return 'Chamadas e Localizar'
+    return 'Chamadas e Localizar Celular'
   }
 
   _ready() {

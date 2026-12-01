@@ -23,7 +23,7 @@ export class ConnectStorageModule extends ConnectModule {
   }
 
   static get label() {
-    return 'Armazenamento remoto'
+    return 'Armazenamento Remoto'
   }
 
   _ready() {

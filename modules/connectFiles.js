@@ -26,7 +26,7 @@ export class ConnectFilesModule extends ConnectModule {
   }
 
   static get label() {
-    return 'Arquivos P2P'
+    return 'Transferência de Arquivos'
   }
 
   static get menuWidth() {
