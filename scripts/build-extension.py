@@ -34,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 99,
-  "version-name": "5.7.0",
+  "version": 100,
+  "version-name": "5.8.0",
   "url": "https://github.com/RbtSwift/ModuDock"
 }
 """

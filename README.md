@@ -141,7 +141,7 @@ padrão, para conviver com o LocalSend na `53317`); o nome deste computador na
 rede também. O pareamento e a sessão funcionam sem internet,
 com a ressalva óbvia de que o firewall precisa liberar as duas portas.
 
-## Módulos do Connect (Fase 1)
+## Módulos do Connect (Fases 1 e 2)
 
 Os dois primeiros módulos da aba Connect não têm botão na barra: eles moram no
 popover do Celular e em Preferências → **Connect**, cada um com o seu
@@ -189,6 +189,52 @@ inteiras (até 200 arquivos, 512 MB por download/upload neste primeiro módulo);
 
 Este módulo **não depende do celular**: funciona com qualquer navegador na
 mesma rede, por isso não tem `requiresPhone`.
+
+### 3. Área de Transferência e Texto Rápido (`connect-clipboard-*`)
+
+Sincronização **opcional e bidirecional** do texto copiado, na mesma sessão
+autenticada do pareamento (`modudock.clipboard.sync`), mais um campo de envio
+rápido no popover e nas Preferências (`modudock.clipboard.set`).
+
+- **Sincronização automática** — ligada, o PC observa a própria área de
+transferência e manda o texto quando ela muda; o que chega do celular é copiado
+aqui. O texto recebido fica marcado como "visto" e nunca volta, então não há eco
+entre os dois lados;
+- **Abrir links recebidos** — ligado, um link que chegar abre no navegador
+padrão; desligado (o padrão), é copiado em silêncio;
+- **Enviar do PC** — o campo do popover manda na hora; nas Preferências o texto
+vai por `connect-clipboard-outbox` e a extensão envia e esvazia a chave;
+- **Recentes** — os últimos textos (direção, hora e se é link) em
+`~/.local/share/modudock/phone-clipboard.json` (0600), com resumo nas Preferências.
+
+Fica bloqueado sem celular conectado: a área de transferência do PC só tem para
+onde ir com uma sessão aberta.
+
+### 4. Notificações do Android e SMS (`connect-notify-*`, `connect-sms-*`)
+
+As notificações que o app ModuDock manda (`modudock.notification.post`) viram
+**notificações nativas do GNOME**, com o nome do app, título e texto, numa fonte
+única chamada *Celular* na lista do Shell. Cada uma tem:
+
+- **Responder** — Resposta Rápida: um diálogo do próprio Shell com um campo de
+texto; o que for escrito volta para o celular em `modudock.notification.reply`;
+- **Dispensar** — some aqui e avisa o celular (`modudock.notification.dismissed`);
+  dispensada no celular (`modudock.notification.dismiss`), some daqui também;
+- **Sem banner** — só na lista, sem faixa no topo (útil para avisos contínuos).
+
+O painel de **SMS** no popover lista as conversas (`modudock.sms.threads`), pede
+uma atualização (`modudock.sms.request`) e envia pelo chip do celular
+(`modudock.sms.send`); "Responder" numa conversa preenche o número no campo de
+envio. O resumo das conversas e das notificações aparece nas Preferências e o
+estado fica em `~/.local/share/modudock/phone-notifications.json` (0600).
+
+```
+modudock.notification.post / list / dismiss / dismissed / reply
+modudock.sms.request / threads / send / sent / received
+```
+
+Os dois módulos dependem do app ModuDock do outro lado, por isso ficam
+bloqueados sem celular conectado — o mesmo `requiresPhone` do Módulo 1.
 
 Toda chave de API (IA, clima, CoinGecko, Alpha Vantage, Twitch, YouTube das
 lives e do player, encurtador e TMDB) tem um botão **Verificar** logo abaixo

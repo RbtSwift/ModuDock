@@ -27,6 +27,7 @@ import St from 'gi://St'
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 
 import { BaseModule, layout, makeHeading, makeTextLabel } from './baseModule.js'
+import { shortText } from './phoneClipboard.js'
 import { formatBytes } from './phoneFiles.js'
 import {
   batteryIcon,
@@ -190,6 +191,17 @@ export class PhoneLinkModule extends BaseModule {
 
   _clearSection() {
     this._pairingLabel = null
+
+    // O redesenho recria os campos de texto: guarda o que estava escrito para
+    // um evento qualquer do celular não apagar o que está sendo digitado.
+    this._draftText = this._textEntry?.get_text?.() ?? this._draftText ?? ''
+    this._draftSmsTo = this._smsTo?.get_text?.() ?? this._draftSmsTo ?? ''
+    this._draftSmsText = this._smsText?.get_text?.() ?? this._draftSmsText ?? ''
+
+    this._textEntry = null
+    this._smsTo = null
+    this._smsText = null
+
     this._section.removeAll()
   }
 
@@ -232,6 +244,8 @@ export class PhoneLinkModule extends BaseModule {
     this._renderPairing()
     this._renderFiles()
     this._renderBrowser()
+    this._renderClipboard()
+    this._renderNotify()
     this._renderFooter()
   }
 
@@ -782,6 +796,252 @@ export class PhoneLinkModule extends BaseModule {
       dim: true,
       wrap: true,
     }))
+  }
+
+  /** Aviso de módulo bloqueado, o mesmo desenho do bloqueio de arquivos. */
+  _addBlocked(text) {
+    const box = layout({ x_expand: true, spacing: 8 })
+    const icon = this.makeIcon('changes-prevent-symbolic', { size: 14 })
+    icon.opacity = 140
+    box.add_child(icon)
+    box.add_child(makeTextLabel({ text, dim: true, x_expand: true, wrap: true }))
+    this._addBox(box).opacity = 150
+  }
+
+  /* -------------------------------------------- texto rápido (Módulo 3) */
+
+  _renderClipboard() {
+    const clip = this.clipboard
+    const connected = this._core.isDeviceConnected
+
+    this._addHeading('Texto rápido')
+
+    if (!clip) {
+      this._addBox(makeTextLabel({
+        text: 'Área de transferência desligada. Ligue em Preferências → Connect.',
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    if (!connected) {
+      this._addBlocked('Conecte um celular para mandar e receber textos.')
+      return
+    }
+
+    const row = layout({ x_expand: true, spacing: 8 })
+    this._textEntry = new St.Entry({
+      style_class: 'pad2ps-phone-text',
+      hint_text: 'Texto ou link para o celular',
+      can_focus: true,
+      x_expand: true,
+    })
+
+    if (this._draftText) this._textEntry.set_text(this._draftText)
+
+    const send = () => {
+      const value = this._textEntry.get_text().trim()
+      if (!value) return
+
+      if (!clip.quickSend(value)) {
+        this.notify('ModuDock', 'Nenhum celular conectado para enviar o texto.')
+        return
+      }
+
+      this._draftText = ''
+      this._textEntry.set_text('')
+      this._render()
+    }
+
+    this._textEntry.clutter_text.connect('activate', send)
+    row.add_child(this._textEntry)
+    row.add_child(this._chip('Enviar', send))
+    this._addBox(row)
+
+    this._switchItem('Sincronizar o que eu copio', clip.syncEnabled, (state) => {
+      this._settings.set_boolean('connect-clipboard-sync', state)
+      this._render()
+    })
+    this._switchItem('Abrir links recebidos', clip.openLinks, (state) => {
+      this._settings.set_boolean('connect-clipboard-open-links', state)
+    })
+
+    this._addBox(makeTextLabel({
+      text: clip.openLinks
+        ? 'Link que chegar do celular abre no navegador; o resto é copiado aqui.'
+        : 'O que chegar do celular é copiado aqui em silêncio, link inclusive.',
+      dim: true,
+      wrap: true,
+    }))
+
+    if (clip.status) {
+      this._addBox(makeTextLabel({ text: clip.status, dim: true, wrap: true }))
+    }
+
+    const recent = clip.history.slice(0, 3)
+
+    if (!recent.length) {
+      this._addBox(makeTextLabel({
+        text: 'Copie algo no PC ou mande um texto do celular para começar.',
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    for (const item of recent) {
+      const line = layout({ x_expand: true, spacing: 8 })
+      line.add_child(makeTextLabel({
+        text: `${item.dir === 'in' ? '↓' : '↑'} ${shortText(item.text, 46)}`,
+        dim: true,
+        x_expand: true,
+        ellipsize: true,
+      }))
+
+      line.add_child(this._chip(item.link ? 'Abrir' : 'Copiar', () => {
+        if (item.link && clip.openLinks) {
+          clip.openLink(item.text)
+        } else if (!clip.copyHere(item.text)) {
+          this.notify('ModuDock', 'Não foi possível copiar o texto.')
+        }
+        this._render()
+      }))
+
+      this._addBox(line)
+    }
+  }
+
+  /* ----------------------------------- notificações e SMS (Módulo 4) */
+
+  _renderNotify() {
+    const notify = this.phoneNotify
+    const connected = this._core.isDeviceConnected
+
+    this._addHeading('Notificações e SMS')
+
+    if (!notify) {
+      this._addBox(makeTextLabel({
+        text: 'Notificações do Android desligadas. Ligue em Preferências → Connect.',
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    if (!connected) {
+      this._addBlocked('Conecte um celular para receber notificações e mandar SMS.')
+      return
+    }
+
+    this._switchItem('Sem banner, só na lista', notify.quiet, (state) => {
+      this._settings.set_boolean('connect-notify-quiet', state)
+    })
+
+    const recent = notify.recent.slice(0, 3)
+
+    if (recent.length) {
+      const lines = layout({ vertical: true, spacing: 2, x_expand: true })
+      lines.add_child(makeTextLabel({ text: 'Últimas notificações', dim: true }))
+
+      for (const item of recent) {
+        const head = item.title ? `${item.app} · ${item.title}` : item.app
+        lines.add_child(makeTextLabel({
+          text: `${head}: ${shortText(item.text, 40)}`,
+          dim: true,
+          ellipsize: true,
+        }))
+      }
+
+      this._addBox(lines)
+    }
+
+    const threads = notify.threads.slice(0, 3)
+
+    if (!threads.length) {
+      const refresh = layout({ x_expand: true, spacing: 8 })
+      refresh.add_child(makeTextLabel({
+        text: 'Nenhuma conversa carregada ainda.',
+        dim: true,
+        x_expand: true,
+        wrap: true,
+      }))
+      refresh.add_child(this._chip('Atualizar', () => {
+        notify.requestThreads()
+        this.notify('ModuDock', 'Pedido das conversas enviado ao celular.')
+      }))
+      this._addBox(refresh)
+    } else {
+      for (const thread of threads) this._smsRow(thread)
+    }
+
+    const compose = layout({ vertical: true, x_expand: true, spacing: 6 })
+
+    const to = new St.Entry({
+      style_class: 'pad2ps-phone-text',
+      hint_text: 'Número',
+      can_focus: true,
+    })
+    to.set_width(120)
+
+    const text = new St.Entry({
+      style_class: 'pad2ps-phone-text',
+      hint_text: 'Mensagem (SMS)',
+      can_focus: true,
+      x_expand: true,
+    })
+
+    this._smsTo = to
+    this._smsText = text
+
+    if (this._draftSmsTo) to.set_text(this._draftSmsTo)
+    if (this._draftSmsText) text.set_text(this._draftSmsText)
+
+    const sendSms = () => {
+      const address = to.get_text().trim()
+      const body = text.get_text().trim()
+      if (!address || !body) return
+
+      if (!notify.sendSms(address, body)) {
+        this.notify('ModuDock', 'Nenhum celular conectado para enviar o SMS.')
+        return
+      }
+
+      this._draftSmsText = ''
+      text.set_text('')
+      this._render()
+    }
+
+    text.clutter_text.connect('activate', sendSms)
+
+    const line = layout({ x_expand: true, spacing: 8 })
+    line.add_child(to)
+    line.add_child(text)
+    line.add_child(this._chip('Enviar', sendSms))
+    compose.add_child(line)
+    this._addBox(compose)
+  }
+
+  /** Uma conversa: nome, quantas não lidas e o atalho para responder. */
+  _smsRow(thread) {
+    const box = layout({ x_expand: true, spacing: 8 })
+    box.add_child(this.makeIcon('mail-unread-symbolic', { size: 16 }))
+    box.add_child(makeTextLabel({
+      text: thread.unread ? `${thread.name} (${thread.unread})` : thread.name,
+      x_expand: true,
+      ellipsize: true,
+    }))
+
+    const fill = () => {
+      this._smsTo?.set_text(thread.address || thread.name)
+      this._smsText?.grab_key_focus()
+    }
+
+    box.add_child(this._chip('Responder', fill))
+
+    const item = this._addBox(box, { reactive: true })
+    item.connect('activate', fill)
+    return item
   }
 
   _renderFooter() {

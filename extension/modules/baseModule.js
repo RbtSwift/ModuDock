@@ -78,6 +78,19 @@ export class BaseModule {
     return this._manager?.share ?? null
   }
 
+  /** Serviço de texto rápido / área de transferência (null quando desligado). */
+  get clipboard() {
+    return this._manager?.clipboard ?? null
+  }
+
+  /**
+   * Serviço de notificações do Android e SMS (null quando desligado).
+   * Não pode se chamar `notify`: esse nome já é o aviso nativo do módulo.
+   */
+  get phoneNotify() {
+    return this._manager?.notify ?? null
+  }
+
   /**
    * Módulos que só fazem sentido com um celular conectado sobrescrevem isto
    * com `true`; o gerenciador então chama setPhoneLocked() ao ligar o módulo e

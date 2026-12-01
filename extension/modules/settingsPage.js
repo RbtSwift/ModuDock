@@ -777,14 +777,35 @@ function folderChooserRow(settings) {
   return row
 }
 
+/* Linha com o estado do celular, escrito pela extensão em `phone-connected`. */
+function phoneStatusRow(settings) {
+  const row = actionRow(
+    'Celular',
+    'Este módulo fica bloqueado enquanto nenhum celular estiver conectado',
+  )
+
+  const label = new Gtk.Label({ xalign: 1 })
+  label.add_css_class('dim-label')
+  row.add_suffix(label)
+
+  const sync = () => label.set_label(
+    safeBoolean(settings, 'phone-connected', false) ? _('Conectado') : _('Nenhum celular conectado'),
+  )
+  settings.connect('changed::phone-connected', sync)
+  sync()
+
+  return row
+}
+
 /*
  * Página "Connect": tudo o que é conexão com o celular.
  *
  * O botão do Celular não é um módulo — ele fica fixo na barra, junto dos
  * indicadores de rede, Wi‑Fi e energia —, então esta página não tem um
  * interruptor para ele: só o nome deste computador na rede e as portas. É aqui
- * que ficam os módulos da Fase 1 (arquivos P2P e envio via navegador), cada um
- * com o seu interruptor e as suas configurações.
+ * que ficam os módulos das Fases 1 e 2 (arquivos P2P, envio via navegador,
+ * texto rápido e notificações/SMS), cada um com o seu interruptor e as suas
+ * configurações.
  */
 export function buildConnectPage(settings) {
   const page = new Adw.PreferencesPage({
@@ -813,8 +834,10 @@ export function buildConnectPage(settings) {
   const connectGroup = new Adw.PreferencesGroup({
     title: _('Módulos do Connect'),
     description: _(
-      'Os dois módulos da Fase 1 da aba Connect. Eles não têm botão na barra: ' +
-      'aparecem no popover do Celular, com as mesmas chaves daqui.',
+      'Os módulos das Fases 1 e 2 da aba Connect. Eles não têm botão na barra: ' +
+      'aparecem no popover do Celular, com as mesmas chaves daqui. Os que ' +
+      'dependem do app ModuDock no celular ficam bloqueados sem um aparelho ' +
+      'conectado.',
     ),
   })
   page.add(connectGroup)
@@ -829,22 +852,7 @@ export function buildConnectPage(settings) {
   settings.bind('connect-files-enabled', filesExpander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
   connectGroup.add(filesExpander)
 
-  const phoneStatus = actionRow(
-    'Celular',
-    'Este módulo fica bloqueado enquanto nenhum celular estiver conectado',
-  )
-  {
-    const label = new Gtk.Label({ xalign: 1 })
-    label.add_css_class('dim-label')
-    phoneStatus.add_suffix(label)
-
-    const sync = () => label.set_label(
-      safeBoolean(settings, 'phone-connected', false) ? _('Conectado') : _('Nenhum celular conectado'),
-    )
-    settings.connect('changed::phone-connected', sync)
-    sync()
-  }
-  filesExpander.add_row(phoneStatus)
+  filesExpander.add_row(phoneStatusRow(settings))
 
   filesExpander.add_row(buildRow(settings, {
     type: 'switch',
@@ -1036,6 +1044,193 @@ export function buildConnectPage(settings) {
   browserNote.add_css_class('dim-label')
   browserNote.set_activatable(false)
   browserExpander.add_row(browserNote)
+
+  /* --- Módulo 3: área de transferência e texto rápido --- */
+  const clipExpander = new Adw.ExpanderRow({
+    title: _('Área de Transferência e Texto Rápido'),
+    subtitle: _('Sincroniza o texto copiado e manda links para o celular em um clique'),
+    icon_name: 'edit-paste-symbolic',
+    show_enable_switch: true,
+  })
+  settings.bind('connect-clipboard-enabled', clipExpander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
+  connectGroup.add(clipExpander)
+
+  clipExpander.add_row(phoneStatusRow(settings))
+
+  clipExpander.add_row(buildRow(settings, {
+    type: 'switch',
+    key: 'connect-clipboard-sync',
+    title: 'Sincronização automática',
+    subtitle: 'O que for copiado aqui vai para o celular e o que for copiado lá vem para cá',
+  }))
+  clipExpander.add_row(buildRow(settings, {
+    type: 'switch',
+    key: 'connect-clipboard-open-links',
+    title: 'Abrir links recebidos',
+    subtitle: 'Desligado, o link é copiado em silêncio em vez de abrir o navegador',
+  }))
+
+  const textRow = actionRow(
+    'Enviar texto para o celular',
+    'Textos e links; sai assim que houver um celular conectado',
+  )
+  {
+    const entry = new Gtk.Entry({ hexpand: true, placeholder_text: _('Texto ou link') })
+    entry.set_width_chars(22)
+
+    const button = new Gtk.Button({ label: _('Enviar'), valign: Gtk.Align.CENTER })
+
+    const send = () => {
+      const text = entry.get_text().trim()
+      if (!text) return
+      settings.set_string('connect-clipboard-outbox', text)
+      entry.set_text('')
+    }
+
+    entry.connect('activate', send)
+    button.connect('clicked', send)
+
+    const box = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 6,
+      valign: Gtk.Align.CENTER,
+    })
+    box.append(entry)
+    box.append(button)
+    textRow.add_suffix(box)
+  }
+  clipExpander.add_row(textRow)
+
+  const clipStatus = actionRow('Último envio', 'Escrito pela extensão')
+  {
+    const label = new Gtk.Label({ xalign: 1 })
+    label.add_css_class('dim-label')
+    label.set_ellipsize(Pango.EllipsizeMode.END)
+    label.set_max_width_chars(34)
+
+    const sync = () => label.set_label(
+      safeString(settings, 'connect-clipboard-status', '') || _('nada ainda'),
+    )
+    settings.connect('changed::connect-clipboard-status', sync)
+    sync()
+
+    clipStatus.add_suffix(label)
+  }
+  clipExpander.add_row(clipStatus)
+
+  const clipHistory = new Adw.ActionRow({ title: _('Recentes'), subtitle: '' })
+  {
+    if (typeof clipHistory.set_subtitle_lines === 'function') clipHistory.set_subtitle_lines(4)
+
+    const refresh = () => {
+      const lines = safeStrv(settings, 'connect-clipboard-history')
+      clipHistory.set_subtitle(lines.length ? lines.join('\n') : _('Nenhum texto ainda.'))
+    }
+    settings.connect('changed::connect-clipboard-history', refresh)
+    refresh()
+  }
+  clipExpander.add_row(clipHistory)
+
+  const clipNote = new Adw.ActionRow({
+    title: _(
+      'O texto anda na mesma sessão WebSocket do pareamento, então só o ' +
+      'celular pareado participa: nada passa por servidor nenhum.',
+    ),
+  })
+  clipNote.add_css_class('dim-label')
+  clipNote.set_activatable(false)
+  clipExpander.add_row(clipNote)
+
+  /* --- Módulo 4: notificações do Android e SMS --- */
+  const notifyExpander = new Adw.ExpanderRow({
+    title: _('Notificações do Android e SMS'),
+    subtitle: _('Espelha os avisos do celular no GNOME, com resposta rápida, e manda SMS'),
+    icon_name: 'mail-unread-symbolic',
+    show_enable_switch: true,
+  })
+  settings.bind('connect-notify-enabled', notifyExpander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
+  connectGroup.add(notifyExpander)
+
+  notifyExpander.add_row(phoneStatusRow(settings))
+
+  notifyExpander.add_row(buildRow(settings, {
+    type: 'switch',
+    key: 'connect-notify-quiet',
+    title: 'Sem banner',
+    subtitle: 'Os avisos aparecem só na lista de notificações, sem faixa no topo',
+  }))
+
+  const notifyHistory = new Adw.ActionRow({ title: _('Notificações recentes'), subtitle: '' })
+  {
+    if (typeof notifyHistory.set_subtitle_lines === 'function') notifyHistory.set_subtitle_lines(4)
+
+    const refresh = () => {
+      const lines = safeStrv(settings, 'connect-notify-history')
+      notifyHistory.set_subtitle(lines.length ? lines.join('\n') : _('Nenhuma notificação ainda.'))
+    }
+    settings.connect('changed::connect-notify-history', refresh)
+    refresh()
+  }
+  notifyExpander.add_row(notifyHistory)
+
+  const smsHistory = new Adw.ActionRow({ title: _('Conversas'), subtitle: '' })
+  {
+    if (typeof smsHistory.set_subtitle_lines === 'function') smsHistory.set_subtitle_lines(4)
+
+    const refresh = () => {
+      const lines = safeStrv(settings, 'connect-sms-history')
+      smsHistory.set_subtitle(lines.length ? lines.join('\n') : _('Nenhuma conversa carregada.'))
+    }
+    settings.connect('changed::connect-sms-history', refresh)
+    refresh()
+  }
+  notifyExpander.add_row(smsHistory)
+
+  const smsRow = actionRow(
+    'Enviar SMS',
+    'Usa o chip do celular conectado; o número vai como está aqui',
+  )
+  {
+    const to = new Gtk.Entry({ placeholder_text: _('Número') })
+    to.set_width_chars(14)
+
+    const text = new Gtk.Entry({ hexpand: true, placeholder_text: _('Mensagem') })
+
+    const button = new Gtk.Button({ label: _('Enviar'), valign: Gtk.Align.CENTER })
+
+    const send = () => {
+      const address = to.get_text().trim()
+      const body = text.get_text().trim()
+      if (!address || !body) return
+
+      settings.set_string('connect-sms-outbox', JSON.stringify({ to: address, text: body }))
+      text.set_text('')
+    }
+
+    text.connect('activate', send)
+    button.connect('clicked', send)
+
+    const box = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 6,
+      valign: Gtk.Align.CENTER,
+    })
+    box.append(to)
+    box.append(text)
+    box.append(button)
+    smsRow.add_suffix(box)
+  }
+  notifyExpander.add_row(smsRow)
+
+  const notifyNote = new Adw.ActionRow({
+    title: _(
+      'Cada aviso espelhado tem “Responder” (resposta rápida no próprio GNOME) ' +
+      'e “Dispensar”; dispensar de um lado dispensa do outro.',
+    ),
+  })
+  notifyNote.add_css_class('dim-label')
+  notifyNote.set_activatable(false)
+  notifyExpander.add_row(notifyNote)
 
   const host = new Adw.PreferencesGroup({ title: _('Este computador') })
   host.add(buildRow(settings, {

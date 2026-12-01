@@ -14,7 +14,10 @@
  * fica para trás.
  */
 
+import Clutter from 'gi://Clutter'
+import Gio from 'gi://Gio'
 import GLib from 'gi://GLib'
+import St from 'gi://St'
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js'
 
@@ -28,9 +31,12 @@ import { FinanceModule } from './finance.js'
 import { LiveAlertsModule } from './liveAlerts.js'
 import { MusicPlayerModule } from './musicPlayer.js'
 import { NetMonitorModule } from './netMonitor.js'
+import { PhoneClipboardService } from './phoneClipboard.js'
 import { PhoneFilesService } from './phoneFiles.js'
 import { PhoneLinkModule } from './phoneLink.js'
 import { getPhoneLinkCore, resetPhoneLinkCore } from './phoneLinkCore.js'
+import { PhoneNotificationsService } from './phoneNotifications.js'
+import { createNativeNotifier } from './phoneNotifySource.js'
 import { PomodoroModule } from './pomodoro.js'
 import { QrShortenerModule } from './qrShortener.js'
 import { RssReaderModule } from './rssReader.js'
@@ -91,6 +97,9 @@ export class ZorinModules {
     // pelos interruptores da página Connect (arquivos P2P e navegador).
     this._files = null
     this._browse = null
+    this._clipboard = null
+    this._notify = null
+    this._fixedHitId = 0
   }
 
   /* -------------------------------------------------------------- ciclo */
@@ -167,6 +176,15 @@ export class ZorinModules {
     this._files = null
     this._browse?.disable()
     this._browse = null
+    this._clipboard?.disable()
+    this._clipboard = null
+    this._notify?.disable()
+    this._notify = null
+
+    if (this._fixedHitId) {
+      GLib.source_remove(this._fixedHitId)
+      this._fixedHitId = 0
+    }
 
     for (const id of this._phoneSubscriptions ?? []) this._phone?.bus?.off(id)
     this._phoneSubscriptions = []
@@ -176,7 +194,12 @@ export class ZorinModules {
 
   _onKeyChanged(key) {
     // Interruptores da página Connect (serviços, não botões da barra).
-    if (key === 'connect-files-enabled' || key === 'connect-browser-enabled') {
+    if (
+      key === 'connect-files-enabled' ||
+      key === 'connect-browser-enabled' ||
+      key === 'connect-clipboard-enabled' ||
+      key === 'connect-notify-enabled'
+    ) {
       this._syncConnectServices()
       this._syncPhoneGate()
       return
@@ -285,6 +308,8 @@ export class ZorinModules {
     }
 
     this._files?.syncPhoneState?.(connected)
+    this._clipboard?.syncPhoneState?.(connected)
+    this._notify?.syncPhoneState?.(connected)
 
     for (const module of this._modules.values()) {
       if (!module?.constructor?.requiresPhone) continue
@@ -315,6 +340,8 @@ export class ZorinModules {
 
     const filesEnabled = read('connect-files-enabled')
     const browserEnabled = read('connect-browser-enabled')
+    const clipboardEnabled = read('connect-clipboard-enabled')
+    const notifyEnabled = read('connect-notify-enabled')
 
     if (filesEnabled && !this._files) {
       this._files = new PhoneFilesService(this._phone, this._settings)
@@ -332,6 +359,29 @@ export class ZorinModules {
     } else if (!browserEnabled && this._browse) {
       this._browse.disable()
       this._browse = null
+    }
+
+    if (clipboardEnabled && !this._clipboard) {
+      this._clipboard = new PhoneClipboardService(this._phone, this._settings, {
+        clipboard: new ShellClipboard(),
+      })
+      this._clipboard.enable()
+    } else if (!clipboardEnabled && this._clipboard) {
+      this._clipboard.disable()
+      this._clipboard = null
+    }
+
+    if (notifyEnabled && !this._notify) {
+      this._notify = new PhoneNotificationsService(this._phone, this._settings, {
+        notifier: createNativeNotifier({
+          onDismiss: (id) => this._notify?.dismiss(id),
+          onReply: (id, text) => this._notify?.replyFromUi(id, text),
+        }),
+      })
+      this._notify.enable()
+    } else if (!notifyEnabled && this._notify) {
+      this._notify.disable()
+      this._notify = null
     }
 
     if (!this._files && this._browse) this._browse.setFilesService?.(null)
@@ -430,6 +480,12 @@ export class ZorinModules {
       },
       get share() {
         return owner._browse
+      },
+      get clipboard() {
+        return owner._clipboard
+      },
+      get notify() {
+        return owner._notify
       },
       attach: (button, module) => this._attach(button, module, entry),
       refresh: () => this._reorder(),
@@ -792,9 +848,55 @@ export class ZorinModules {
 
     if (button.get_parent()) button.get_parent().remove_child(button)
 
-    // No fim da caixa: à direita da bandeja e colado no menu do sistema.
-    box.add_child(button)
+    // No começo da caixa: é o trecho da barra que recebe o clique de verdade.
+    // No fim dela o botão ficava embaixo dos botões do sistema (menu, relógio e
+    // área de trabalho), que capturam o clique antes — o ícone aparecia, mas o
+    // popover nunca abria.
+    box.insert_child_at_index(button, 0)
+    this._checkFixedHit(button, box)
     return true
+  }
+
+  /**
+   * Confere, uma vez, se o clique chega no botão fixo.
+   *
+   * Se outro ator da barra estiver por cima, o ícone é desenhado e o clique vai
+   * para ele (foi o que aconteceu com o Celular). Aqui a checagem usa o mesmo
+   * teste de clique que o Shell faz, e só reclama quando há problema.
+   */
+  _checkFixedHit(button, box) {
+    if (this._fixedHitId) return
+
+    this._fixedHitId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1500, () => {
+      this._fixedHitId = 0
+      if (!this._enabled || !button?.mapped || button.get_parent() !== box)
+        return GLib.SOURCE_REMOVE
+
+      try {
+        const [x, y] = button.get_transformed_position()
+        const [width, height] = button.get_transformed_size()
+        if (!width || !height) return GLib.SOURCE_REMOVE
+
+        const hit = global.stage.get_actor_at_pos(
+          Clutter.PickMode.REACTIVE,
+          Math.round(x + width / 2),
+          Math.round(y + height / 2),
+        )
+
+        for (let node = hit; node; node = node.get_parent()) {
+          if (node === button) return GLib.SOURCE_REMOVE
+        }
+
+        console.warn(
+          'ModuDock: outro elemento da barra cobre o botão do celular ' +
+            `(${hit?.style_class ?? hit?.constructor?.name ?? 'desconhecido'})`,
+        )
+      } catch (error) {
+        console.warn(`ModuDock: não foi possível conferir o botão do celular — ${error}`)
+      }
+
+      return GLib.SOURCE_REMOVE
+    })
   }
 
   _retryAttach() {
@@ -806,5 +908,74 @@ export class ZorinModules {
       this._reorder()
       return GLib.SOURCE_REMOVE
     })
+  }
+}
+
+/*
+ * Área de transferência do Shell para o módulo de texto do Connect.
+ *
+ * `St.Clipboard` só fala bytes: o texto entra e sai em UTF-8 com o mesmo
+ * mimetype do resto da extensão, e o link abre no navegador padrão do sistema.
+ * Fica aqui, e não em phoneClipboard.js, para o protocolo continuar testável
+ * com `gjs` puro (sem St).
+ */
+const TEXT_MIME = 'text/plain;charset=utf-8'
+
+class ShellClipboard {
+  constructor() {
+    this._clipboard = St.Clipboard.get_default()
+    this._encoder = new TextEncoder()
+    this._decoder = new TextDecoder()
+  }
+
+  getText(callback) {
+    try {
+      this._clipboard.get_content(
+        St.ClipboardType.CLIPBOARD,
+        TEXT_MIME,
+        (_clipboard, bytes) => {
+          if (!bytes || bytes.get_size() === 0) {
+            callback('')
+            return
+          }
+
+          try {
+            callback(this._decoder.decode(bytes.get_data()))
+          } catch {
+            callback('')
+          }
+        },
+      )
+    } catch (error) {
+      console.error(`ModuDock: área de transferência não lida — ${error}`)
+      callback('')
+    }
+  }
+
+  setText(text) {
+    const value = String(text ?? '')
+    if (!value) return false
+
+    try {
+      this._clipboard.set_content(
+        St.ClipboardType.CLIPBOARD,
+        TEXT_MIME,
+        new GLib.Bytes(this._encoder.encode(value)),
+      )
+      return true
+    } catch (error) {
+      console.error(`ModuDock: texto não copiado — ${error}`)
+      return false
+    }
+  }
+
+  openUrl(url) {
+    try {
+      Gio.AppInfo.launch_default_for_uri(String(url), null)
+      return true
+    } catch (error) {
+      console.error(`ModuDock: link não aberto — ${error}`)
+      return false
+    }
   }
 }

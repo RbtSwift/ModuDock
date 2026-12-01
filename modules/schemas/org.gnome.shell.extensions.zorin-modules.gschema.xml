@@ -698,5 +698,53 @@
       <default>false</default>
       <summary>O link do navegador está no ar (escrito pela extensão)</summary>
     </key>
+
+    <!-- Connect: Módulo 3, área de transferência e texto rápido. -->
+    <key type="b" name="connect-clipboard-enabled">
+      <default>false</default>
+      <summary>Módulo de área de transferência e texto rápido (exige celular conectado)</summary>
+    </key>
+    <key type="b" name="connect-clipboard-sync">
+      <default>false</default>
+      <summary>Sincronização automática e bidirecional do texto copiado</summary>
+    </key>
+    <key type="b" name="connect-clipboard-open-links">
+      <default>false</default>
+      <summary>Abrir links recebidos automaticamente (desligado, copia em silêncio)</summary>
+    </key>
+    <key type="s" name="connect-clipboard-outbox">
+      <default>''</default>
+      <summary>Texto escrito nas Preferências para enviar ao celular (a extensão envia e esvazia)</summary>
+    </key>
+    <key type="as" name="connect-clipboard-history">
+      <default>[]</default>
+      <summary>Resumo dos textos enviados e recebidos, escrito pela extensão</summary>
+    </key>
+    <key type="s" name="connect-clipboard-status">
+      <default>''</default>
+      <summary>Último aviso do texto rápido (escrito pela extensão)</summary>
+    </key>
+
+    <!-- Connect: Módulo 4, notificações do Android e SMS. -->
+    <key type="b" name="connect-notify-enabled">
+      <default>false</default>
+      <summary>Módulo de notificações do Android e SMS (exige celular conectado)</summary>
+    </key>
+    <key type="b" name="connect-notify-quiet">
+      <default>false</default>
+      <summary>Notificações espelhadas sem banner, só na lista</summary>
+    </key>
+    <key type="as" name="connect-notify-history">
+      <default>[]</default>
+      <summary>Resumo das notificações recebidas do celular</summary>
+    </key>
+    <key type="s" name="connect-sms-outbox">
+      <default>''</default>
+      <summary>SMS a enviar em JSON {"to": "...", "text": "..."} (a extensão envia e esvazia)</summary>
+    </key>
+    <key type="as" name="connect-sms-history">
+      <default>[]</default>
+      <summary>Resumo das conversas de SMS do celular</summary>
+    </key>
   </schema>
 </schemalist>

@@ -720,3 +720,25 @@
 .pad2ps-phone-qr{
     border-radius: 8px;
 }
+
+/* Campos de texto do popover (texto rápido e SMS): borda e espaçamento do
+ * tema, sem cor fixa — o mesmo desenho dos toggles do Quick Settings. */
+.pad2ps-phone-text{
+    border-radius: 8px;
+    padding: 4px 8px;
+}
+
+/* Resposta Rápida: o diálogo é o do próprio Shell, aqui só o espaçamento. */
+.modudock-phone-reply-box{
+    spacing: 8px;
+    min-width: 320px;
+}
+
+.modudock-phone-reply-title{
+    font-weight: bold;
+}
+
+.modudock-phone-reply-entry{
+    border-radius: 8px;
+    padding: 6px 8px;
+}
