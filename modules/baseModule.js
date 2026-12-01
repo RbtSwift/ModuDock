@@ -68,6 +68,16 @@ export class BaseModule {
     return typeof global !== 'undefined' ? global.modudockPhone ?? null : null
   }
 
+  /** Serviço de arquivos do Connect (null quando o interruptor está desligado). */
+  get files() {
+    return this._manager?.files ?? null
+  }
+
+  /** Serviço de link/QR para o navegador (null quando está desligado). */
+  get share() {
+    return this._manager?.share ?? null
+  }
+
   /**
    * Módulos que só fazem sentido com um celular conectado sobrescrevem isto
    * com `true`; o gerenciador então chama setPhoneLocked() ao ligar o módulo e

@@ -19,6 +19,7 @@ import GLib from 'gi://GLib'
 import * as Main from 'resource:///org/gnome/shell/ui/main.js'
 
 import { AiAssistantModule } from './aiAssistant.js'
+import { BrowserShareService } from './browserShare.js'
 import { ClipboardModule } from './clipboard.js'
 import { ColorPickerModule } from './colorPicker.js'
 import { CommandLauncherModule } from './commandLauncher.js'
@@ -27,6 +28,7 @@ import { FinanceModule } from './finance.js'
 import { LiveAlertsModule } from './liveAlerts.js'
 import { MusicPlayerModule } from './musicPlayer.js'
 import { NetMonitorModule } from './netMonitor.js'
+import { PhoneFilesService } from './phoneFiles.js'
 import { PhoneLinkModule } from './phoneLink.js'
 import { getPhoneLinkCore, resetPhoneLinkCore } from './phoneLinkCore.js'
 import { PomodoroModule } from './pomodoro.js'
@@ -84,6 +86,11 @@ export class ZorinModules {
     this._enabled = false
     this._phone = null
     this._phoneSubscriptions = []
+
+    // Módulos da aba Connect: não são botões da barra, são serviços ligados
+    // pelos interruptores da página Connect (arquivos P2P e navegador).
+    this._files = null
+    this._browse = null
   }
 
   /* -------------------------------------------------------------- ciclo */
@@ -95,6 +102,7 @@ export class ZorinModules {
     // O núcleo do celular só sobe com o módulo ligado; os módulos com
     // `requiresPhone` leem o estado dele para ficarem bloqueados.
     this._syncPhoneCore()
+    this._syncConnectServices()
 
     this._syncAll()
     this._settings.connectObject(
@@ -155,6 +163,11 @@ export class ZorinModules {
     this._destroyAll()
     this._panel = null
 
+    this._files?.disable()
+    this._files = null
+    this._browse?.disable()
+    this._browse = null
+
     for (const id of this._phoneSubscriptions ?? []) this._phone?.bus?.off(id)
     this._phoneSubscriptions = []
     resetPhoneLinkCore()
@@ -162,6 +175,13 @@ export class ZorinModules {
   }
 
   _onKeyChanged(key) {
+    // Interruptores da página Connect (serviços, não botões da barra).
+    if (key === 'connect-files-enabled' || key === 'connect-browser-enabled') {
+      this._syncConnectServices()
+      this._syncPhoneGate()
+      return
+    }
+
     if (key.endsWith('-monitor')) {
       const moduleId = key.slice(0, -'-monitor'.length)
       const moduleClass = MODULE_CLASSES.find(
@@ -257,6 +277,15 @@ export class ZorinModules {
   _syncPhoneGate() {
     const connected = this._phone?.isDeviceConnected ?? false
 
+    // Espelho para as Preferências: lá não existe acesso ao núcleo do Shell.
+    try {
+      this._settings.set_boolean('phone-connected', connected)
+    } catch {
+      // schema antigo sem a chave
+    }
+
+    this._files?.syncPhoneState?.(connected)
+
     for (const module of this._modules.values()) {
       if (!module?.constructor?.requiresPhone) continue
 
@@ -266,6 +295,47 @@ export class ZorinModules {
         logError(error, 'ModuDock: falha ao bloquear módulo do celular')
       }
     }
+  }
+
+  /**
+   * Sobe/derruba os serviços da aba Connect conforme os interruptores. Sem
+   * celular conectado o serviço de arquivos continua existindo (ele espera a
+   * sessão), mas o popover e as Preferências o mostram bloqueado.
+   */
+  _syncConnectServices() {
+    // Schema antigo (extensão instalada sem make build) não tem as chaves: o
+    // gerenciador não pode cair por causa disso.
+    const read = (key) => {
+      try {
+        return this._settings.get_boolean(key)
+      } catch {
+        return false
+      }
+    }
+
+    const filesEnabled = read('connect-files-enabled')
+    const browserEnabled = read('connect-browser-enabled')
+
+    if (filesEnabled && !this._files) {
+      this._files = new PhoneFilesService(this._phone, this._settings)
+      this._files.enable()
+    } else if (!filesEnabled && this._files) {
+      this._files.disable()
+      this._files = null
+    }
+
+    if (browserEnabled && !this._browse) {
+      this._browse = new BrowserShareService(this._phone, this._settings, {
+        files: this._files,
+      })
+      this._browse.enable()
+    } else if (!browserEnabled && this._browse) {
+      this._browse.disable()
+      this._browse = null
+    }
+
+    if (!this._files && this._browse) this._browse.setFilesService?.(null)
+    else if (this._files && this._browse) this._browse.setFilesService?.(this._files)
   }
 
   _disableModule(id) {
@@ -350,9 +420,16 @@ export class ZorinModules {
     return {
       panel: entry.panel,
       panelHeight: this._panelHeightFor(entry),
-      // getter: o núcleo pode subir depois deste módulo entrar na barra
+      // getters: o núcleo e os serviços do Connect podem subir depois deste
+      // módulo entrar na barra
       get phone() {
         return owner._phone
+      },
+      get files() {
+        return owner._files
+      },
+      get share() {
+        return owner._browse
       },
       attach: (button, module) => this._attach(button, module, entry),
       refresh: () => this._reorder(),
@@ -692,29 +769,31 @@ export class ZorinModules {
   }
 
   /**
-   * Botões fixos moram em `pad2psPhoneBox`, caixa registrada no mapa de
-   * alocação do painel exatamente antes dos indicadores do sistema (rede,
-   * Wi‑Fi, energia). O painel do Zorin posiciona elementos conhecidos e não
-   * aloca filhos soltos — era por isso que o botão sumia quando entrava no
-   * contêiner do Quick Settings. Sem a caixa (build antigo), usa a da direita.
+   * Botão fixo do celular: entra na caixa da direita da barra, como um módulo
+   * comum, e por isso é desenhado e clicado por um St.BoxLayout nativo (o
+   * mesmo caminho de todos os módulos que abrem o popover). No fim da caixa
+   * ele fica encostado nos indicadores de rede, Wi‑Fi e energia.
+   *
+   * Antes ele morava numa caixa própria alocada pelo painel; a caixa aparecia, mas
+   * o clique não chegava ao botão — o popover nunca abria.
    */
   _attachFixedBox(panel, button, boxes) {
-    const box = panel?.pad2psModuleBoxes?.phone ?? this._boxForSide(boxes, 'right')
+    const box = this._boxForSide(boxes, 'right')
     if (!box) {
       if (!this._fixedBoxWarned) {
         this._fixedBoxWarned = true
-        console.warn(
-          'ModuDock: painel sem caixa para o botão fixo do celular ' +
-            '(pad2psPhoneBox ausente: a extensão foi instalada sem make build?)',
-        )
+        console.warn('ModuDock: painel sem caixa da direita para o botão do celular')
       }
       return false
     }
+
+    this._ensureBoxVisible(box)
     if (button.get_parent() === box) return true
 
     if (button.get_parent()) button.get_parent().remove_child(button)
+
+    // No fim da caixa: à direita da bandeja e colado no menu do sistema.
     box.add_child(button)
-    this._ensureBoxVisible(box)
     return true
   }
 

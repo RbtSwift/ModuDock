@@ -11,6 +11,7 @@ import Gdk from 'gi://Gdk'
 import Gio from 'gi://Gio'
 import GLib from 'gi://GLib'
 import Gtk from 'gi://Gtk'
+import Pango from 'gi://Pango'
 
 import { gettext as _ } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js'
 
@@ -290,6 +291,55 @@ function buildExpander(settings, module) {
  */
 function escapeMarkup(text) {
   return GLib.markup_escape_text(String(text ?? ''), -1)
+}
+
+/*
+ * Chaves novas do schema: a página Connect também abre com o schema antigo
+ * instalado (extensão sem `make build`), e `get_*` de uma chave inexistente
+ * derruba a janela inteira de Preferências.
+ */
+function hasKey(settings, key) {
+  try {
+    return Boolean(settings?.settings_schema?.has_key(key))
+  } catch {
+    return false
+  }
+}
+
+function safeBoolean(settings, key, fallback = false) {
+  if (!hasKey(settings, key)) return fallback
+  try {
+    return settings.get_boolean(key)
+  } catch {
+    return fallback
+  }
+}
+
+function safeString(settings, key, fallback = '') {
+  if (!hasKey(settings, key)) return fallback
+  try {
+    return settings.get_string(key)
+  } catch {
+    return fallback
+  }
+}
+
+function safeInt(settings, key, fallback = 0) {
+  if (!hasKey(settings, key)) return fallback
+  try {
+    return settings.get_int(key)
+  } catch {
+    return fallback
+  }
+}
+
+function safeStrv(settings, key) {
+  if (!hasKey(settings, key)) return []
+  try {
+    return settings.get_strv(key)
+  } catch {
+    return []
+  }
 }
 
 /* Diálogo simples de aviso/erro das linhas do Assistente de IA. */
@@ -667,13 +717,74 @@ function buildRow(settings, row) {
   }
 }
 
+/* Abre o seletor de pastas do sistema (GTK 4.10+, o que o Shell já usa). */
+function pickFolder(button, onFolder) {
+  if (typeof Gtk.FileDialog !== 'function') {
+    showMessage(button, _('Seletor indisponível'), _('Esta versão do GTK não tem o seletor de pastas. Digite o caminho no campo acima.'))
+    return
+  }
+
+  const dialog = new Gtk.FileDialog({ title: _('Escolher a pasta') })
+  dialog.select_folder(button.get_root(), null, (self, result) => {
+    try {
+      const file = self.select_folder_finish(result)
+      if (file) onFolder(file.get_path())
+    } catch {
+      // cancelado
+    }
+  })
+}
+
+/* Abre o seletor de vários arquivos; devolve os caminhos escolhidos. */
+function pickFiles(button, onFiles) {
+  if (typeof Gtk.FileDialog !== 'function') {
+    showMessage(button, _('Seletor indisponível'), _('Esta versão do GTK não tem o seletor de arquivos.'))
+    return
+  }
+
+  const dialog = new Gtk.FileDialog({ title: _('Escolher arquivos') })
+  dialog.open_multiple(button.get_root(), null, (self, result) => {
+    try {
+      const files = self.open_multiple_finish(result)
+      const paths = []
+      for (let index = 0; index < files.get_n_items(); index++) {
+        const path = files.get_item(index)?.get_path?.()
+        if (path) paths.push(path)
+      }
+      if (paths.length) onFiles(paths)
+    } catch {
+      // cancelado
+    }
+  })
+}
+
+/* Linha com um rótulo de estado à esquerda do botão. */
+function actionRow(title, subtitle) {
+  return new Adw.ActionRow(rowOptions(title, subtitle))
+}
+
+/* O botão que abre o seletor de pastas para o campo de destino. */
+function folderChooserRow(settings) {
+  const row = actionRow(
+    'Pasta de destino',
+    'Onde os arquivos recebidos são gravados (padrão ~/Downloads/ModuDock)',
+  )
+
+  const button = new Gtk.Button({ label: _('Escolher…'), valign: Gtk.Align.CENTER })
+  button.connect('clicked', () => pickFolder(button, (path) => settings.set_string('connect-files-folder', path)))
+  row.add_suffix(button)
+
+  return row
+}
+
 /*
  * Página "Connect": tudo o que é conexão com o celular.
  *
  * O botão do Celular não é um módulo — ele fica fixo na barra, junto dos
  * indicadores de rede, Wi‑Fi e energia —, então esta página não tem um
- * interruptor: só o nome deste computador na rede e as portas. É aqui que os
- * módulos ligados ao celular vão entrar, cada um com as suas chaves.
+ * interruptor para ele: só o nome deste computador na rede e as portas. É aqui
+ * que ficam os módulos da Fase 1 (arquivos P2P e envio via navegador), cada um
+ * com o seu interruptor e as suas configurações.
  */
 export function buildConnectPage(settings) {
   const page = new Adw.PreferencesPage({
@@ -691,6 +802,240 @@ export function buildConnectPage(settings) {
       'nuvem, sem conta e sem servidor externo.',
     ),
   }))
+
+  /*
+   * Fase 1 dos módulos do Connect: dois interruptores independentes.
+   * O de arquivos depende do app ModuDock no celular pareado; o link para o
+   * navegador funciona sem celular e sem app. O bloqueio automático
+   * (`requiresPhone`) é feito pelo Shell — aqui a página só avisa e mostra o
+   * que está na fila.
+   */
+  const connectGroup = new Adw.PreferencesGroup({
+    title: _('Módulos do Connect'),
+    description: _(
+      'Os dois módulos da Fase 1 da aba Connect. Eles não têm botão na barra: ' +
+      'aparecem no popover do Celular, com as mesmas chaves daqui.',
+    ),
+  })
+  page.add(connectGroup)
+
+  /* --- Módulo 1: transferência de arquivos P2P --- */
+  const filesExpander = new Adw.ExpanderRow({
+    title: _('Transferência de Arquivos P2P'),
+    subtitle: _('Vários arquivos, pastas inteiras e APKs, sem compressão, na rede local'),
+    icon_name: 'send-to-symbolic',
+    show_enable_switch: true,
+  })
+  settings.bind('connect-files-enabled', filesExpander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
+  connectGroup.add(filesExpander)
+
+  const phoneStatus = actionRow(
+    'Celular',
+    'Este módulo fica bloqueado enquanto nenhum celular estiver conectado',
+  )
+  {
+    const label = new Gtk.Label({ xalign: 1 })
+    label.add_css_class('dim-label')
+    phoneStatus.add_suffix(label)
+
+    const sync = () => label.set_label(
+      safeBoolean(settings, 'phone-connected', false) ? _('Conectado') : _('Nenhum celular conectado'),
+    )
+    settings.connect('changed::phone-connected', sync)
+    sync()
+  }
+  filesExpander.add_row(phoneStatus)
+
+  filesExpander.add_row(buildRow(settings, {
+    type: 'switch',
+    key: 'connect-files-quick-receive',
+    title: 'Recebimento Rápido',
+    subtitle: 'Aceita sozinho os arquivos dos celulares pareados; desligado, pergunta no popover',
+  }))
+  filesExpander.add_row(buildRow(settings, {
+    type: 'entry',
+    key: 'connect-files-folder',
+    title: 'Pasta de destino',
+    subtitle: 'Recebidos e uploads do navegador; vazio = ~/Downloads/ModuDock',
+  }))
+  filesExpander.add_row(folderChooserRow(settings))
+
+  /*
+   * Enviar do PC: o Shell não abre seletor de arquivos, então a escolha é
+   * feita aqui e a lista vai para a extensão pela chave `connect-files-outbox`;
+   * ela envia quando houver celular conectado e esvazia a chave.
+   */
+  const sendRow = actionRow(
+    'Enviar arquivos para o celular',
+    'Um ou vários arquivos; o envio começa assim que houver uma sessão aberta',
+  )
+  {
+    const box = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 8,
+      valign: Gtk.Align.CENTER,
+    })
+
+    const status = new Gtk.Label({ label: '', xalign: 0 })
+    status.add_css_class('dim-label')
+    box.append(status)
+
+    const button = new Gtk.Button({ label: _('Escolher arquivos…'), valign: Gtk.Align.CENTER })
+    box.append(button)
+    sendRow.add_suffix(box)
+
+    button.connect('clicked', () => pickFiles(button, (paths) => {
+      settings.set_strv('connect-files-outbox', paths)
+      status.set_label(`${paths.length} arquivo(s) na fila`)
+    }))
+  }
+  filesExpander.add_row(sendRow)
+
+  const historyRow = new Adw.ActionRow({ title: _('Histórico'), subtitle: '' })
+  {
+    if (typeof historyRow.set_subtitle_lines === 'function') historyRow.set_subtitle_lines(4)
+
+    const refresh = () => {
+      const lines = safeStrv(settings, 'connect-files-history')
+      historyRow.set_subtitle(lines.length
+        ? lines.join('\n')
+        : _('Nenhuma transferência ainda.'))
+    }
+    settings.connect('changed::connect-files-history', refresh)
+    refresh()
+  }
+  filesExpander.add_row(historyRow)
+
+  const filesNote = new Adw.ActionRow({
+    title: _(
+      'O protocolo é o nosso e anda na sessão WebSocket do pareamento: nada ' +
+      'é comprimido, e o celular usa o app ModuDock (não o LocalSend).',
+    ),
+  })
+  filesNote.add_css_class('dim-label')
+  filesNote.set_activatable(false)
+  filesExpander.add_row(filesNote)
+
+  /* --- Módulo 2: envio via navegador --- */
+  const browserExpander = new Adw.ExpanderRow({
+    title: _('Envio via Navegador (Link / QR Code)'),
+    subtitle: _('Link HTTP local e QR Code para baixar ou enviar arquivos sem instalar nada'),
+    icon_name: 'web-browser-symbolic',
+    show_enable_switch: true,
+  })
+  settings.bind('connect-browser-enabled', browserExpander, 'enable-expansion', Gio.SettingsBindFlags.DEFAULT)
+  connectGroup.add(browserExpander)
+
+  browserExpander.add_row(buildRow(settings, {
+    type: 'spin',
+    key: 'connect-browser-ttl',
+    title: 'Duração do link',
+    subtitle: 'Minutos; ao fim, o servidor e o link saem do ar',
+    min: 1,
+    max: 180,
+  }))
+  browserExpander.add_row(buildRow(settings, {
+    type: 'spin',
+    key: 'connect-browser-port',
+    title: 'Porta HTTP',
+    subtitle: 'Se estiver ocupada, o sistema escolhe outra e o link mostra qual é',
+    min: 1024,
+    max: 65535,
+  }))
+
+  const shareRow = actionRow(
+    'Arquivos compartilhados',
+    'Arquivos e pastas inteiras; nada é servido antes de gerar o link',
+  )
+  {
+    const box = new Gtk.Box({
+      orientation: Gtk.Orientation.HORIZONTAL,
+      spacing: 6,
+      valign: Gtk.Align.CENTER,
+    })
+
+    const count = new Gtk.Label({ label: '', xalign: 0 })
+    count.add_css_class('dim-label')
+    box.append(count)
+
+    const refresh = () => {
+      const total = safeStrv(settings, 'connect-browser-files').length
+      count.set_label(total ? `${total} caminho(s)` : _('nenhum'))
+    }
+
+    const addFiles = new Gtk.Button({ label: _('Adicionar arquivos…'), valign: Gtk.Align.CENTER })
+    addFiles.connect('clicked', () => pickFiles(addFiles, (paths) => {
+      settings.set_strv('connect-browser-files', [
+        ...safeStrv(settings, 'connect-browser-files'),
+        ...paths,
+      ])
+      refresh()
+    }))
+    box.append(addFiles)
+
+    const addFolder = new Gtk.Button({ label: _('Adicionar pasta…'), valign: Gtk.Align.CENTER })
+    addFolder.connect('clicked', () => pickFolder(addFolder, (path) => {
+      settings.set_strv('connect-browser-files', [
+        ...safeStrv(settings, 'connect-browser-files'),
+        path,
+      ])
+      refresh()
+    }))
+    box.append(addFolder)
+
+    const clear = new Gtk.Button({ label: _('Limpar'), valign: Gtk.Align.CENTER })
+    clear.connect('clicked', () => {
+      settings.set_strv('connect-browser-files', [])
+      refresh()
+    })
+    box.append(clear)
+
+    shareRow.add_suffix(box)
+    settings.connect('changed::connect-browser-files', refresh)
+    refresh()
+  }
+  browserExpander.add_row(shareRow)
+
+  const linkRow = actionRow(
+    'Link ativo',
+    'O QR Code aparece no popover do Celular, na barra',
+  )
+  {
+    const label = new Gtk.Label({ xalign: 1 })
+    label.add_css_class('dim-label')
+    label.set_ellipsize(Pango.EllipsizeMode.END)
+    label.set_max_width_chars(38)
+
+    const sync = () => {
+      const active = safeBoolean(settings, 'connect-browser-active', false)
+      const url = safeString(settings, 'connect-browser-url', '')
+      label.set_label(active && url ? url : _('fora do ar'))
+    }
+    settings.connect('changed::connect-browser-active', sync)
+    settings.connect('changed::connect-browser-url', sync)
+    sync()
+
+    linkRow.add_suffix(label)
+
+    const generate = new Gtk.Button({ label: _('Gerar link agora'), valign: Gtk.Align.CENTER })
+    generate.connect('clicked', () => {
+      const current = safeInt(settings, 'connect-browser-request', 0)
+      settings.set_int('connect-browser-request', current + 1)
+    })
+    linkRow.add_suffix(generate)
+  }
+  browserExpander.add_row(linkRow)
+
+  const browserNote = new Adw.ActionRow({
+    title: _(
+      'Funciona sem celular e sem app: qualquer aparelho na mesma rede abre o ' +
+      'link no navegador e pode baixar os arquivos ou enviar outros para a ' +
+      'pasta de destino.',
+    ),
+  })
+  browserNote.add_css_class('dim-label')
+  browserNote.set_activatable(false)
+  browserExpander.add_row(browserNote)
 
   const host = new Adw.PreferencesGroup({ title: _('Este computador') })
   host.add(buildRow(settings, {

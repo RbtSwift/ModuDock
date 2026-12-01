@@ -147,6 +147,11 @@ export class PhoneLinkCore {
     this._sessions = new Set()
     this._deviceSessions = new Map()
 
+    // Módulos do Connect (arquivos, navegador) escutam a sessão por aqui, sem
+    // que o núcleo precise conhecer o protocolo deles.
+    this._sessionHandlers = new Set()
+    this._binaryHandlers = new Set()
+
     this._pairing = null
     this._pairingTimer = 0
 
@@ -260,6 +265,8 @@ export class PhoneLinkCore {
 
     this._peers.clear()
     this._deviceSessions.clear()
+    this._sessionHandlers.clear()
+    this._binaryHandlers.clear()
 
     if (typeof global !== 'undefined' && global.modudockPhone === this) {
       delete global.modudockPhone
@@ -286,6 +293,63 @@ export class PhoneLinkCore {
       return this._publicDevice(session.deviceId, { connected: true })
     }
     return null
+  }
+
+  /** Ids dos celulares com sessão aberta agora. */
+  get connectedDeviceIds() {
+    return [...this._sessions]
+      .filter((session) => session.connected && session.deviceId)
+      .map((session) => session.deviceId)
+  }
+
+  /**
+   * Escuta pacotes JSON de qualquer sessão já autenticada.
+   * @param {(record: object, packet: object) => void} callback
+   * @returns {() => void} cancela a inscrição
+   */
+  addSessionHandler(callback) {
+    this._sessionHandlers.add(callback)
+    return () => this._sessionHandlers.delete(callback)
+  }
+
+  /**
+   * Escuta os quadros binários (os pedaços dos arquivos).
+   * @param {(record: object, bytes: Uint8Array) => void} callback
+   * @returns {() => void} cancela a inscrição
+   */
+  addBinaryHandler(callback) {
+    this._binaryHandlers.add(callback)
+    return () => this._binaryHandlers.delete(callback)
+  }
+
+  /** Manda um pacote JSON para o celular; falso se a sessão não existe. */
+  sendToDevice(deviceId, packet) {
+    const record = this._deviceSessions.get(deviceId)
+    if (!record) return false
+    return this._send(record, packet)
+  }
+
+  /** Manda bytes crus (pedaço de arquivo) para o celular. */
+  sendBytesToDevice(deviceId, bytes) {
+    const record = this._deviceSessions.get(deviceId)
+    if (!record || !bytes?.length) return false
+
+    try {
+      const connection = record.connection
+      if (connection.get_state() !== Soup.WebsocketState.OPEN) return false
+      connection.send_message(
+        Soup.WebsocketDataType.BINARY,
+        new GLib.Bytes(bytes),
+      )
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  /** Publica no barramento e repassa o evento aos celulares conectados. */
+  publish(type, data = {}) {
+    return this._publish(type, data)
   }
 
   /** Celulares que já falaram na rede agora (sem pareamento). */
@@ -911,9 +975,18 @@ export class PhoneLinkCore {
       helloTimer: 0,
     }
 
-    connection.connect('message', (_conn, _type, data) => {
+    connection.connect('message', (_conn, type, data) => {
       const payload = data?.get_data?.() ?? null
-      if (!payload || payload.length > MAX_MESSAGE_BYTES) return
+      if (!payload || !payload.length) return
+
+      // Quadro binário = pedaço de arquivo do módulo de transferência; o
+      // limite de 64 KiB vale para o JSON, não para o conteúdo.
+      if (type === Soup.WebsocketDataType.BINARY) {
+        this._handleBinary(record, payload)
+        return
+      }
+
+      if (payload.length > MAX_MESSAGE_BYTES) return
       this._handleSessionMessage(record, decoder.decode(payload))
     })
 
@@ -974,6 +1047,29 @@ export class PhoneLinkCore {
         name: text(packet.name, 'event'),
         data: packet.data ?? {},
       })
+      return
+    }
+
+    // Protocolos dos módulos do Connect (arquivos): o núcleo só entrega a
+    // sessão autenticada, quem entende as mensagens é o serviço do módulo.
+    for (const handler of this._sessionHandlers) {
+      try {
+        handler(record, packet)
+      } catch (error) {
+        console.error(`ModuDock: pacote ${packet.t} falhou — ${error}`)
+      }
+    }
+  }
+
+  _handleBinary(record, payload) {
+    if (!record.connected) return
+
+    for (const handler of this._binaryHandlers) {
+      try {
+        handler(record, payload)
+      } catch (error) {
+        console.error(`ModuDock: quadro binário falhou — ${error}`)
+      }
     }
   }
 

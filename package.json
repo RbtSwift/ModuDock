@@ -1,6 +1,6 @@
 {
   "name": "modudock",
-  "version": "5.6.1",
+  "version": "5.7.0",
   "description": "ModuDock: barra de tarefas e menu de aplicativos numa extensão só, com base no Zorin OS 18 (zorin-taskbar + zorin-menu da ISO oficial) e Módulos Extras; temas, ícones, fontes, wallpapers, sons e o app Zorin Appearance são opcionais (--appearance / --full).",
   "private": true,
   "license": "MIT",

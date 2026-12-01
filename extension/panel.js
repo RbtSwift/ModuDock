@@ -305,14 +305,11 @@ export const Panel = GObject.registerClass(
       this._setShowDesktopButton(true)
 
       // Caixas dos módulos do ModuDock: são elementos próprios da barra, com
-      // posição fixa (canto esquerdo, centro e antes da bandeja).
+      // posição fixa (canto esquerdo e centro). O botão fixo do Celular usa a
+      // caixa da direita, como um módulo comum.
       this._pad2psModuleBoxes = {
         left: Utils.createBoxLayout({ name: 'pad2psModulesLeft' }),
         center: Utils.createBoxLayout({ name: 'pad2psModulesCenter' }),
-        // Celular: caixa própria, encostada nos indicadores do sistema. O
-        // painel do Zorin aloca elementos conhecidos e ignora filhos soltos,
-        // então o botão fixo precisa de uma caixa no mapa de alocação.
-        phone: Utils.createBoxLayout({ name: 'pad2psPhoneBox' }),
       }
 
       for (const box of Object.values(this._pad2psModuleBoxes))
@@ -586,7 +583,7 @@ export const Panel = GObject.registerClass(
     _withPad2psModulePositions(positions) {
       if (!this._pad2psModuleBoxes) return positions
 
-      const own = ['pad2psLeftBox', 'pad2psCenterBox', 'pad2psPhoneBox']
+      const own = ['pad2psLeftBox', 'pad2psCenterBox']
       const result = positions.filter((pos) => !own.includes(pos.element))
 
       const insertAt = (element, position, index) => {
@@ -610,18 +607,6 @@ export const Panel = GObject.registerClass(
         'pad2psCenterBox',
         taskbarPosition ?? Pos.CENTERED,
         taskbarIndex < 0 ? -1 : taskbarIndex,
-      )
-
-      // Celular: logo à esquerda dos indicadores do sistema (rede, Wi-Fi,
-      // energia), no mesmo grupo deles. Sem o elemento do menu do sistema,
-      // entra no fim, que é onde a barra termina.
-      const systemIndex = result.findIndex(
-        (pos) => pos.element === Pos.SYSTEM_MENU,
-      )
-      insertAt(
-        'pad2psPhoneBox',
-        systemIndex < 0 ? Pos.STACKED_BR : result[systemIndex].position,
-        systemIndex < 0 ? -1 : systemIndex,
       )
 
       return result
@@ -995,7 +980,6 @@ export const Panel = GObject.registerClass(
       setMap(Pos.DESKTOP_BTN, this._showDesktopButton)
       setMap('pad2psLeftBox', this._pad2psModuleBoxes.left)
       setMap('pad2psCenterBox', this._pad2psModuleBoxes.center)
-      setMap('pad2psPhoneBox', this._pad2psModuleBoxes.phone)
     }
 
     _mainPanelAllocate(box) {

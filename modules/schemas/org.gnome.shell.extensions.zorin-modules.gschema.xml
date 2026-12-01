@@ -640,5 +640,63 @@
       <range min="1024" max="65535"/>
       <summary>Porta TCP do servidor WebSocket que o celular acessa</summary>
     </key>
+
+    <!-- Connect: Módulo 1, arquivos P2P com o celular pareado. -->
+    <key type="b" name="connect-files-enabled">
+      <default>false</default>
+      <summary>Módulo de transferência de arquivos P2P (envio e recebimento)</summary>
+    </key>
+    <key type="s" name="connect-files-folder">
+      <default>''</default>
+      <summary>Pasta de destino dos arquivos recebidos (vazio = ~/Downloads/ModuDock)</summary>
+    </key>
+    <key type="b" name="connect-files-quick-receive">
+      <default>true</default>
+      <summary>Recebimento Rápido: aceitar sozinho os arquivos dos celulares pareados</summary>
+    </key>
+    <key type="as" name="connect-files-outbox">
+      <default>[]</default>
+      <summary>Arquivos que as Preferências mandam para o celular conectado (o módulo envia e esvazia)</summary>
+    </key>
+    <key type="as" name="connect-files-history">
+      <default>[]</default>
+      <summary>Resumo das transferências recentes, escrito pela extensão para as Preferências</summary>
+    </key>
+    <key type="b" name="phone-connected">
+      <default>false</default>
+      <summary>Há um celular conectado agora (escrito pela extensão para as Preferências)</summary>
+    </key>
+
+    <!-- Connect: Módulo 2, envio via navegador (link + QR Code). -->
+    <key type="b" name="connect-browser-enabled">
+      <default>false</default>
+      <summary>Módulo de envio via navegador (link HTTP local e QR Code)</summary>
+    </key>
+    <key type="i" name="connect-browser-ttl">
+      <default>15</default>
+      <range min="1" max="180"/>
+      <summary>Minutos que o link do navegador fica no ar</summary>
+    </key>
+    <key type="i" name="connect-browser-port">
+      <default>53321</default>
+      <range min="1024" max="65535"/>
+      <summary>Porta HTTP do link do navegador (ocupada, o sistema escolhe outra)</summary>
+    </key>
+    <key type="as" name="connect-browser-files">
+      <default>[]</default>
+      <summary>Arquivos e pastas oferecidos no link do navegador</summary>
+    </key>
+    <key type="i" name="connect-browser-request">
+      <default>0</default>
+      <summary>Contador que as Preferências incrementam para pedir um link novo</summary>
+    </key>
+    <key type="s" name="connect-browser-url">
+      <default>''</default>
+      <summary>Endereço do link do navegador ativo (escrito pela extensão)</summary>
+    </key>
+    <key type="b" name="connect-browser-active">
+      <default>false</default>
+      <summary>O link do navegador está no ar (escrito pela extensão)</summary>
+    </key>
   </schema>
 </schemalist>

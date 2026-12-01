@@ -1,7 +1,7 @@
 /*
  * ModuDock — Módulo: Celular (sincronização na rede local).
  *
- * Não é um módulo de Preferências: o botão é fixo na barra, ao lado dos
+ * Não é um módulo de Preferências: o botão é fixo na barra, junto dos
  * indicadores de rede, Wi‑Fi e energia, e o configura em Preferências →
  * Connect. A cara é a de um botão do próprio Shell: `.panel-button` na barra,
  * ícone symbolic e popover `.popup-menu-content` — nada de cor ou fonte fixa. O
@@ -12,16 +12,22 @@
  * O popover segue o desenho do Quick Settings: estado no topo (nome, bateria
  * e endereço), a lista de aparelhos com conectar/desconectar em um clique e o
  * pareamento embaixo, com PIN de 6 dígitos e QR Code desenhado localmente.
+ * Depois vêm os módulos da aba Connect: transferência de arquivos P2P (só com
+ * o celular conectado) e o link para o navegador (funciona sem celular).
  *
- * Toda a rede fica em phoneLinkCore.js; aqui só há desenho e clique.
+ * Toda a rede fica em phoneLinkCore.js, os arquivos em phoneFiles.js e o link
+ * do navegador em browserShare.js; aqui só há desenho e clique.
  */
 
+import Clutter from 'gi://Clutter'
+import Gio from 'gi://Gio'
 import GLib from 'gi://GLib'
 import St from 'gi://St'
 
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 
 import { BaseModule, layout, makeHeading, makeTextLabel } from './baseModule.js'
+import { formatBytes } from './phoneFiles.js'
 import {
   batteryIcon,
   deviceTypeIcon,
@@ -71,7 +77,6 @@ export class PhoneLinkModule extends BaseModule {
     this._core = this.phone ?? global.modudockPhone ?? null
     this._subscriptions = []
     this._renderId = 0
-    this._qr = null
     this._pairingLabel = null
 
     this._buildButton()
@@ -100,7 +105,6 @@ export class PhoneLinkModule extends BaseModule {
       this._renderId = 0
     }
 
-    this._qr = null
     this._pairingLabel = null
     this._core = null
 
@@ -165,7 +169,6 @@ export class PhoneLinkModule extends BaseModule {
   }
 
   onMenuClose() {
-    this._qr = null
     this._pairingLabel = null
   }
 
@@ -186,7 +189,6 @@ export class PhoneLinkModule extends BaseModule {
   }
 
   _clearSection() {
-    this._qr = null
     this._pairingLabel = null
     this._section.removeAll()
   }
@@ -228,7 +230,8 @@ export class PhoneLinkModule extends BaseModule {
     this._renderStatus()
     this._renderDevices()
     this._renderPairing()
-    this._renderMobileFeatures()
+    this._renderFiles()
+    this._renderBrowser()
     this._renderFooter()
   }
 
@@ -433,13 +436,7 @@ export class PhoneLinkModule extends BaseModule {
     pinBox.add_child(this._pairingLabel)
     this._addBox(pinBox)
 
-    this._qrArea = new St.DrawingArea({ width: QR_SIZE, height: QR_SIZE })
-    this._qrArea.add_style_class_name('pad2ps-phone-qr')
-    this._qrArea.connect('repaint', () => this._drawQr())
-    this._addBox(this._qrArea)
-
-    this._qr = this._encode(pairing.uri)
-    this._qrArea.queue_repaint()
+    this._addQr(pairing.uri, QR_SIZE)
 
     const buttons = layout({ x_expand: true, spacing: 8 })
     buttons.add_child(this._chip('Copiar código', () => {
@@ -463,6 +460,33 @@ export class PhoneLinkModule extends BaseModule {
     }))
   }
 
+  /** Linha com interruptor nativo (St.Switch), como os itens do Quick Settings. */
+  _switchItem(label, active, onChange) {
+    const box = layout({ x_expand: true, spacing: 8 })
+
+    const text = makeTextLabel({ text: label, x_expand: true })
+    const toggle = new St.Switch({
+      active,
+      can_focus: true,
+      reactive: true,
+      y_align: Clutter.ActorAlign.CENTER,
+    })
+
+    toggle.connect('notify::active', () => onChange(toggle.active))
+
+    box.add_child(text)
+    box.add_child(toggle)
+
+    const item = new PopupMenu.PopupBaseMenuItem({ reactive: true, can_focus: false })
+    item.add_child(box)
+    item.connect('activate', () => {
+      toggle.active = !toggle.active
+    })
+
+    this._section.addMenuItem(item)
+    return item
+  }
+
   _chip(label, callback) {
     const button = new St.Button({
       style_class: 'pad2ps-phone-chip',
@@ -477,41 +501,47 @@ export class PhoneLinkModule extends BaseModule {
     try {
       return encodeQr(uri)
     } catch (error) {
-      console.error(`ModuDock: QR do pareamento não gerado — ${error}`)
+      console.error(`ModuDock: QR do Connect não gerado — ${error}`)
       return null
     }
   }
 
-  /** Cairo puro, igual ao módulo de QR: quadrados escuros sobre branco. */
-  _drawQr() {
-    const cr = this._qrArea.get_context()
-    const [width, height] = this._qrArea.get_surface_size()
+  /* Cairo puro, igual ao módulo de QR: quadrados escuros sobre branco. */
+  _addQr(uri, size) {
+    const matrix = this._encode(uri)
 
-    cr.setSourceRGBA(1, 1, 1, 1)
-    cr.rectangle(0, 0, width, height)
-    cr.fill()
+    const area = new St.DrawingArea({ width: size, height: size })
+    area.add_style_class_name('pad2ps-phone-qr')
+    area.connect('repaint', () => {
+      const cr = area.get_context()
+      const [width, height] = area.get_surface_size()
 
-    if (!this._qr) {
-      cr.$dispose()
-      return
-    }
+      cr.setSourceRGBA(1, 1, 1, 1)
+      cr.rectangle(0, 0, width, height)
+      cr.fill()
 
-    const scale = Math.min(width, height) / (this._qr.size + QR_MARGIN * 2)
-
-    cr.setSourceRGBA(0, 0, 0, 1)
-    for (let y = 0; y < this._qr.size; y++) {
-      for (let x = 0; x < this._qr.size; x++) {
-        if (!this._qr.isDark(x, y)) continue
-        cr.rectangle(
-          (x + QR_MARGIN) * scale,
-          (y + QR_MARGIN) * scale,
-          Math.ceil(scale),
-          Math.ceil(scale),
-        )
+      if (matrix) {
+        const scale = Math.min(width, height) / (matrix.size + QR_MARGIN * 2)
+        cr.setSourceRGBA(0, 0, 0, 1)
+        for (let y = 0; y < matrix.size; y++) {
+          for (let x = 0; x < matrix.size; x++) {
+            if (!matrix.isDark(x, y)) continue
+            cr.rectangle(
+              (x + QR_MARGIN) * scale,
+              (y + QR_MARGIN) * scale,
+              Math.ceil(scale),
+              Math.ceil(scale),
+            )
+          }
+        }
+        cr.fill()
       }
-    }
-    cr.fill()
-    cr.$dispose()
+
+      cr.$dispose()
+    })
+
+    this._addBox(area)
+    return area
   }
 
   _tickPairing() {
@@ -522,46 +552,233 @@ export class PhoneLinkModule extends BaseModule {
       `Vale por ${clock((pairing.expiresAt - Date.now()) / 1000)}`
   }
 
+  /* ------------------------------------------------- Connect: arquivos */
+
   /*
-   * Recursos que dependem do celular (Etapa 2). Enquanto não há sessão eles
-   * aparecem bloqueados, com o mesmo aviso para todos; quando o celular
-   * conecta, ficam liberados sem precisar reabrir o popover.
+   * Módulo 1 da aba Connect. Depende do app ModuDock no celular: sem sessão,
+   * tudo aparece bloqueado, com o mesmo aviso. O Recebimento Rápido aceita
+   * sozinho o que vem de aparelho pareado; o resto pede Aceitar no popover.
    */
-  _renderMobileFeatures() {
+  _renderFiles() {
+    const files = this.files
     const connected = this._core.isDeviceConnected
 
-    this._addHeading('Recursos do celular')
+    this._addHeading('Arquivos')
 
-    for (const label of [
-      'Notificações do celular',
-      'Arquivos e fotos',
-      'Área de transferência compartilhada',
-      'Espelhamento da tela',
-    ]) {
+    if (!files) {
+      this._addBox(makeTextLabel({
+        text: 'Transferência de arquivos desligada. Ligue em Preferências → Connect.',
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    if (!connected) {
       const box = layout({ x_expand: true, spacing: 8 })
-
-      const icon = this.makeIcon(
-        connected ? 'object-select-symbolic' : 'changes-prevent-symbolic',
-        { size: 14 },
-      )
-      icon.opacity = connected ? 255 : 140
+      const icon = this.makeIcon('changes-prevent-symbolic', { size: 14 })
+      icon.opacity = 140
       box.add_child(icon)
-
-      const text = makeTextLabel({
-        text: connected ? label : `${label} — conecte um celular`,
-        dim: !connected,
+      box.add_child(makeTextLabel({
+        text: 'Conecte um celular para usar a transferência de arquivos.',
+        dim: true,
         x_expand: true,
-      })
-      box.add_child(text)
+        wrap: true,
+      }))
+      this._addBox(box).opacity = 150
+      return
+    }
 
-      const item = this._addBox(box)
-      item.opacity = connected ? 255 : 150
+    const folderRow = layout({ x_expand: true, spacing: 8 })
+    folderRow.add_child(this.makeIcon('folder-download-symbolic', { size: 16 }))
+    folderRow.add_child(makeTextLabel({
+      text: `Receber em ${files.folderLabel}`,
+      dim: true,
+      x_expand: true,
+      ellipsize: true,
+    }))
+    folderRow.add_child(this._chip('Abrir', () => {
+      try {
+        Gio.AppInfo.launch_default_for_uri(files.folder.get_uri(), null)
+      } catch (error) {
+        this.notify('ModuDock', `Não foi possível abrir a pasta: ${error.message ?? error}`)
+      }
+    }))
+    this._addBox(folderRow)
+
+    this._switchItem('Recebimento Rápido', files.quickReceive, (state) => {
+      this._settings.set_boolean('connect-files-quick-receive', state)
+    })
+
+    this._addBox(makeTextLabel({
+      text: files.quickReceive
+        ? 'Aceita sozinho os arquivos dos celulares pareados.'
+        : 'Pergunta antes de aceitar cada transferência.',
+      dim: true,
+      wrap: true,
+    }))
+
+    for (const offer of files.offers) this._offerRow(offer)
+    for (const transfer of files.transfers) this._transferRow(transfer)
+
+    if (!files.offers.length && !files.transfers.length) {
+      this._addBox(makeTextLabel({
+        text: 'Nenhuma transferência agora. Mande do app ModuDock no celular ou use “Enviar arquivos” nas Preferências.',
+        dim: true,
+        wrap: true,
+      }))
+    }
+
+    const recent = files.history.slice(0, 3)
+    if (recent.length) {
+      const lines = layout({ vertical: true, spacing: 2, x_expand: true })
+      lines.add_child(makeTextLabel({ text: 'Recentes', dim: true }))
+      for (const entry of recent) {
+        const arrow = entry.direction === 'out' ? '↑' : '↓'
+        const what = entry.names?.[0] ?? `${entry.files} arquivo(s)`
+        lines.add_child(makeTextLabel({
+          text: `${arrow} ${what} · ${formatBytes(entry.bytes)}`,
+          dim: true,
+          ellipsize: true,
+        }))
+      }
+      this._addBox(lines)
+    }
+  }
+
+  _offerRow(offer) {
+    const box = layout({ x_expand: true, spacing: 8 })
+
+    const lines = layout({ vertical: true, spacing: 1, x_expand: true })
+    lines.add_child(makeTextLabel({
+      text: offer.name,
+      ellipsize: true,
+    }))
+    lines.add_child(makeTextLabel({
+      text: `${formatBytes(offer.total)} · ${offer.device}`,
+      dim: true,
+    }))
+    box.add_child(lines)
+
+    box.add_child(this._chip('Recusar', () => {
+      this.files?.reject(offer.id)
+      this._scheduleRender()
+    }))
+    box.add_child(this._chip('Aceitar', () => {
+      this.files?.accept(offer.id)
+      this._scheduleRender()
+    }))
+
+    this._addBox(box)
+  }
+
+  _transferRow(transfer) {
+    const arrow = transfer.direction === 'out' ? '↑' : '↓'
+    const label = transfer.direction === 'out' ? 'Enviando' : 'Recebendo'
+
+    const box = layout({ x_expand: true, spacing: 8 })
+
+    const lines = layout({ vertical: true, spacing: 1, x_expand: true })
+    lines.add_child(makeTextLabel({
+      text: `${arrow} ${label} ${transfer.name}`,
+      ellipsize: true,
+    }))
+    lines.add_child(makeTextLabel({
+      text: `${transfer.percent}% · ${formatBytes(transfer.bytes)} de ${formatBytes(transfer.total)}`,
+      dim: true,
+    }))
+    box.add_child(lines)
+
+    box.add_child(this._chip('Cancelar', () => {
+      this.files?.cancel(transfer.id)
+      this._scheduleRender()
+    }))
+
+    this._addBox(box)
+  }
+
+  /* --------------------------------------------- Connect: navegador */
+
+  /*
+   * Módulo 2 da aba Connect. Funciona sem celular e sem app: é um link HTTP
+   * temporário na rede local, com QR Code para abrir no navegador.
+   */
+  _renderBrowser() {
+    const share = this.share
+
+    this._addHeading('Enviar pelo navegador')
+
+    if (!share) {
+      this._addBox(makeTextLabel({
+        text: 'Envio via navegador desligado. Ligue em Preferências → Connect.',
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    if (share.active) {
+      this._addBox(makeTextLabel({
+        text: share.url,
+        wrap: true,
+      }))
+
+      this._addQr(share.url, QR_SIZE)
+
+      const buttons = layout({ x_expand: true, spacing: 8 })
+      buttons.add_child(this._chip('Copiar link', () => {
+        this.copyToClipboard(share.url)
+        this.notify('ModuDock', 'Link copiado. Abra no navegador de qualquer aparelho da rede.')
+      }))
+      buttons.add_child(this._chip('Parar', () => {
+        share.stop('parado no popover')
+        this._scheduleRender()
+      }))
+      this._addBox(buttons)
+
+      const minutes = Math.max(0, Math.ceil((share.expiresAt - Date.now()) / 60000))
+      this._addBox(makeTextLabel({
+        text: `${share.files.length} arquivo(s) · ${formatBytes(share.total)} · expira em ${minutes} min`,
+        dim: true,
+        wrap: true,
+      }))
+      return
+    }
+
+    const box = layout({ x_expand: true, spacing: 8 })
+    box.add_child(this.makeIcon('web-browser-symbolic', { size: 16 }))
+    box.add_child(makeTextLabel({
+      text: 'Sem app: um link local e um QR Code para baixar (ou enviar) arquivos pelo navegador.',
+      dim: true,
+      x_expand: true,
+      wrap: true,
+    }))
+    this._addBox(box)
+
+    const buttons = layout({ x_expand: true, spacing: 8 })
+    buttons.add_child(this._chip('Gerar link agora', () => {
+      const result = share.start()
+      if (!result.ok) {
+        this.notify(
+          'ModuDock',
+          result.error ?? 'Escolha os arquivos em Preferências → Connect.',
+        )
+      }
+      this._scheduleRender()
+    }))
+    this._addBox(buttons)
+
+    let selected = []
+    try {
+      selected = this._settings?.get_strv('connect-browser-files') ?? []
+    } catch {
+      // schema antigo sem a chave
     }
 
     this._addBox(makeTextLabel({
-      text: connected
-        ? 'Estes recursos chegam na próxima etapa; o celular já está pareado e conectado.'
-        : 'Conecte um celular para liberar os recursos acima.',
+      text: selected.length
+        ? `${selected.length} caminho(s) escolhidos nas Preferências.`
+        : 'Nenhum arquivo escolhido ainda: use Preferências → Connect → Envio via Navegador.',
       dim: true,
       wrap: true,
     }))

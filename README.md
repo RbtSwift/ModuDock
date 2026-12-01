@@ -128,18 +128,67 @@ Por baixo, `modules/phoneLinkCore.js` é o núcleo (só Gio/GLib/Soup, testável
   `peer.found`…), também copiados para os celulares conectados como
   `modudock.event`. Fica em `global.modudockPhone` e `global.modudockPhoneBus`.
 
-A página **Connect** é a casa dos módulos de celular (os próximos passos entram
-lá, sem interruptor para o botão fixo). Os módulos que só fazem sentido com o
-aparelho declaram `static get requiresPhone() { return true }`: o gerenciador os deixa apagados e
+A página **Connect** é a casa dos módulos de celular (sem interruptor para o
+botão fixo). Os módulos que só fazem sentido com o aparelho declaram
+`static get requiresPhone() { return true }`: o gerenciador os deixa apagados e
 sem clique, com o aviso "conecte um celular", e os libera sozinhos no
-`device.connected`. Os recursos da Etapa 2 (notificações, arquivos, área de
-transferência compartilhada e espelhamento) aparecem bloqueados no popover até a
-sessão começar.
+`device.connected`. Os recursos ainda por fazer (notificações, área de
+transferência compartilhada e espelhamento) continuam anunciados no popover
+como bloqueados.
 
 As portas podem ser trocadas em Preferências → **Connect** (`53319`/`53320` por
 padrão, para conviver com o LocalSend na `53317`); o nome deste computador na
 rede também. O pareamento e a sessão funcionam sem internet,
 com a ressalva óbvia de que o firewall precisa liberar as duas portas.
+
+## Módulos do Connect (Fase 1)
+
+Os dois primeiros módulos da aba Connect não têm botão na barra: eles moram no
+popover do Celular e em Preferências → **Connect**, cada um com o seu
+interruptor. A arquitetura segue a do LocalSend (oferta com os metadados,
+conteúdo cru, descoberta na rede local) e a do Sefirah (nada entra sem a chave
+do pareamento), mas o protocolo é próprio do ModuDock — feito para o app
+Android do ModuDock, que ainda vem.
+
+### 1. Transferência de Arquivos P2P (`connect-files-*`)
+
+Usa a **sessão WebSocket já autenticada** do pareamento, sem porta extra e sem
+compressão: vários arquivos, pastas inteiras (a estrutura é preservada) e APKs
+passam byte a byte. O aparelho manda uma oferta (`modudock.file.offer`), o
+receptor aceita, e os pedaços de 32 KiB viajam como quadros binários até
+`modudock.file.done` (o protocolo inteiro está no cabeçalho de
+`modules/phoneFiles.js`).
+
+- **Pasta de destino** — padrão `~/Downloads/ModuDock` (a chave vazia significa
+esse caminho), com nome livre quando já existe um arquivo igual;
+- **Recebimento Rápido** — ligado, aceita sozinho o que vem de celular
+pareado; desligado, a oferta aparece no popover com **Aceitar**/**Recusar**;
+- **Histórico** — as últimas transferências (nome, tamanho, direção e hora)
+em `~/.local/share/modudock/phone-transfers.json` (0600), com resumo no popover
+e nas Preferências;
+- **Enviar do PC** — o Shell não abre seletor de arquivos, então a escolha é
+feita em Preferências → Connect: a lista vai para `connect-files-outbox` e a
+extensão envia quando houver celular conectado.
+
+Sem celular conectado o módulo fica bloqueado (o aviso "conecte um celular"
+no popover e o estado nas Preferências), porque a transferência depende do app
+ModuDock do outro lado.
+
+### 2. Envio via Navegador (`connect-browser-*`)
+
+Um servidor HTTP temporário só na rede local, com token aleatório no caminho,
+uma página em pt-BR e **QR Code** desenhado no popover. Quem estiver na mesma
+rede abre o link e baixa os arquivos — ou envia outros para a pasta de
+destino — **sem instalar nada**.
+
+- **Duração** (1–180 min, padrão 15) e **porta** (padrão `53321`; ocupada, o
+sistema escolhe outra e o link mostra qual);
+- **Arquivos compartilhados** — escolhidos nas Preferências; pastas entram
+inteiras (até 200 arquivos, 512 MB por download/upload neste primeiro módulo);
+- o link e o QR aparecem no popover do Celular, com **Copiar link** e **Parar**.
+
+Este módulo **não depende do celular**: funciona com qualquer navegador na
+mesma rede, por isso não tem `requiresPhone`.
 
 Toda chave de API (IA, clima, CoinGecko, Alpha Vantage, Twitch, YouTube das
 lives e do player, encurtador e TMDB) tem um botão **Verificar** logo abaixo
