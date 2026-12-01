@@ -36,7 +36,7 @@ import {
 import { encodeQr } from './qrEncoder.js'
 
 const MENU_WIDTH = 360
-const QR_SIZE = 176
+const QR_SIZE = 216
 const QR_MARGIN = 4
 
 function clock(seconds) {
@@ -485,7 +485,7 @@ export class PhoneLinkModule extends BaseModule {
     this._addBox(buttons)
 
     this._addBox(makeTextLabel({
-      text: `${pairing.host}:${pairing.port} · o celular precisa estar na mesma rede`,
+      text: `${(pairing.hosts?.length ? pairing.hosts : [pairing.host]).join(' ou ')}:${pairing.port} · o celular precisa estar na mesma rede`,
       dim: true,
       wrap: true,
     }))
@@ -526,16 +526,23 @@ export class PhoneLinkModule extends BaseModule {
       cr.fill()
 
       if (matrix) {
-        const scale = Math.min(width, height) / (matrix.size + QR_MARGIN * 2)
+        // Módulo com tamanho inteiro e centralizado: retângulos em
+        // coordenadas fracionárias saíam borrados e a câmera não lia.
+        const total = matrix.size + QR_MARGIN * 2
+        const module = Math.max(1, Math.floor(Math.min(width, height) / total))
+        const span = module * total
+        const offsetX = Math.floor((width - span) / 2)
+        const offsetY = Math.floor((height - span) / 2)
+
         cr.setSourceRGBA(0, 0, 0, 1)
         for (let y = 0; y < matrix.size; y++) {
           for (let x = 0; x < matrix.size; x++) {
             if (!matrix.isDark(x, y)) continue
             cr.rectangle(
-              (x + QR_MARGIN) * scale,
-              (y + QR_MARGIN) * scale,
-              Math.ceil(scale),
-              Math.ceil(scale),
+              offsetX + (x + QR_MARGIN) * module,
+              offsetY + (y + QR_MARGIN) * module,
+              module,
+              module,
             )
           }
         }
@@ -561,7 +568,7 @@ export class PhoneLinkModule extends BaseModule {
     const core = this._core
 
     this._addBox(makeTextLabel({
-      text: `Rede local · ${core.host}:${core.serverPort} · descoberta UDP ${core.udpPort}`,
+      text: `Rede local · ${(core.hosts?.length ? core.hosts : [core.host]).join(' · ')}:${core.serverPort} · descoberta UDP ${core.udpPort}`,
       dim: true,
       wrap: true,
     }))

@@ -48,7 +48,7 @@ import {
   PEER_TTL_SECONDS,
   PROTOCOL_VERSION,
   announcePacket,
-  localIPv4,
+  localIPv4Interfaces,
   makeDeviceId,
   makePairingKey,
   makePin,
@@ -131,11 +131,16 @@ export class PhoneLinkCore {
     this._store = options.store ?? new PhoneLinkStore()
     this._bus = new PhoneLinkBus()
 
+    this._options = options
     this._udpPort = options.udpPort ?? DEFAULT_UDP_PORT
     this._serverPort = options.serverPort ?? DEFAULT_SERVER_PORT
 
-    this._udp = null
-    this._udpSource = 0
+    // Um socket por interface (endereço:porta, com reuse): o anúncio e a
+    // resposta saem pela interface certa mesmo com cabo e Wi‑Fi na mesma
+    // sub-rede, onde a rota padrão escolheria o cabo.
+    this._udpSockets = new Map()
+    this._interfaces = []
+    this._interfacesKey = ''
     this._announceId = 0
     this._pruneId = 0
 
@@ -158,6 +163,7 @@ export class PhoneLinkCore {
     this._enabled = false
     this._settingsIds = []
     this._host = '127.0.0.1'
+    this._hosts = []
   }
 
   /* ------------------------------------------------------------- ciclo */
@@ -172,6 +178,11 @@ export class PhoneLinkCore {
 
   get host() {
     return this._host
+  }
+
+  /** Todos os IPv4 deste computador (Wi‑Fi primeiro). */
+  get hosts() {
+    return [...this._hosts]
   }
 
   get serverPort() {
@@ -201,9 +212,13 @@ export class PhoneLinkCore {
     this._store.load(deviceName || GLib.get_host_name())
     if (deviceName) this._store.setSelfName(deviceName)
 
+    // Portas explícitas nas opções (testes/registro alternativo) vencem as
+    // do GSettings; o padrão e o resto da extensão continuam lendo a chave.
     if (this._settings) {
-      this._udpPort = this._settings.get_int('phone-udp-port')
-      this._serverPort = this._settings.get_int('phone-server-port')
+      if (this._options.udpPort === undefined)
+        this._udpPort = this._settings.get_int('phone-udp-port')
+      if (this._options.serverPort === undefined)
+        this._serverPort = this._settings.get_int('phone-server-port')
     }
 
     this._cancellable = new Gio.Cancellable()
@@ -211,7 +226,7 @@ export class PhoneLinkCore {
     // o handshake; o WebSocket precisa ficar aberto sem tráfego por horas,
     // então o idle_timeout fica desligado.
     this._session = new Soup.Session({ timeout: 15, idle_timeout: 0 })
-    this._host = localIPv4()
+    this._refreshHosts()
 
     this._startServer()
     this._startDiscovery()
@@ -418,6 +433,7 @@ export class PhoneLinkCore {
       expiresAt: this._pairing.expiresAt,
       uri: this._pairing.uri,
       host: this._host,
+      hosts: [...this._hosts],
       port: this._serverPort,
     }
   }
@@ -433,13 +449,12 @@ export class PhoneLinkCore {
 
     const pin = makePin()
     const expiresAt = Date.now() + PAIRING_TTL_SECONDS * 1000
-    const uri = pairingUri({
-      host: this._host,
-      port: this._serverPort,
-      pin,
-      id: this._store.self.id,
-      name: this._store.self.name,
-    })
+    const hosts = this._hosts.length ? this._hosts : [this._host]
+    // O QR carrega só o que o celular precisa para parear (host(s), porta e
+    // PIN): o codificador local para em 134 caracteres e um UUID/name aqui
+    // estourava o limite, deixando o QR em branco. Nome e id vêm do
+    // /api/info e da resposta do pareamento.
+    const uri = pairingUri({ host: hosts[0], hosts, port: this._serverPort, pin })
 
     this._pairing = { pin, expiresAt, uri }
 
@@ -597,7 +612,7 @@ export class PhoneLinkCore {
 
   /** Pede a todos os aparelhos da rede que se anunciem. */
   refresh() {
-    if (!this._udp) return
+    if (!this._udpSockets.size) return
     this._announce()
     this._sendToNetwork({
       t: MESSAGE.DISCOVER,
@@ -609,48 +624,74 @@ export class PhoneLinkCore {
 
   /* ------------------------------------------------------------- UDP */
 
+  /** Recalcula IPs do computador; o Wi‑Fi vem primeiro. */
+  _refreshHosts() {
+    this._interfaces = localIPv4Interfaces()
+    this._hosts = this._interfaces.map((iface) => iface.address)
+    if (this._hosts.length) this._host = this._hosts[0]
+  }
+
+  /** Assinatura das interfaces, para saber quando a rede mudou. */
+  _interfacesSignature() {
+    return localIPv4Interfaces()
+      .map((iface) => `${iface.name}:${iface.address}`)
+      .join('|')
+  }
+
   _startDiscovery() {
-    if (this._udp) return
+    if (this._udpSockets.size) return
 
-    const socket = Gio.Socket.new(
-      Gio.SocketFamily.IPV4,
-      Gio.SocketType.DATAGRAM,
-      Gio.SocketProtocol.UDP,
-    )
-    socket.set_blocking(false)
-    socket.set_broadcast(true)
+    this._refreshHosts()
+    const interfaces = this._interfaces.length
+      ? this._interfaces
+      : [{ name: '', address: '0.0.0.0', broadcast: BROADCAST_ADDRESS }]
 
-    try {
-      socket.bind(Gio.InetSocketAddress.new_from_string('0.0.0.0', this._udpPort), true)
-    } catch (error) {
-      this._publish(EVENT.ERROR, {
-        message: `A porta UDP ${this._udpPort} está ocupada.`,
-        detail: String(error.message ?? error),
-      })
-      socket.close()
-      return
-    }
-
-    try {
-      socket.join_multicast_group(
-        Gio.InetAddress.new_from_string(MULTICAST_GROUP),
-        false,
-        null,
+    for (const iface of interfaces) {
+      const socket = Gio.Socket.new(
+        Gio.SocketFamily.IPV4,
+        Gio.SocketType.DATAGRAM,
+        Gio.SocketProtocol.UDP,
       )
-    } catch (error) {
-      // Sem multicast ainda vale o broadcast; só registra.
-      console.log(`ModuDock: multicast indisponível (${error.message}); usando broadcast`)
+      socket.set_blocking(false)
+      socket.set_broadcast(true)
+
+      try {
+        socket.bind(
+          Gio.InetSocketAddress.new_from_string(iface.address, this._udpPort),
+          true,
+        )
+      } catch (error) {
+        this._publish(EVENT.ERROR, {
+          message: `A porta UDP ${this._udpPort} está ocupada em ${iface.address}.`,
+          detail: String(error.message ?? error),
+        })
+        socket.close()
+        continue
+      }
+
+      try {
+        // Assinatura do GJS: (grupo, source_specific, nome_da_interface).
+        const group = Gio.InetAddress.new_from_string(MULTICAST_GROUP)
+        socket.join_multicast_group(group, false, iface.name || null)
+      } catch (error) {
+        // Sem multicast ainda vale o broadcast; só registra.
+        console.log(
+          `ModuDock: multicast indisponível em ${iface.address} ` +
+          `(${error.message}); usando broadcast`,
+        )
+      }
+
+      const source = socket.create_source(GLib.IOCondition.IN, null)
+      source.set_callback(() => {
+        this._drainUdp(socket)
+        return GLib.SOURCE_CONTINUE
+      })
+      source.attach(null)
+
+      this._udpSockets.set(iface.address, { socket, source, iface })
     }
 
-    this._udp = socket
-
-    const source = socket.create_source(GLib.IOCondition.IN, null)
-    source.set_callback(() => {
-      this._drainUdp()
-      return GLib.SOURCE_CONTINUE
-    })
-    source.attach(null)
-    this._udpSource = source
+    this._interfacesKey = this._interfacesSignature()
 
     this._announce()
     this._announceId = GLib.timeout_add_seconds(
@@ -662,6 +703,8 @@ export class PhoneLinkCore {
       },
     )
     this._pruneId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 5, () => {
+      // Cabo entrou/saiu ou o Wi‑Fi mudou de rede: refaz os sockets.
+      this._syncInterfaces()
       this._prunePeers()
       return GLib.SOURCE_CONTINUE
     })
@@ -676,18 +719,32 @@ export class PhoneLinkCore {
       GLib.source_remove(this._pruneId)
       this._pruneId = 0
     }
-    if (this._udpSource) {
-      this._udpSource.destroy()
-      this._udpSource = 0
-    }
-    if (this._udp) {
+
+    for (const { socket, source } of this._udpSockets.values()) {
       try {
-        this._udp.close()
+        source.destroy()
+      } catch {
+        // já removido
+      }
+      try {
+        socket.close()
       } catch {
         // já fechado
       }
-      this._udp = null
     }
+
+    this._udpSockets.clear()
+    this._interfacesKey = ''
+  }
+
+  /** Refaz os sockets quando entra/sai interface ou o IP muda. */
+  _syncInterfaces() {
+    const signature = this._interfacesSignature()
+    if (signature === this._interfacesKey) return
+
+    this._stopDiscovery()
+    this._startDiscovery()
+    this._announce()
   }
 
   _restartDiscovery() {
@@ -697,24 +754,31 @@ export class PhoneLinkCore {
   }
 
   _sendToNetwork(packet) {
-    if (!this._udp) return
+    if (!this._udpSockets.size) return
     const bytes = encoder.encode(jsonOf(packet))
 
-    for (const target of [MULTICAST_GROUP, BROADCAST_ADDRESS]) {
-      try {
-        this._udp.send_to(
-          Gio.InetSocketAddress.new_from_string(target, this._udpPort),
-          bytes,
-          null,
-        )
-      } catch {
-        // rede caindo/interfaces mudando: o próximo anúncio tenta de novo
+    for (const { socket, iface } of this._udpSockets.values()) {
+      const targets = new Set([MULTICAST_GROUP, BROADCAST_ADDRESS])
+      if (iface.broadcast) targets.add(iface.broadcast)
+
+      for (const target of targets) {
+        try {
+          // O socket está preso ao endereço da interface, então o pacote sai
+          // por ela (multicast e broadcast incluídos), não pela rota padrão.
+          socket.send_to(
+            Gio.InetSocketAddress.new_from_string(target, this._udpPort),
+            bytes,
+            null,
+          )
+        } catch {
+          // rede caindo/interfaces mudando: o próximo anúncio tenta de novo
+        }
       }
     }
   }
 
   _announce() {
-    if (!this._udp) return
+    if (!this._udpSockets.size) return
     this._sendToNetwork(
       announcePacket({
         id: this._store.self.id,
@@ -725,12 +789,12 @@ export class PhoneLinkCore {
     )
   }
 
-  _drainUdp() {
+  _drainUdp(socket) {
     for (let guard = 0; guard < 32; guard++) {
       let result = null
 
       try {
-        result = this._udp.receive_bytes_from(MAX_MESSAGE_BYTES, 0, null)
+        result = socket.receive_bytes_from(MAX_MESSAGE_BYTES, 0, null)
       } catch {
         return
       }
@@ -745,11 +809,11 @@ export class PhoneLinkCore {
         ? address.get_address().to_string()
         : ''
 
-      this._handleUdp(decoder.decode(payload), sender)
+      this._handleUdp(decoder.decode(payload), sender, socket)
     }
   }
 
-  _handleUdp(raw, sender) {
+  _handleUdp(raw, sender, socket) {
     const packet = parsePacket(raw)
     if (!packet) return
     if (packet.id && packet.id === this._store.self.id) return
@@ -764,7 +828,10 @@ export class PhoneLinkCore {
       })
 
       try {
-        this._udp.send_to(
+        // Responde pelo mesmo socket que recebeu: com cabo e Wi‑Fi na mesma
+        // sub-rede, a rota padrão poderia devolver pelo cabo e o celular
+        // nunca veria a resposta.
+        socket.send_to(
           Gio.InetSocketAddress.new_from_string(sender, this._udpPort),
           encoder.encode(jsonOf(reply)),
           null,
@@ -852,6 +919,8 @@ export class PhoneLinkCore {
         id: this._store.self.id,
         name: this._store.self.name,
         type: 'desktop',
+        host: this._host,
+        hosts: this._hosts,
         port: this._serverPort,
         paired: this._store.devices.length > 0,
       })
@@ -890,6 +959,7 @@ export class PhoneLinkCore {
         deviceId: result.device?.id ?? null,
         deviceName: result.device?.name ?? null,
         host: result.host,
+        hosts: this._hosts,
         port: result.port,
         path: '/ws',
       })
@@ -1120,6 +1190,7 @@ export class PhoneLinkCore {
       type: 'desktop',
       port: this._serverPort,
       host: this._host,
+      hosts: this._hosts,
     })
 
     this._publish(EVENT.DEVICE_CONNECTED, {

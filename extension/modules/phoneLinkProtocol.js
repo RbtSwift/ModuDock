@@ -110,7 +110,7 @@ export function pinsMatch(expected, received) {
 }
 
 /** IPv4 da interface que a rota padrão usa, sem consultar a internet. */
-export function localIPv4() {
+function defaultIPv4() {
   const socket = Gio.Socket.new(
     Gio.SocketFamily.IPV4,
     Gio.SocketType.DATAGRAM,
@@ -141,10 +141,73 @@ export function localIPv4() {
 }
 
 /**
+ * Interfaces IPv4 ativas, com o broadcast de cada sub-rede, Wi‑Fi primeiro.
+ *
+ * O computador pode estar no cabo e no Wi‑Fi ao mesmo tempo (o celular só
+ * enxerga um deles quando o roteador isola as redes), então a descoberta e o
+ * QR Code precisam dos dois endereços, não apenas do da rota padrão. O `ip`
+ * do iproute2 é a única fonte de endereço/máscara que o GJS enxerga sem abrir
+ * um socket por interface; sem ele, sobra o endereço da rota padrão.
+ */
+export function localIPv4Interfaces() {
+  const interfaces = []
+
+  for (const command of ['ip -4 -o addr show', '/usr/sbin/ip -4 -o addr show']) {
+    let stdout = null
+    try {
+      const [, output] = GLib.spawn_command_line_sync(command)
+      stdout = output
+    } catch {
+      continue
+    }
+    if (!stdout?.length) continue
+
+    const text = new TextDecoder().decode(stdout)
+    for (const line of text.split('\n')) {
+      const match = line.match(
+        /^\d+:\s+(\S+)\s+inet\s+([0-9.]+)\/(\d+)(?:\s+brd\s+([0-9.]+))?/,
+      )
+      if (!match) continue
+
+      const [, name, address, prefix, broadcast] = match
+      if (!address || address.startsWith('127.')) continue
+      if (/^(lo|docker|veth|br-|virbr|tun|tap|p2p|vmnet|dummy|podman)/.test(name)) continue
+
+      interfaces.push({
+        name,
+        address,
+        prefix: Number(prefix),
+        broadcast: broadcast || null,
+      })
+    }
+
+    if (interfaces.length) break
+  }
+
+  if (!interfaces.length) {
+    const address = defaultIPv4()
+    if (address && !address.startsWith('127.'))
+      interfaces.push({ name: '', address, prefix: 24, broadcast: null })
+  }
+
+  // Wi‑Fi primeiro: é a rede em que o celular costuma estar.
+  const wireless = (name) => /^(wl|ap|wlan)/.test(name ?? '')
+  interfaces.sort((left, right) => Number(wireless(right.name)) - Number(wireless(left.name)))
+
+  return interfaces
+}
+
+/** IP preferido do computador (Wi‑Fi antes do cabo). */
+export function localIPv4() {
+  const interfaces = localIPv4Interfaces()
+  return interfaces.length ? interfaces[0].address : '127.0.0.1'
+}
+
+/**
  * Link que o QR Code carrega. O celular lê host, porta e PIN de uma vez; o
  * esquema `modudock://` também serve para digitar à mão.
  */
-export function pairingUri({ host, port, pin, id, name = '' }) {
+export function pairingUri({ host, hosts = [], port, pin, id, name = '' }) {
   const params = [
     `host=${encodeURIComponent(host)}`,
     `port=${encodeURIComponent(port)}`,
@@ -152,6 +215,11 @@ export function pairingUri({ host, port, pin, id, name = '' }) {
   ]
   if (id) params.push(`id=${encodeURIComponent(id)}`)
   if (name) params.push(`name=${encodeURIComponent(name)}`)
+
+  // Todos os endereços do computador: o celular testa um por um (o primeiro
+  // pode ser o do cabo, que o roteador não deixa o Wi‑Fi alcançar).
+  const all = [...new Set([host, ...hosts].filter(Boolean))]
+  if (all.length > 1) params.push(`hosts=${encodeURIComponent(all.join(','))}`)
 
   return `modudock://pair?${params.join('&')}`
 }
