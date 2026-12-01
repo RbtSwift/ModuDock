@@ -139,6 +139,7 @@ export class PhoneLinkCore {
     // resposta saem pela interface certa mesmo com cabo e Wi‑Fi na mesma
     // sub-rede, onde a rota padrão escolheria o cabo.
     this._udpSockets = new Map()
+    this._receiver = null
     this._interfaces = []
     this._interfacesKey = ''
     this._announceId = 0
@@ -612,7 +613,7 @@ export class PhoneLinkCore {
 
   /** Pede a todos os aparelhos da rede que se anunciem. */
   refresh() {
-    if (!this._udpSockets.size) return
+    if (!this._udpSockets.size && !this._receiver) return
     this._announce()
     this._sendToNetwork({
       t: MESSAGE.DISCOVER,
@@ -692,6 +693,7 @@ export class PhoneLinkCore {
     }
 
     this._interfacesKey = this._interfacesSignature()
+    this._startReceiver()
 
     this._announce()
     this._announceId = GLib.timeout_add_seconds(
@@ -710,7 +712,79 @@ export class PhoneLinkCore {
     })
   }
 
+  /**
+   * Socket de recepção ligado em 0.0.0.0.
+   *
+   * No Linux, um socket preso a um IP específico só recebe o que vem
+   * endereçado àquele IP: multicast e broadcast ficam de fora. Os sockets por
+   * interface (necessários para o anúncio sair pela interface certa) não
+   * escutam o `modudock.discover` nem o anúncio do celular — sem este socket
+   * o PC simplesmente não vê o celular na rede.
+   */
+  _startReceiver() {
+    if (this._receiver) return
+
+    const socket = Gio.Socket.new(
+      Gio.SocketFamily.IPV4,
+      Gio.SocketType.DATAGRAM,
+      Gio.SocketProtocol.UDP,
+    )
+    socket.set_blocking(false)
+    socket.set_broadcast(true)
+
+    try {
+      socket.bind(Gio.InetSocketAddress.new_from_string('0.0.0.0', this._udpPort), true)
+    } catch (error) {
+      console.log(
+        `ModuDock: não foi possível escutar multicast/broadcast na porta ` +
+        `${this._udpPort} (${error.message}); o celular pode não aparecer.`,
+      )
+      socket.close()
+      return
+    }
+
+    for (const iface of this._interfaces) {
+      try {
+        socket.join_multicast_group(
+          Gio.InetAddress.new_from_string(MULTICAST_GROUP),
+          false,
+          iface.name || null,
+        )
+      } catch {
+        // broadcast continua funcionando nesta interface
+      }
+    }
+
+    const source = socket.create_source(GLib.IOCondition.IN, null)
+    source.set_callback(() => {
+      this._drainUdp(socket)
+      return GLib.SOURCE_CONTINUE
+    })
+    source.attach(null)
+
+    this._receiver = { socket, source }
+  }
+
+  _stopReceiver() {
+    if (!this._receiver) return
+    const { socket, source } = this._receiver
+    this._receiver = null
+
+    try {
+      source.destroy()
+    } catch {
+      // já removido
+    }
+    try {
+      socket.close()
+    } catch {
+      // já fechado
+    }
+  }
+
   _stopDiscovery() {
+    this._stopReceiver()
+
     if (this._announceId) {
       GLib.source_remove(this._announceId)
       this._announceId = 0
@@ -754,8 +828,27 @@ export class PhoneLinkCore {
   }
 
   _sendToNetwork(packet) {
-    if (!this._udpSockets.size) return
     const bytes = encoder.encode(jsonOf(packet))
+
+    // Sem socket por interface (rede recém-mudou), o de recepção serve: a
+    // rota padrão escolhe a saída e o anúncio continua saindo.
+    if (!this._udpSockets.size) {
+      const receiver = this._receiver?.socket
+      if (!receiver) return
+
+      for (const target of [MULTICAST_GROUP, BROADCAST_ADDRESS]) {
+        try {
+          receiver.send_to(
+            Gio.InetSocketAddress.new_from_string(target, this._udpPort),
+            bytes,
+            null,
+          )
+        } catch {
+          // próximo anúncio tenta de novo
+        }
+      }
+      return
+    }
 
     for (const { socket, iface } of this._udpSockets.values()) {
       const targets = new Set([MULTICAST_GROUP, BROADCAST_ADDRESS])
@@ -778,7 +871,7 @@ export class PhoneLinkCore {
   }
 
   _announce() {
-    if (!this._udpSockets.size) return
+    if (!this._udpSockets.size && !this._receiver) return
     this._sendToNetwork(
       announcePacket({
         id: this._store.self.id,
