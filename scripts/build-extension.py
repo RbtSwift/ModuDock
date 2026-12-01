@@ -34,8 +34,8 @@ METADATA = """{
   "shell-version": ["46", "47", "48", "49", "50", "51"],
   "gettext-domain": "zorin-taskbar",
   "settings-schema": "org.gnome.shell.extensions.zorin-taskbar",
-  "version": 96,
-  "version-name": "5.5.0",
+  "version": 97,
+  "version-name": "5.6.0",
   "url": "https://github.com/RbtSwift/ModuDock"
 }
 """
@@ -945,7 +945,7 @@ MODULES_EXT_PAIRS = [
 MODULES_PREFS_PAIRS = [
     ("import * as Pos from './panelPositions.js'\n",
      "import * as Pos from './panelPositions.js'\n"
-     "import { buildModulesPage } from './modules/settingsPage.js'\n"
+     "import { buildConnectPage, buildModulesPage } from './modules/settingsPage.js'\n"
      "import { buildPad2psPage, buildPad2psIconsGroup } from './modules/pad2psPage.js'\n"),
     # Tema de ícones e pastas (Reversal): é aparência, então mora em Estilo.
     ("""    let pageStyle = this._builder.get_object('style')
@@ -980,6 +980,14 @@ MODULES_PREFS_PAIRS = [
 
     window._pad2psAddPage(
       buildModulesPage(
+        this.getSettings('org.gnome.shell.extensions.zorin-modules'),
+      ),
+    )
+
+    // Connect: conexão com o celular. O botão é fixo na barra, então aqui só
+    // ficam a rede local e o pareamento — os módulos do celular entram aqui.
+    window._pad2psAddPage(
+      buildConnectPage(
         this.getSettings('org.gnome.shell.extensions.zorin-modules'),
       ),
     )

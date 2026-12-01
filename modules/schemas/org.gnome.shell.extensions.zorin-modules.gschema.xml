@@ -622,24 +622,6 @@
       <default>['ArcMenu', 'Dash to Panel', 'Dash to Dock', 'Ubuntu Dock', 'Pad2PS', 'Zorin Menu', 'Zorin Taskbar', 'Clipboard Indicator', 'Blur my Shell', 'Just Perfection']</default>
       <summary>Nomes de projetos cujos avisos não aparecem</summary>
     </key>
-    <key type="b" name="phone-enabled">
-      <default>false</default>
-      <summary>Mostrar o módulo Celular (sincronização na rede local)</summary>
-    </key>
-    <key type="s" name="phone-bar-position">
-      <default>'right'</default>
-      <choices>
-        <choice value='right'/>
-        <choice value='center'/>
-        <choice value='left'/>
-      </choices>
-      <summary>Caixa da barra onde o módulo aparece (right, center ou left)</summary>
-    </key>
-    <key type="i" name="phone-monitor">
-      <default>-1</default>
-      <range min="-1" max="16"/>
-      <summary>Em quais monitores o módulo aparece: -1 em todos, 0 no primeiro, 1 no segundo…</summary>
-    </key>
     <key type="b" name="phone-show-label">
       <default>true</default>
       <summary>Mostrar o nome do celular conectado na barra</summary>

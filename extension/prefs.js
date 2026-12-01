@@ -32,7 +32,7 @@ import Gdk from 'gi://Gdk'
 
 import * as PanelSettings from './panelSettings.js'
 import * as Pos from './panelPositions.js'
-import { buildModulesPage } from './modules/settingsPage.js'
+import { buildConnectPage, buildModulesPage } from './modules/settingsPage.js'
 import { buildPad2psPage, buildPad2psIconsGroup } from './modules/pad2psPage.js'
 
 import {
@@ -2007,6 +2007,14 @@ export default class ZorinTaskbarPreferences extends ExtensionPreferences {
 
     window._pad2psAddPage(
       buildModulesPage(
+        this.getSettings('org.gnome.shell.extensions.zorin-modules'),
+      ),
+    )
+
+    // Connect: conexão com o celular. O botão é fixo na barra, então aqui só
+    // ficam a rede local e o pareamento — os módulos do celular entram aqui.
+    window._pad2psAddPage(
+      buildConnectPage(
         this.getSettings('org.gnome.shell.extensions.zorin-modules'),
       ),
     )

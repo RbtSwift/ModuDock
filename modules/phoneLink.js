@@ -1,8 +1,10 @@
 /*
  * ModuDock — Módulo: Celular (sincronização na rede local).
  *
- * A cara é a de um botão do próprio Shell: `.panel-button` na barra, ícone
- * symbolic e popover `.popup-menu-content` — nada de cor ou fonte fixa. O
+ * Não é um módulo de Preferências: o botão é fixo na barra, ao lado dos
+ * indicadores de rede, Wi‑Fi e energia, e o configura em Preferências →
+ * Connect. A cara é a de um botão do próprio Shell: `.panel-button` na barra,
+ * ícone symbolic e popover `.popup-menu-content` — nada de cor ou fonte fixa. O
  * destaque de "conectado" usa o pseudo-classe `:checked`, que é exatamente o
  * que o tema pinta no Wi-Fi/Bluetooth ligados; desconectado, o ícone fica
  * apagado e sem destaque.
@@ -46,11 +48,21 @@ function batteryText(battery) {
 }
 
 export class PhoneLinkModule extends BaseModule {
+  /** Id das chaves de GSettings (`phone-*`). */
   static get moduleId() {
     return 'phone'
   }
 
-  /* Este é o módulo que cria a conexão, então ele nunca fica bloqueado. */
+  /**
+   * Botão fixo: não aparece em Preferências → Módulos Extras e não tem
+   * interruptor. O gerenciador o coloca junto dos indicadores do sistema
+   * (rede, Wi‑Fi, energia), como o próprio Wi‑Fi do Shell.
+   */
+  static get fixedPosition() {
+    return 'system'
+  }
+
+  /* Este é o botão que cria a conexão, então ele nunca fica bloqueado. */
   static get requiresPhone() {
     return false
   }

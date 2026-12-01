@@ -37,19 +37,6 @@ const MODULES = [
     ],
   },
   {
-    id: 'phone',
-    title: 'Celular (rede local)',
-    subtitle: 'Pareamento por PIN de 6 dígitos, descoberta UDP e sessão WebSocket — sem nuvem e sem conta',
-    icon: 'smartphone-symbolic',
-    rows: [
-      { type: 'switch', key: 'phone-show-label', title: 'Mostrar o nome do celular na barra', subtitle: 'Desligado, fica só o ícone; o destaque de conectado continua' },
-      { type: 'entry', key: 'phone-device-name', title: 'Nome deste computador na rede', subtitle: 'Vazio = nome da máquina; é o nome que o celular vê ao parear' },
-      { type: 'spin', key: 'phone-udp-port', title: 'Porta da descoberta (UDP)', subtitle: 'Anúncio multicast/broadcast na rede local', min: 1024, max: 65535 },
-      { type: 'spin', key: 'phone-server-port', title: 'Porta do servidor (WebSocket/TCP)', subtitle: 'É a porta que o QR Code entrega ao celular', min: 1024, max: 65535 },
-    ],
-    extraNote: 'Tudo acontece na rede local: a descoberta é UDP (multicast 224.0.0.167 e broadcast), o servidor é WebSocket em todas as interfaces e os aparelhos pareados ficam em ~/.local/share/modudock/phone-devices.json com a chave do pareamento. Nenhum dado sai para a internet e não existe servidor externo. O PIN vale 5 minutos, serve uma vez e também vai num QR Code que leva host, porta e código de uma vez. O módulo expõe isDeviceConnected e um barramento de eventos JSON (global.modudockPhone) para os módulos que dependem do celular ficarem bloqueados até a conexão.',
-  },
-  {
     id: 'clipboard',
     title: 'Área de Transferência',
     subtitle: 'Histórico de textos, links e imagens copiadas',
@@ -678,4 +665,87 @@ function buildRow(settings, row) {
     return action
   }
   }
+}
+
+/*
+ * Página "Connect": tudo o que é conexão com o celular.
+ *
+ * O botão do Celular não é um módulo — ele fica fixo na barra, junto dos
+ * indicadores de rede, Wi‑Fi e energia —, então esta página não tem um
+ * interruptor: só o nome deste computador na rede e as portas. É aqui que os
+ * módulos ligados ao celular vão entrar, cada um com as suas chaves.
+ */
+export function buildConnectPage(settings) {
+  const page = new Adw.PreferencesPage({
+    title: _('Connect'),
+    icon_name: 'smartphone-symbolic',
+    name: 'ConnectPage',
+  })
+
+  page.add(new Adw.PreferencesGroup({
+    title: _('Celular'),
+    description: _(
+      'O botão do Celular fica fixo na barra, ao lado de rede, Wi‑Fi e ' +
+      'energia — não é um módulo e não pode ser desligado. A descoberta é UDP ' +
+      'na rede local e a sessão é WebSocket direto entre os aparelhos: sem ' +
+      'nuvem, sem conta e sem servidor externo.',
+    ),
+  }))
+
+  const host = new Adw.PreferencesGroup({ title: _('Este computador') })
+  host.add(buildRow(settings, {
+    type: 'entry',
+    key: 'phone-device-name',
+    title: 'Nome na rede local',
+    subtitle: 'Vazio = nome da máquina; é o nome que o celular vê ao parear',
+  }))
+  host.add(buildRow(settings, {
+    type: 'switch',
+    key: 'phone-show-label',
+    title: 'Mostrar o nome do celular na barra',
+    subtitle: 'Desligado, fica só o ícone; o destaque de conectado continua',
+  }))
+  page.add(host)
+
+  const network = new Adw.PreferencesGroup({
+    title: _('Rede local'),
+    description: _(
+      'Só mude as portas se outra coisa já estiver usando 53319/53320 (o ' +
+      'LocalSend usa 53317). O QR Code entrega ao celular a porta escolhida ' +
+      'aqui, e o firewall precisa liberar as duas.',
+    ),
+  })
+  network.add(buildRow(settings, {
+    type: 'spin',
+    key: 'phone-udp-port',
+    title: 'Descoberta (UDP)',
+    subtitle: 'Anúncio multicast 224.0.0.167 e broadcast na rede local',
+    min: 1024,
+    max: 65535,
+  }))
+  network.add(buildRow(settings, {
+    type: 'spin',
+    key: 'phone-server-port',
+    title: 'Servidor (WebSocket/TCP)',
+    subtitle: 'Porta que o celular acessa para abrir a sessão',
+    min: 1024,
+    max: 65535,
+  }))
+  page.add(network)
+
+  const pairing = new Adw.PreferencesGroup({ title: _('Pareamento') })
+  const note = new Adw.ActionRow({
+    title: _(
+      'O PIN de 6 dígitos e o QR Code aparecem no popover do botão, na ' +
+      'barra. O código vale 5 minutos e serve uma vez; os celulares pareados ' +
+      'ficam em ~/.local/share/modudock/phone-devices.json com a chave que ' +
+      'autentica a sessão.',
+    ),
+  })
+  note.add_css_class('dim-label')
+  note.set_activatable(false)
+  pairing.add(note)
+  page.add(pairing)
+
+  return page
 }

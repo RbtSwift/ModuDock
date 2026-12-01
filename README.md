@@ -33,10 +33,11 @@ o menu cair no painel padrão do GNOME).
 Os módulos do **ModuDock** vêm junto: player de música (MPRIS),
 previsão do tempo, finanças, alertas de live, pomodoro, histórico da área de
 transferência, seletor de emojis, encurtador/QR, assistente de IA, leitor RSS,
-gerenciador de tarefas, rede e velocidade, lançador de comandos, conta-gotas/régua
-e celular na rede local.
-São **quinze botões opcionais** na barra, todos **desligados por padrão**,
-ligados em Preferências → **Módulos Extras**.
+gerenciador de tarefas, rede e velocidade, lançador de comandos e conta-gotas/régua.
+São **quatorze botões opcionais** na barra, todos **desligados por padrão**,
+ligados em Preferências → **Módulos Extras**. O **Celular**, sozinho, não é um
+módulo: o botão dele fica fixo na barra, ao lado dos indicadores de rede, Wi‑Fi
+e energia, e se configura em Preferências → **Connect**.
 
 | Onde | O quê |
 | --- | --- |
@@ -95,10 +96,13 @@ O **Conta-Gotas & Régua** (`colorpicker`) usa o seletor nativo do Shell
 cor em hex/RGB/HSL e guarda as recentes; a régua é um overlay no monitor
 principal onde clique e arraste medem a distância em pixels.
 
-O **Celular** (`phone`) é a Etapa 1 da sincronização com o celular, inteira na
-rede local — sem nuvem, sem conta e sem servidor externo. O botão é uma pílula
-nativa (`:checked` do tema quando conectado, ícone apagado quando não) e o
-popover segue o desenho do Quick Settings: nome, tipo, bateria e endereço do
+O **Celular** é a Etapa 1 da sincronização com o celular, inteira na rede local
+— sem nuvem, sem conta e sem servidor externo. Não é um módulo de Preferências:
+o botão fica **fixo na barra**, encostado nos indicadores de rede, Wi‑Fi e
+energia (o mesmo lugar do Wi‑Fi e do Bluetooth do Shell), e as opções dele ficam
+em Preferências → **Connect**. É uma pílula nativa (`:checked` do tema quando
+conectado, ícone apagado quando não) e o popover segue o desenho do Quick
+Settings: nome, tipo, bateria e endereço do
 aparelho conectado; a lista de celulares pareados e dos que apareceram na rede,
 com **Conectar**/**Desconectar** em um clique e **esquecer** para apagar a
 chave; e o pareamento com **PIN de 6 dígitos** (vale 5 minutos, uso único) mais
@@ -124,16 +128,17 @@ Por baixo, `modules/phoneLinkCore.js` é o núcleo (só Gio/GLib/Soup, testável
   `peer.found`…), também copiados para os celulares conectados como
   `modudock.event`. Fica em `global.modudockPhone` e `global.modudockPhoneBus`.
 
-Os módulos que só fazem sentido com o aparelho declaram
-`static get requiresPhone() { return true }`: o gerenciador os deixa apagados e
+A página **Connect** é a casa dos módulos de celular (os próximos passos entram
+lá, sem interruptor para o botão fixo). Os módulos que só fazem sentido com o
+aparelho declaram `static get requiresPhone() { return true }`: o gerenciador os deixa apagados e
 sem clique, com o aviso "conecte um celular", e os libera sozinhos no
 `device.connected`. Os recursos da Etapa 2 (notificações, arquivos, área de
 transferência compartilhada e espelhamento) aparecem bloqueados no popover até a
 sessão começar.
 
-As portas podem ser trocadas em Preferências → Módulos Extras → Celular
-(`53319`/`53320` por padrão, para conviver com o LocalSend na `53317`); o nome
-deste computador na rede também. O pareamento e a sessão funcionam sem internet,
+As portas podem ser trocadas em Preferências → **Connect** (`53319`/`53320` por
+padrão, para conviver com o LocalSend na `53317`); o nome deste computador na
+rede também. O pareamento e a sessão funcionam sem internet,
 com a ressalva óbvia de que o firewall precisa liberar as duas portas.
 
 Toda chave de API (IA, clima, CoinGecko, Alpha Vantage, Twitch, YouTube das

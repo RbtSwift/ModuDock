@@ -35,9 +35,15 @@ import { RssReaderModule } from './rssReader.js'
 import { TaskManagerModule } from './taskManager.js'
 import { WeatherModule } from './weather.js'
 
+/*
+ * Botões fixos: não são módulos de Preferências e não têm interruptor. O
+ * Celular mora junto dos indicadores do sistema (rede, Wi‑Fi, energia), como
+ * o Wi‑Fi e o Bluetooth do próprio Shell, e por isso entra sempre.
+ */
+const FIXED_MODULES = [PhoneLinkModule]
+
 /* Ordem de exibição na barra (da esquerda para a direita dentro da caixa). */
 const MODULE_CLASSES = [
-  PhoneLinkModule,
   MusicPlayerModule,
   WeatherModule,
   FinanceModule,
@@ -156,8 +162,6 @@ export class ZorinModules {
   }
 
   _onKeyChanged(key) {
-    if (key === 'phone-enabled') this._syncPhoneCore()
-
     if (key.endsWith('-monitor')) {
       const moduleId = key.slice(0, -'-monitor'.length)
       const moduleClass = MODULE_CLASSES.find(
@@ -188,6 +192,9 @@ export class ZorinModules {
   }
 
   _syncAll() {
+    // Fixos primeiro: o Celular existe com a extensão ligada ou desligada.
+    for (const moduleClass of FIXED_MODULES) this._enableModule(moduleClass)
+
     for (const moduleClass of MODULE_CLASSES) {
       const key = `${moduleClass.moduleId}-enabled`
       if (this._settings.get_boolean(key)) this._enableModule(moduleClass)
@@ -226,24 +233,11 @@ export class ZorinModules {
   }
 
   /**
-   * Sobe/derruba o núcleo do celular conforme o interruptor do módulo. Desligar
-   * o módulo libera as portas UDP/TCP e encerra as sessões; nenhum timeout fica
-   * para trás.
+   * Sobe o núcleo do celular junto com a extensão: o botão é fixo na barra,
+   * então não existe interruptor para ligá-lo. Desligar a extensão chama
+   * disable(), que solta as portas UDP/TCP e encerra as sessões.
    */
   _syncPhoneCore() {
-    const wanted = this._settings.get_boolean('phone-enabled')
-
-    if (!wanted) {
-      if (!this._phone) return
-
-      for (const id of this._phoneSubscriptions ?? []) this._phone.bus.off(id)
-      this._phoneSubscriptions = []
-      resetPhoneLinkCore()
-      this._phone = null
-      this._syncPhoneGate()
-      return
-    }
-
     if (this._phone) return
 
     this._phone = getPhoneLinkCore(this._settings)
@@ -454,6 +448,8 @@ export class ZorinModules {
 
   /** Onde este módulo pediu para ficar (chave `<id>-bar-position`). */
   _modulePosition(moduleClass) {
+    if (moduleClass.fixedPosition) return moduleClass.fixedPosition
+
     const key = `${moduleClass.moduleId}-bar-position`
     const schema = this._settings.settings_schema
     if (!schema || !schema.has_key(key)) return 'right'
@@ -603,7 +599,7 @@ export class ZorinModules {
     const liveByPanel = new Map(entries.map((entry) => [entry.panel, entry]))
     const groups = new Map()
 
-    for (const moduleClass of MODULE_CLASSES) {
+    for (const moduleClass of [...MODULE_CLASSES, ...FIXED_MODULES]) {
       for (const [key, module] of this._modules) {
         if (
           key !== moduleClass.moduleId &&
@@ -647,6 +643,13 @@ export class ZorinModules {
 
       for (const { moduleClass, button } of items) {
         const side = this._modulePosition(moduleClass)
+
+        // Fixo junto dos indicadores: o pai do Quick Settings é a caixa certa.
+        if (side === 'system') {
+          if (this._attachToStatusArea(entry.panel, button, boxes)) attached = true
+          continue
+        }
+
         const box = this._boxForSide(boxes, side)
         if (!box) continue
 
@@ -685,6 +688,36 @@ export class ZorinModules {
 
     if (!attached) this._retryAttach()
     else this._layoutRetries = 0
+  }
+
+  /**
+   * Coloca o botão fixo imediatamente antes do conjunto dos indicadores do
+   * sistema, que é onde ficam rede, Wi‑Fi, volume e energia. Sem o Quick
+   * Settings (Shell fora do padrão), cai na caixa da direita.
+   */
+  _attachToStatusArea(panel, button, boxes) {
+    const status = panel?.statusArea?.quickSettings ?? null
+    const actor = status?.container ?? status ?? null
+    const parent = actor?.get_parent?.() ?? null
+    const target = parent ?? this._boxForSide(boxes, 'right')
+    if (!target) return false
+
+    const index = actor?.get_parent?.() === target
+      ? target.get_children().indexOf(actor)
+      : -1
+
+    if (button.get_parent() === target) {
+      const current = target.get_children().indexOf(button)
+      if (index < 0 || current === index - 1) return true
+    }
+
+    if (button.get_parent()) button.get_parent().remove_child(button)
+
+    if (index >= 0) target.insert_child_at_index(button, index)
+    else target.add_child(button)
+
+    this._ensureBoxVisible(target)
+    return true
   }
 
   _retryAttach() {
