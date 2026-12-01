@@ -27,6 +27,8 @@ import { FinanceModule } from './finance.js'
 import { LiveAlertsModule } from './liveAlerts.js'
 import { MusicPlayerModule } from './musicPlayer.js'
 import { NetMonitorModule } from './netMonitor.js'
+import { PhoneLinkModule } from './phoneLink.js'
+import { getPhoneLinkCore, resetPhoneLinkCore } from './phoneLinkCore.js'
 import { PomodoroModule } from './pomodoro.js'
 import { QrShortenerModule } from './qrShortener.js'
 import { RssReaderModule } from './rssReader.js'
@@ -35,6 +37,7 @@ import { WeatherModule } from './weather.js'
 
 /* Ordem de exibição na barra (da esquerda para a direita dentro da caixa). */
 const MODULE_CLASSES = [
+  PhoneLinkModule,
   MusicPlayerModule,
   WeatherModule,
   FinanceModule,
@@ -73,6 +76,8 @@ export class ZorinModules {
     this._heightRebuildId = 0
     this._settleId = 0
     this._enabled = false
+    this._phone = null
+    this._phoneSubscriptions = []
   }
 
   /* -------------------------------------------------------------- ciclo */
@@ -80,6 +85,10 @@ export class ZorinModules {
   enable() {
     if (this._enabled) return
     this._enabled = true
+
+    // O núcleo do celular só sobe com o módulo ligado; os módulos com
+    // `requiresPhone` leem o estado dele para ficarem bloqueados.
+    this._syncPhoneCore()
 
     this._syncAll()
     this._settings.connectObject(
@@ -139,9 +148,16 @@ export class ZorinModules {
 
     this._destroyAll()
     this._panel = null
+
+    for (const id of this._phoneSubscriptions ?? []) this._phone?.bus?.off(id)
+    this._phoneSubscriptions = []
+    resetPhoneLinkCore()
+    this._phone = null
   }
 
   _onKeyChanged(key) {
+    if (key === 'phone-enabled') this._syncPhoneCore()
+
     if (key.endsWith('-monitor')) {
       const moduleId = key.slice(0, -'-monitor'.length)
       const moduleClass = MODULE_CLASSES.find(
@@ -197,6 +213,8 @@ export class ZorinModules {
 
       try {
         module.enable()
+        if (moduleClass.requiresPhone)
+          module.setPhoneLocked(!this._phone?.isDeviceConnected)
       } catch (error) {
         logError(
           error,
@@ -205,6 +223,55 @@ export class ZorinModules {
         this._destroyModule(key)
       }
     })
+  }
+
+  /**
+   * Sobe/derruba o núcleo do celular conforme o interruptor do módulo. Desligar
+   * o módulo libera as portas UDP/TCP e encerra as sessões; nenhum timeout fica
+   * para trás.
+   */
+  _syncPhoneCore() {
+    const wanted = this._settings.get_boolean('phone-enabled')
+
+    if (!wanted) {
+      if (!this._phone) return
+
+      for (const id of this._phoneSubscriptions ?? []) this._phone.bus.off(id)
+      this._phoneSubscriptions = []
+      resetPhoneLinkCore()
+      this._phone = null
+      this._syncPhoneGate()
+      return
+    }
+
+    if (this._phone) return
+
+    this._phone = getPhoneLinkCore(this._settings)
+    this._phone.enable()
+    this._phoneSubscriptions = [
+      this._phone.bus.on('device.connected', () => this._syncPhoneGate()),
+      this._phone.bus.on('device.disconnected', () => this._syncPhoneGate()),
+    ]
+    this._syncPhoneGate()
+  }
+
+  /**
+   * Bloqueio condicional: módulos que declaram `requiresPhone` ficam
+   * inacessíveis enquanto nenhum celular estiver conectado e voltam sozinhos
+   * quando a sessão começa.
+   */
+  _syncPhoneGate() {
+    const connected = this._phone?.isDeviceConnected ?? false
+
+    for (const module of this._modules.values()) {
+      if (!module?.constructor?.requiresPhone) continue
+
+      try {
+        module.setPhoneLocked(!connected)
+      } catch (error) {
+        logError(error, 'ModuDock: falha ao bloquear módulo do celular')
+      }
+    }
   }
 
   _disableModule(id) {
@@ -284,9 +351,15 @@ export class ZorinModules {
    * o botão nunca pular de monitor sozinho.
    */
   _host(entry) {
+    const owner = this
+
     return {
       panel: entry.panel,
       panelHeight: this._panelHeightFor(entry),
+      // getter: o núcleo pode subir depois deste módulo entrar na barra
+      get phone() {
+        return owner._phone
+      },
       attach: (button, module) => this._attach(button, module, entry),
       refresh: () => this._reorder(),
       closeMenus: (module) => this.closeMenus(module),

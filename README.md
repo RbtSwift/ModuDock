@@ -33,8 +33,9 @@ o menu cair no painel padrão do GNOME).
 Os módulos do **ModuDock** vêm junto: player de música (MPRIS),
 previsão do tempo, finanças, alertas de live, pomodoro, histórico da área de
 transferência, seletor de emojis, encurtador/QR, assistente de IA, leitor RSS,
-gerenciador de tarefas, rede e velocidade, lançador de comandos e conta-gotas/régua.
-São **quatorze botões opcionais** na barra, todos **desligados por padrão**,
+gerenciador de tarefas, rede e velocidade, lançador de comandos, conta-gotas/régua
+e celular na rede local.
+São **quinze botões opcionais** na barra, todos **desligados por padrão**,
 ligados em Preferências → **Módulos Extras**.
 
 | Onde | O quê |
@@ -93,6 +94,47 @@ O **Conta-Gotas & Régua** (`colorpicker`) usa o seletor nativo do Shell
 (`org.gnome.Shell.Screenshot.PickColor`, com lupa e Esc para cancelar), copia a
 cor em hex/RGB/HSL e guarda as recentes; a régua é um overlay no monitor
 principal onde clique e arraste medem a distância em pixels.
+
+O **Celular** (`phone`) é a Etapa 1 da sincronização com o celular, inteira na
+rede local — sem nuvem, sem conta e sem servidor externo. O botão é uma pílula
+nativa (`:checked` do tema quando conectado, ícone apagado quando não) e o
+popover segue o desenho do Quick Settings: nome, tipo, bateria e endereço do
+aparelho conectado; a lista de celulares pareados e dos que apareceram na rede,
+com **Conectar**/**Desconectar** em um clique e **esquecer** para apagar a
+chave; e o pareamento com **PIN de 6 dígitos** (vale 5 minutos, uso único) mais
+um **QR Code** desenhado localmente que carrega host, porta e PIN
+(`modudock://pair?host=…&port=…&pin=…`).
+
+Por baixo, `modules/phoneLinkCore.js` é o núcleo (só Gio/GLib/Soup, testável com
+`gjs` puro):
+
+- **descoberta UDP** — socket datagrama em `0.0.0.0:53319`, grupo multicast
+  `224.0.0.167` e broadcast `255.255.255.255`; cada aparelho anuncia a cada 5 s
+  e quem fica 20 s sem falar sai da lista. O IP vem do próprio socket
+  (`receive_bytes_from`), não do JSON;
+- **servidor WebSocket/TCP** em todas as interfaces, porta `53320`:
+  `GET /api/info` (identidade), `POST /api/pair` (pareamento com PIN, devolve a
+  chave) e `GET /ws` (sessão `modudock.hello` → `modudock.welcome`). O desktop
+  também é cliente: **Conectar** abre um WebSocket para o celular;
+- **persistência** — identidade do desktop e celulares pareados em
+  `~/.local/share/modudock/phone-devices.json` (0600), com a chave compartilhada;
+  quem não a apresenta no hello é recusado;
+- **estado e barramento** — `isDeviceConnected`, `devices`, `pairing` e
+  `bus.on(tipo, cb)` com eventos JSON (`device.connected`, `device.battery`,
+  `peer.found`…), também copiados para os celulares conectados como
+  `modudock.event`. Fica em `global.modudockPhone` e `global.modudockPhoneBus`.
+
+Os módulos que só fazem sentido com o aparelho declaram
+`static get requiresPhone() { return true }`: o gerenciador os deixa apagados e
+sem clique, com o aviso "conecte um celular", e os libera sozinhos no
+`device.connected`. Os recursos da Etapa 2 (notificações, arquivos, área de
+transferência compartilhada e espelhamento) aparecem bloqueados no popover até a
+sessão começar.
+
+As portas podem ser trocadas em Preferências → Módulos Extras → Celular
+(`53319`/`53320` por padrão, para conviver com o LocalSend na `53317`); o nome
+deste computador na rede também. O pareamento e a sessão funcionam sem internet,
+com a ressalva óbvia de que o firewall precisa liberar as duas portas.
 
 Toda chave de API (IA, clima, CoinGecko, Alpha Vantage, Twitch, YouTube das
 lives e do player, encurtador e TMDB) tem um botão **Verificar** logo abaixo

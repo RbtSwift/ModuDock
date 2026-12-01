@@ -37,6 +37,19 @@ const MODULES = [
     ],
   },
   {
+    id: 'phone',
+    title: 'Celular (rede local)',
+    subtitle: 'Pareamento por PIN de 6 dígitos, descoberta UDP e sessão WebSocket — sem nuvem e sem conta',
+    icon: 'smartphone-symbolic',
+    rows: [
+      { type: 'switch', key: 'phone-show-label', title: 'Mostrar o nome do celular na barra', subtitle: 'Desligado, fica só o ícone; o destaque de conectado continua' },
+      { type: 'entry', key: 'phone-device-name', title: 'Nome deste computador na rede', subtitle: 'Vazio = nome da máquina; é o nome que o celular vê ao parear' },
+      { type: 'spin', key: 'phone-udp-port', title: 'Porta da descoberta (UDP)', subtitle: 'Anúncio multicast/broadcast na rede local', min: 1024, max: 65535 },
+      { type: 'spin', key: 'phone-server-port', title: 'Porta do servidor (WebSocket/TCP)', subtitle: 'É a porta que o QR Code entrega ao celular', min: 1024, max: 65535 },
+    ],
+    extraNote: 'Tudo acontece na rede local: a descoberta é UDP (multicast 224.0.0.167 e broadcast), o servidor é WebSocket em todas as interfaces e os aparelhos pareados ficam em ~/.local/share/modudock/phone-devices.json com a chave do pareamento. Nenhum dado sai para a internet e não existe servidor externo. O PIN vale 5 minutos, serve uma vez e também vai num QR Code que leva host, porta e código de uma vez. O módulo expõe isDeviceConnected e um barramento de eventos JSON (global.modudockPhone) para os módulos que dependem do celular ficarem bloqueados até a conexão.',
+  },
+  {
     id: 'clipboard',
     title: 'Área de Transferência',
     subtitle: 'Histórico de textos, links e imagens copiadas',

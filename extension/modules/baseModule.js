@@ -62,6 +62,21 @@ export class BaseModule {
     return this._manager
   }
 
+  /** Núcleo do celular (phoneLinkCore), o mesmo objeto usado pelo gerenciador. */
+  get phone() {
+    if (this._manager?.phone) return this._manager.phone
+    return typeof global !== 'undefined' ? global.modudockPhone ?? null : null
+  }
+
+  /**
+   * Módulos que só fazem sentido com um celular conectado sobrescrevem isto
+   * com `true`; o gerenciador então chama setPhoneLocked() ao ligar o módulo e
+   * a cada mudança de conexão.
+   */
+  static get requiresPhone() {
+    return false
+  }
+
   /** Painel vivo da barra (o do Zorin, não o substituto do login). */
   get panel() {
     return this._manager.livePanel?.() ?? this._manager.panel ?? null
@@ -154,6 +169,11 @@ export class BaseModule {
    */
   toggleMenu() {
     if (!this._menu) return
+
+    if (this._phoneLocked) {
+      this.notify('ModuDock', 'Conecte um celular para usar este módulo.')
+      return
+    }
 
     if (this._menu.isOpen) {
       this._menu.close()
@@ -261,6 +281,46 @@ export class BaseModule {
     button._pad2psOwnLayout = true
     this._manager.attach(button, this)
     this._button = button
+    this._applyPhoneLock()
+  }
+
+  /**
+   * Bloqueio condicional do núcleo do celular: sem aparelho conectado o botão
+   * fica apagado e sem clique, com o aviso no tooltip; ao conectar, volta ao
+   * normal sem recriar o módulo.
+   */
+  setPhoneLocked(locked) {
+    const value = Boolean(locked)
+    if (this._phoneLocked === value) return
+
+    this._phoneLocked = value
+    this._applyPhoneLock()
+  }
+
+  get phoneLocked() {
+    return Boolean(this._phoneLocked)
+  }
+
+  _applyPhoneLock() {
+    if (!this._button) return
+
+    if (this._phoneLocked) {
+      this._button.add_style_class_name('pad2ps-phone-locked')
+      this._button.reactive = false
+      this._button.can_focus = false
+      this._button.tooltip_text = 'Conecte um celular para usar este módulo'
+      if (this._menu?.isOpen) this._menu.close()
+      return
+    }
+
+    // Só desfaz o que este bloqueio fez: módulo comum (nunca bloqueado) não
+    // tem a classe, então o botão nem é tocado.
+    if (!this._button.has_style_class_name('pad2ps-phone-locked')) return
+
+    this._button.remove_style_class_name('pad2ps-phone-locked')
+    this._button.reactive = true
+    this._button.can_focus = true
+    this._button.tooltip_text = ''
   }
 
   destroy() {

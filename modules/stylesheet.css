@@ -69,3 +69,41 @@
 .pad2ps-music-side:hover{
     background-color: rgba(255, 255, 255, 0.18);
 }
+
+/* --------------------------------------------------------------------------
+ * Celular (rede local).
+ *
+ * Forma apenas: o destaque de conectado vem do pseudo-classe `:checked`, que o
+ * tema do Shell já pinta no Wi-Fi/Bluetooth ligados. Desconectado, o módulo
+ * fica com o ícone apagado e sem fundo; bloqueado (requiresPhone), fica
+ * translúcido e inacessível.
+ * ------------------------------------------------------------------------ */
+
+.pad2ps-phone-pill{
+    border-radius: 999px;
+    padding: 0 6px;
+}
+
+.pad2ps-phone-locked{
+    opacity: 130;
+}
+
+.pad2ps-phone-pin{
+    font-weight: bold;
+    font-size: 28px;
+    letter-spacing: 8px;
+}
+
+.pad2ps-phone-chip{
+    border-radius: 999px;
+    padding: 4px 12px;
+    background-color: rgba(127, 127, 127, 0.16);
+}
+
+.pad2ps-phone-chip:hover{
+    background-color: rgba(127, 127, 127, 0.28);
+}
+
+.pad2ps-phone-qr{
+    border-radius: 8px;
+}
