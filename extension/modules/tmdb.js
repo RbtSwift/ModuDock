@@ -98,6 +98,15 @@ function yearOf(date) {
   return match ? Number(match[1]) : 0
 }
 
+/** Separa um ano final do título, como "A Odisseia (2026)". */
+function parseTitleYear(text) {
+  const value = cleanTitle(text)
+  const match = /^(.*?)\s*[([（]?((?:19|20)\d{2})[)\]）]?\s*$/.exec(value)
+  if (!match?.[1]?.trim()) return { title: value, year: 0 }
+
+  return { title: cleanTitle(match[1]), year: Number(match[2]) }
+}
+
 function posterUrl(path) {
   return path ? `${IMAGE_BASE}${path}` : ''
 }
@@ -218,10 +227,11 @@ export class TmdbClient {
       return this._lookupEpisode(hint, episode, Boolean(episode.showHint))
     }
 
-    const query = episode.title || cleanTitle(title)
+    const parsed = parseTitleYear(episode.title || cleanTitle(title))
+    const query = parsed.title
     if (!query) return null
 
-    return this._lookupWork(query)
+    return this._lookupWork(query, parsed.year)
   }
 
   async _lookupEpisode(query, { season, episode }, allowFirst) {
@@ -267,15 +277,26 @@ export class TmdbClient {
     }
   }
 
-  async _lookupWork(query) {
+  async _lookupWork(query, expectedYear = 0) {
     const data = await this._get('/search/multi', {
       query,
       include_adult: 'false',
     })
 
-    const results = (data?.results ?? []).filter(
+    let results = (data?.results ?? []).filter(
       (result) => result?.media_type === 'movie' || result?.media_type === 'tv',
     )
+
+    // Títulos homônimos (por exemplo, filmes com o mesmo nome em anos
+    // diferentes) precisam respeitar o ano informado pelo player/arquivo.
+    if (expectedYear > 0) {
+      results = results.filter((result) => {
+        const date = result.media_type === 'tv'
+          ? result.first_air_date
+          : result.release_date
+        return yearOf(date) === expectedYear
+      })
+    }
 
     const best =
       exactMatch(results.filter((result) => result.media_type === 'tv'), query, [
