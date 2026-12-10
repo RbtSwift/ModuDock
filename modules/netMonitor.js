@@ -1,31 +1,81 @@
 /*
  * ModuDock — Módulo 12: Rede & Velocidade.
  *
- * A ideia vem de três extensões, sem código delas: o netspeed-plus (velocidade
- * na barra), o astra-monitor (visão por interface, totais e diagnóstico) e o
- * netspeedsimplified (teste de velocidade simples e legível). Nada de
- * biblioteca nova: o tráfego sai de /proc/net/dev, a interface padrão de
- * /proc/net/route, o ping é um /bin/ping assíncrono e o teste de velocidade
- * mede o tempo real de download/upload contra o endpoint público do
- * speed.cloudflare.com, pela mesma Soup.Session dos outros módulos.
+ * O popover tem duas abas. Em "Teste" fica o essencial de cara: um botão
+ * circular (anel ciano) com INICIAR/RETESTAR/Cancelar, as velocidades de
+ * download (ciano) e upload (roxo), os três pings (ocioso, sob download e sob
+ * upload) e quatro notas de 0% a 100% — Navegar, Jogar, Assistir e Chamada.
+ * O resto (tráfego ao vivo, interfaces, IP, provedor, jitter) fica na sanfona
+ * "Mais detalhes técnicos", recolhida por padrão. Em "Histórico" ficam os
+ * testes salvos, com média, exclusão e exportação em PDF/TXT.
  *
- * Tudo é assíncrono: nenhum pedido ou comando bloqueia a thread do Shell.
+ * O tráfego continua vindo de /proc/net/dev, a interface padrão de
+ * /proc/net/route, o teste do speed.cloudflare.com (netTestEngine) e as notas
+ * de netQuality. Os campos do popover são St.Button/St.Label nativos, então o
+ * tema claro/escuro manda no fundo e no texto; as cores de acento (ciano, roxo,
+ * âmbar) são só dos números e das barras.
  */
 
+import cairo from 'cairo'
 import Clutter from 'gi://Clutter'
 import Gio from 'gi://Gio'
 import GLib from 'gi://GLib'
+import Pango from 'gi://Pango'
 import St from 'gi://St'
 
+import * as ModalDialog from 'resource:///org/gnome/shell/ui/modalDialog.js'
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js'
 
+import { connectPad2psColorScheme, disconnectPad2psColorScheme, isPad2psDark } from '../pad2psTheme.js'
 import { BaseModule, layout, makeTextLabel } from './baseModule.js'
-import { formatError, http } from './httpClient.js'
+import { http } from './httpClient.js'
+import { sanitizeEntry, SpeedHistory } from './netHistory.js'
+import { parseMeta, SpeedTestEngine, CancelledError, isoNow, makeTestId, META_URL } from './netTestEngine.js'
+import { scoreSpeed } from './netQuality.js'
+import { reportPath, shortDate, writePdfReport, writeTextReport } from './netReport.js'
+
+const MENU_WIDTH = 420
+const RING_SIZE = 104
+const META_TTL_SECONDS = 600
+const CONNECTION_TTL_SECONDS = 30
+const CARD_BAR_WIDTH = 56
+
+/* Acentos nos dois temas: o ciano claro some no branco e o roxo escuro some
+ * no preto, então cada tema tem o próprio tom (o valor escuro é o pedido no
+ * desenho: #00D4C8 e #A855F7). */
+const ACCENTS = {
+  dark: {
+    down: '#00D4C8',
+    up: '#A855F7',
+    idle: '#E5A50A',
+    good: '#2EC27E',
+    fair: '#E5A50A',
+    bad: '#FF6B6B',
+  },
+  light: {
+    down: '#00877F',
+    up: '#7C3AED',
+    idle: '#A86000',
+    good: '#1B7F45',
+    fair: '#9A6100',
+    bad: '#C01C28',
+  },
+}
+
+/** Paleta de acento do tema atual. */
+function accents() {
+  return isPad2psDark() ? ACCENTS.dark : ACCENTS.light
+}
+
+/** Cor da nota: verde/ciano, âmbar ou vermelho. */
+function toneColor(value) {
+  const palette = accents()
+  if (value >= 80) return palette.good
+  if (value >= 50) return palette.fair
+  return palette.bad
+}
 
 const PING_HOST = '1.1.1.1'
-const DOWNLOAD_URL = 'https://speed.cloudflare.com/__down?bytes='
-const UPLOAD_URL = 'https://speed.cloudflare.com/__up'
-const WARMUP_BYTES = 1024 * 1024
 
 function readText(path) {
   try {
@@ -39,10 +89,10 @@ function readText(path) {
 
 /** Uma casa decimal no padrão brasileiro. */
 function decimal(value, digits = 1) {
-  return value.toFixed(digits).replace('.', ',')
+  return Number(value).toFixed(digits).replace('.', ',')
 }
 
-/** Velocidade "de verdade": 1000 bits por kb/s (o que o provedor anuncia). */
+/** Velocidade \"de verdade\": 1000 bits por kb/s. */
 function formatBits(bitsPerSecond) {
   if (!Number.isFinite(bitsPerSecond) || bitsPerSecond <= 0) return '0 b/s'
   const units = ['b/s', 'kb/s', 'Mb/s', 'Gb/s']
@@ -55,7 +105,7 @@ function formatBits(bitsPerSecond) {
   return `${decimal(value, value >= 100 ? 0 : 1)} ${units[index]}`
 }
 
-/** Velocidade em bytes: 1024 por kB (o que aparece nos gerenciadores). */
+/** Velocidade em bytes: 1024 por kB (a que aparece nos downloads). */
 function formatBytesRate(bytesPerSecond) {
   if (!Number.isFinite(bytesPerSecond) || bytesPerSecond <= 0) return '0 B/s'
   const units = ['B/s', 'kB/s', 'MB/s', 'GB/s']
@@ -134,6 +184,67 @@ function defaultInterface() {
   return null
 }
 
+/** IP local da interface que fala com a internet (UDP, nenhum pacote sai). */
+function localIpv4() {
+  let socket = null
+  try {
+    const address = Gio.InetAddress.new_from_string(PING_HOST)
+    const target = Gio.InetSocketAddress.new(address, 53)
+    socket = Gio.Socket.new(
+      Gio.SocketFamily.IPV4,
+      Gio.SocketType.DATAGRAM,
+      Gio.SocketProtocol.UDP,
+    )
+    socket.connect(target, null)
+    return socket.get_local_address()?.get_address()?.to_string() ?? ''
+  } catch {
+    return ''
+  } finally {
+    try {
+      socket?.close()
+    } catch {
+      // socket já fechado
+    }
+  }
+}
+
+/** Roda um comando curto e devolve a saída (ou '' quando ele não existe). */
+function runCommand(argv) {
+  return new Promise((resolve) => {
+    let process
+    try {
+      process = Gio.Subprocess.new(
+        argv,
+        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+      )
+    } catch {
+      resolve('')
+      return
+    }
+
+    process.communicate_utf8_async(null, null, (source, result) => {
+      try {
+        const [, stdout] = source.communicate_utf8_finish(result)
+        resolve(stdout ?? '')
+      } catch {
+        resolve('')
+      }
+    })
+  })
+}
+
+/** Item de popover que só carrega conteúdo (nada de foco nem hover). */
+function plainItem(menu, child) {
+  const item = new PopupMenu.PopupBaseMenuItem({
+    reactive: false,
+    can_focus: false,
+  })
+  child.x_expand = true
+  item.add_child(child)
+  menu.addMenuItem(item)
+  return item
+}
+
 export class NetMonitorModule extends BaseModule {
   static get moduleId() {
     return 'netmon'
@@ -145,11 +256,31 @@ export class NetMonitorModule extends BaseModule {
     this._previous = new Map()
     this._interface = null
     this._unit = 'bits'
-    this._pinging = false
+    this._tab = 'test'
     this._testing = false
-    this._lastTest = null
-    this._lastLatency = null
+    this._pinging = false
+    this._detailsOpen = false
+    this._engine = null
+    this._lastEntry = null
+    this._lastScores = null
+    this._meta = null
+    this._metaAt = 0
+    this._metaLoading = false
+    this._connection = null
+    this._connectionAt = 0
+    this._connectionLoading = false
+    this._notice = ''
+    this._phase = ''
+    this._fraction = 0
+    this._hoverStart = false
     this._timerId = 0
+    this._history = new SpeedHistory()
+    this._historyEntries = this._history.readSync()
+    this._expanded = new Set()
+    this._exportFolder = ''
+    this._localIp = ''
+
+    if (this._historyEntries.length) this._useLatestEntry(this._historyEntries[0])
 
     this._buildButton()
     this._buildMenu()
@@ -167,6 +298,12 @@ export class NetMonitorModule extends BaseModule {
         this._updateButton()
         if (this._menu?.isOpen) this._render()
       }, this)
+    this._settings.connectObject(
+      'changed::netmon-test-size', () => this._renderNotice(), this)
+
+    this._themeChangedId = connectPad2psColorScheme(() => this._applyAccents())
+
+    this._render()
   }
 
   destroy() {
@@ -174,6 +311,12 @@ export class NetMonitorModule extends BaseModule {
       GLib.source_remove(this._timerId)
       this._timerId = 0
     }
+    this._engine?.destroy()
+    this._engine = null
+
+    disconnectPad2psColorScheme(this._themeChangedId)
+    this._themeChangedId = 0
+
     try {
       this._settings.disconnectObject(this)
     } catch {
@@ -232,62 +375,724 @@ export class NetMonitorModule extends BaseModule {
   /* ------------------------------------------------------------- popover */
 
   _buildMenu() {
-    const { menu, manager } = this.makeMenu(this._button, { width: 380 })
+    const { menu, manager } = this.makeMenu(this._button, { width: MENU_WIDTH })
     this._menu = menu
     this._menuManager = manager
 
-    this.addTextItem(menu, 'Agora', { heading: true, dim: false })
-    this._ifaceRow = this._addValueRow(menu, 'Interface')
-    this._downRow = this._addValueRow(menu, 'Recebendo')
-    this._upRow = this._addValueRow(menu, 'Enviando')
-    this._totalRow = this._addValueRow(menu, 'Desde o boot')
+    this._buildHeader()
+    menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem())
 
-    this.addTextItem(menu, 'Interfaces ativas', { heading: true, dim: false })
-    this._interfaceSection = new PopupMenu.PopupMenuSection()
-    menu.addMenuItem(this._interfaceSection)
+    this._testPage = layout({ vertical: true, x_expand: true, spacing: 4 })
+    this._historyPage = layout({ vertical: true, x_expand: true, spacing: 0 })
+    this._historyPage.visible = false
 
-    this.addTextItem(menu, 'Diagnóstico', { heading: true, dim: false })
-    this._latencyRow = this._addValueRow(menu, 'Latência')
+    plainItem(menu, this._testPage)
+    plainItem(menu, this._historyPage)
 
-    this._pingItem = this.addActionItem(
-      menu,
-      'network-wireless-signal-good-symbolic',
-      'Testar latência (ping)',
-      () => this._testPing(),
-    )
+    this._buildTestPage()
+    this._buildHistoryPage()
 
-    this._speedItem = this.addActionItem(
-      menu,
-      'document-send-symbolic',
-      'Testar velocidade (download e upload)',
-      () => this._testSpeed(),
-    )
-
-    this._testStatus = this.addTextItem(
-      menu,
-      'O teste baixa e envia alguns MB para o speed.cloudflare.com.',
-      { dim: true, wrap: true },
-    )
-
-    this._footer = this.addTextItem(menu, 'Aguardando a primeira amostra', {
-      dim: true,
-    })
+    this._setTab('test')
   }
 
-  _addValueRow(menu, title) {
-    const item = new PopupMenu.PopupBaseMenuItem({
-      reactive: false,
-      can_focus: false,
+  _buildHeader() {
+    const header = layout({ spacing: 10, x_expand: true })
+
+    this._statusDot = new St.Widget({
+      style_class: 'pad2ps-net-dot',
+      y_align: Clutter.ActorAlign.CENTER,
     })
-    const row = layout({ x_expand: true, spacing: 8 })
-    const label = makeTextLabel({ text: title })
+    this._statusLabel = makeTextLabel({
+      text: 'Verificando a conexão…',
+      heading: true,
+      ellipsize: true,
+    })
+    this._statusLabel.x_expand = true
+    this._statusLabel.x_align = Clutter.ActorAlign.START
+
+    this._statusDot.y_align = Clutter.ActorAlign.CENTER
+    header.add_child(this._statusDot)
+    header.add_child(this._statusLabel)
+    header.add_child(this._makeTabs())
+
+    plainItem(this._menu, header)
+  }
+
+  /** Seletor segmentado discreto: Teste | Histórico. */
+  _makeTabs() {
+    const box = layout({ style_class: 'pad2ps-net-tabs', spacing: 2 })
+    this._tabButtons = {}
+
+    for (const [id, label] of [
+      ['test', 'Teste'],
+      ['history', 'Histórico'],
+    ]) {
+      const text = makeTextLabel({ text: label })
+      const button = new St.Button({
+        style_class: 'pad2ps-net-tab',
+        child: text,
+        reactive: true,
+        can_focus: true,
+        track_hover: true,
+      })
+      button.connect('clicked', () => this._setTab(id))
+      this._tabButtons[id] = button
+      box.add_child(button)
+    }
+
+    return box
+  }
+
+  _setTab(id) {
+    this._tab = id === 'history' ? 'history' : 'test'
+
+    for (const [key, button] of Object.entries(this._tabButtons ?? {})) {
+      if (key === this._tab) button.add_style_class_name('pad2ps-net-tab-active')
+      else button.remove_style_class_name('pad2ps-net-tab-active')
+    }
+
+    if (this._testPage) this._testPage.visible = this._tab === 'test'
+    if (this._historyPage) this._historyPage.visible = this._tab === 'history'
+
+    if (this._tab === 'history') this._renderHistory()
+    else this._renderTest()
+  }
+
+  /* --------------------------------------------------------- aba Teste */
+
+  _buildTestPage() {
+    const page = this._testPage
+
+    /* Bloco central: botão circular + as duas velocidades. */
+    const main = layout({ spacing: 14, x_expand: true, vertical: false })
+    main.add_child(this._makeStartButton())
+
+    const speeds = layout({ spacing: 10, x_expand: true })
+    this._downBlock = this._makeSpeedBlock('↓', 'DOWNLOAD', accents().down)
+    this._upBlock = this._makeSpeedBlock('↑', 'UPLOAD', accents().up)
+    speeds.add_child(this._downBlock.box)
+    speeds.add_child(this._upBlock.box)
+    main.add_child(speeds)
+
+    const mainBox = layout({ vertical: true, spacing: 4, x_expand: true })
+    mainBox.add_child(main)
+    this._testCaption = makeTextLabel({ text: '', dim: true, ellipsize: true })
+    mainBox.add_child(this._testCaption)
+    this._noteLabel = makeTextLabel({ text: '', dim: true, wrap: true })
+    mainBox.add_child(this._noteLabel)
+    page.add_child(mainBox)
+
+    /* Linha dos três pings. */
+    const pings = layout({ spacing: 6, x_expand: true })
+    this._pingIdle = this._makePingChip('⇄', 'Ocioso', accents().idle,
+      'Latência medida sem nenhuma carga na conexão. É o tempo de ida e volta do seu provedor até o servidor de teste.')
+    this._pingDownload = this._makePingChip('↓', 'Download', accents().down,
+      'Latência medida enquanto o download estava cheio. Se for muito maior que o ping ocioso, sua internet sofre de bufferbloat: tudo trava quando alguém baixa um arquivo.')
+    this._pingUpload = this._makePingChip('↑', 'Upload', accents().up,
+      'Latência medida enquanto o upload estava cheio. É o que a sua câmera sente quando você envia vídeo em uma chamada.')
+
+    pings.add_child(this._pingIdle.box)
+    pings.add_child(this._pingDownload.box)
+    pings.add_child(this._pingUpload.box)
+    page.add_child(pings)
+
+    /* Cards de uso. */
+    const cardsTitle = makeTextLabel({ text: 'O que dá para fazer com essa internet', dim: true })
+    cardsTitle.add_style_class_name('pad2ps-net-cards-title')
+    const cardsBox = layout({ spacing: 6, x_expand: true })
+    this._cards = {}
+    for (const [key, label, icon, hint] of [
+      ['browse', 'Navegar', 'web-browser-symbolic', 'Abas, vídeos leves e downloads do dia a dia.'],
+      ['gaming', 'Jogar', 'input-gaming-symbolic', 'Jogos online: o que mais pesa é o ping e o jitter.'],
+      ['streaming', 'Assistir', 'video-display-symbolic', 'Streaming em HD e 4K: o que mais pesa é o download.'],
+      ['videoCall', 'Chamada', 'camera-video-symbolic', 'Chamadas de vídeo: o que mais pesa é o upload e a latência.'],
+    ]) {
+      const card = this._makeQualityCard(label, icon, hint)
+      this._cards[key] = card
+      cardsBox.add_child(card.box)
+    }
+
+    const cardsWrap = layout({ vertical: true, spacing: 6, x_expand: true })
+    cardsWrap.add_child(cardsTitle)
+    cardsWrap.add_child(cardsBox)
+    page.add_child(cardsWrap)
+
+    /* Sanfona técnica. */
+    this._makeDetails(page)
+  }
+
+  _makeStartButton() {
+    const size = RING_SIZE
+    const box = new St.Widget({
+      style_class: 'pad2ps-net-ring',
+      layout_manager: new Clutter.BinLayout(),
+      width: size,
+      height: size,
+      y_align: Clutter.ActorAlign.CENTER,
+    })
+
+    this._ring = new St.DrawingArea({ width: size, height: size })
+    this._ring.connect('repaint', () => this._drawRing())
+    box.add_child(this._ring)
+
+    this._ringLabel = new St.Label({
+      text: 'INICIAR',
+      x_align: Clutter.ActorAlign.CENTER,
+      y_align: Clutter.ActorAlign.CENTER,
+      style_class: 'pad2ps-net-ring-label',
+    })
+    // O BinLayout não limita a largura, mas o Label tenta caber na alocação:
+    // sem isto "RETESTAR" vira "RETEST…" dentro do anel.
+    this._ringLabel.clutter_text.ellipsize = Pango.EllipsizeMode.NONE
+    box.add_child(this._ringLabel)
+
+    this._startButton = new St.Button({
+      style_class: 'pad2ps-net-start',
+      child: box,
+      reactive: true,
+      can_focus: true,
+      track_hover: true,
+    })
+    this._startButton.accessible_name = 'Iniciar teste de velocidade'
+    this._startButton.connect('clicked', () => this._onStartClicked())
+    this._startButton.connect('enter-event', () => {
+      this._hoverStart = true
+      this._syncStartLabel()
+      return Clutter.EVENT_PROPAGATE
+    })
+    this._startButton.connect('leave-event', () => {
+      this._hoverStart = false
+      this._syncStartLabel()
+      return Clutter.EVENT_PROPAGATE
+    })
+
+    return this._startButton
+  }
+
+  _makeSpeedBlock(arrow, title, accent) {
+    const box = layout({ vertical: true, spacing: 0, x_expand: true, style_class: 'pad2ps-net-speed' })
+
+    const label = makeTextLabel({ text: `${arrow} ${title}` })
+    label.add_style_class_name('pad2ps-net-speed-title')
+    label.set_style(`color: ${accent};`)
+
+    const value = new St.Label({ text: '—' })
+    value.add_style_class_name('pad2ps-net-value')
+    value.set_style(`color: ${accent};`)
+
+    const unit = makeTextLabel({ text: 'Mbps', dim: true })
+
+    box.add_child(label)
+    box.add_child(value)
+    box.add_child(unit)
+
+    return { box, value, label, unit, title }
+  }
+
+  _makePingChip(arrow, title, accent, tooltip) {
+    const box = layout({ spacing: 4, style_class: 'pad2ps-net-chip', x_expand: true })
+
+    const symbol = makeTextLabel({ text: arrow })
+    symbol.set_style(`color: ${accent};`)
+    symbol.add_style_class_name('pad2ps-net-chip-arrow')
+
+    const value = makeTextLabel({ text: '—' })
+    value.x_expand = true
+
+    const name = makeTextLabel({ text: 'ms', dim: true })
+
+    box.add_child(symbol)
+    box.add_child(value)
+    box.add_child(name)
+    box.tooltip_text = tooltip
+
+    return { box, value, arrow: symbol }
+  }
+
+  _makeQualityCard(label, icon, hint) {
+    const box = layout({
+      vertical: true,
+      spacing: 3,
+      x_expand: true,
+      style_class: 'pad2ps-net-card',
+    })
+
+    const top = layout({ spacing: 5, x_expand: true })
+    const glyph = new St.Icon({
+      icon_name: icon,
+      icon_size: 14,
+      y_align: Clutter.ActorAlign.CENTER,
+      style_class: 'system-status-icon',
+    })
+    const title = makeTextLabel({ text: label })
+    title.add_style_class_name('pad2ps-net-card-title')
+    title.x_expand = true
+    top.add_child(glyph)
+    top.add_child(title)
+
+    const pct = new St.Label({ text: '—' })
+    pct.add_style_class_name('pad2ps-net-card-pct')
+
+    const track = new St.Widget({
+      style_class: 'pad2ps-net-bar',
+      width: CARD_BAR_WIDTH,
+      height: 4,
+      y_align: Clutter.ActorAlign.CENTER,
+    })
+    const fill = new St.Widget({
+      style_class: 'pad2ps-net-bar-fill',
+      height: 4,
+      width: 0,
+    })
+    track.add_child(fill)
+
+    box.add_child(top)
+    box.add_child(pct)
+    box.add_child(track)
+    box.tooltip_text = hint
+
+    return { box, pct, fill, track, label }
+  }
+
+  /* --------------------------------------------------- detalhes técnicos */
+
+  _makeDetails(page) {
+    const header = layout({ spacing: 6, x_expand: true })
+    const label = makeTextLabel({ text: 'Mais detalhes técnicos' })
     label.x_expand = true
-    const value = makeTextLabel({ text: '—', dim: true })
+    this._detailsChevron = new St.Icon({
+      icon_name: 'pan-down-symbolic',
+      icon_size: 12,
+      y_align: Clutter.ActorAlign.CENTER,
+      style_class: 'system-status-icon',
+    })
+    header.add_child(label)
+    header.add_child(this._detailsChevron)
+
+    this._detailsButton = new St.Button({
+      child: header,
+      style_class: 'pad2ps-net-disclosure',
+      reactive: true,
+      can_focus: true,
+      track_hover: true,
+      x_expand: true,
+    })
+    this._detailsButton.accessible_name = 'Mostrar ou esconder os detalhes técnicos'
+    this._detailsButton.connect('clicked', () => this._toggleDetails())
+    page.add_child(this._detailsButton)
+
+    // A sanfona rola por dentro: aberta, o popover passa de 900 px numa tela
+    // pequena e o topo sairia da tela. O bloco técnico para em 320 px.
+    const content = layout({ vertical: true, spacing: 8, x_expand: true })
+    this._detailsContent = content
+
+    const details = new St.ScrollView({
+      style_class: 'pad2ps-net-details',
+      hscrollbar_policy: St.PolicyType.NEVER,
+      vscrollbar_policy: St.PolicyType.AUTOMATIC,
+      x_expand: true,
+      clip_to_allocation: true,
+      child: content,
+    })
+    details.set_style('max-height: 320px;')
+    details.visible = false
+    this._detailsBox = details
+
+    /* Tráfego ao vivo. */
+    content.add_child(this._sectionLabel('Tráfego ao vivo'))
+    this._trafficDown = this._detailRow(content, 'Recebendo')
+    this._trafficUp = this._detailRow(content, 'Enviando')
+    this._trafficTotal = this._detailRow(content, 'Desde o boot')
+
+    content.add_child(this._sectionLabel('Conexão e rede'))
+    this._ifaceRow = this._detailRow(content, 'Interface')
+    this._localIpRow = this._detailRow(content, 'IP local')
+    this._publicIpRow = this._detailRow(content, 'IP público')
+    this._ispRow = this._detailRow(content, 'Provedor')
+    this._serverRow = this._detailRow(content, 'Servidor')
+    this._jitterRow = this._detailRow(content, 'Jitter')
+
+    content.add_child(this._sectionLabel('Outras interfaces ativas'))
+    this._interfaceSection = layout({ vertical: true, spacing: 2, x_expand: true })
+    content.add_child(this._interfaceSection)
+
+    content.add_child(this._sectionLabel('Diagnóstico rápido'))
+
+    const pingRow = layout({ spacing: 8, x_expand: true })
+    this._pingOnlyButton = new St.Button({
+      style_class: 'pad2ps-net-action',
+      reactive: true,
+      can_focus: true,
+      track_hover: true,
+      child: layout({
+        spacing: 6,
+        style_class: 'pad2ps-net-action-content',
+      }),
+    })
+    this._pingOnlyButton.get_first_child().add_child(
+      this.makeIcon('network-wireless-signal-good-symbolic', { size: 14 }),
+    )
+    this._pingOnlyLabel = makeTextLabel({ text: 'Testar apenas ping' })
+    this._pingOnlyButton.get_first_child().add_child(this._pingOnlyLabel)
+    this._pingOnlyButton.connect('clicked', () => this._runPingOnly())
+    pingRow.add_child(this._pingOnlyButton)
+    this._pingNotice = makeTextLabel({ text: '', dim: true, ellipsize: true })
+    this._pingNotice.x_expand = true
+    pingRow.add_child(this._pingNotice)
+    content.add_child(pingRow)
+
+    this._consumptionNote = makeTextLabel({ text: '', dim: true, wrap: true })
+    content.add_child(this._consumptionNote)
+
+    this._footer = makeTextLabel({ text: '', dim: true })
+    content.add_child(this._footer)
+
+    page.add_child(details)
+    this._renderNotice()
+  }
+
+  _sectionLabel(text) {
+    const label = makeTextLabel({ text, heading: true })
+    label.add_style_class_name('pad2ps-net-section')
+    return label
+  }
+
+  _detailRow(container, title) {
+    const row = layout({ spacing: 8, x_expand: true })
+    const label = makeTextLabel({ text: title, dim: true })
+    label.x_expand = true
+
+    // Provedor e servidor vêm compridos: ellipsize com o texto inteiro no
+    // tooltip, em vez de esticar a linha para fora do popover.
+    const value = makeTextLabel({ text: '—', ellipsize: true })
+    value.x_align = Clutter.ActorAlign.END
+    value.set_style('max-width: 250px;')
+
     row.add_child(label)
     row.add_child(value)
-    item.add_child(row)
-    menu.addMenuItem(item)
+    container.add_child(row)
     return value
+  }
+
+  /** Grava o valor de uma linha técnica e mantém o tooltip completo. */
+  _setDetail(label, text) {
+    if (!label) return
+    label.text = text
+    label.tooltip_text = text
+  }
+
+  _toggleDetails() {
+    this._detailsOpen = !this._detailsOpen
+    this._detailsBox.visible = this._detailsOpen
+    this._detailsChevron.icon_name = this._detailsOpen
+      ? 'pan-up-symbolic'
+      : 'pan-down-symbolic'
+    if (this._detailsOpen) this._render()
+  }
+
+  /* ------------------------------------------------------- aba Histórico */
+
+  _buildHistoryPage() {
+    const page = this._historyPage
+
+    this._historySummary = makeTextLabel({ text: 'Nenhum teste salvo', dim: true, wrap: true })
+    page.add_child(this._historySummary)
+
+    this._historyList = layout({ vertical: true, spacing: 4, x_expand: true })
+
+    this._historyScroll = new St.ScrollView({
+      style_class: 'pad2ps-net-scroll',
+      hscrollbar_policy: St.PolicyType.NEVER,
+      vscrollbar_policy: St.PolicyType.AUTOMATIC,
+      x_expand: true,
+      clip_to_allocation: true,
+      child: this._historyList,
+    })
+    this._historyScroll.set_style('max-height: 300px;')
+    page.add_child(this._historyScroll)
+
+    const actions = layout({ spacing: 6, x_expand: true })
+    this._pdfButton = this._historyAction('document-save-symbolic', 'Exportar PDF', () => this._export('pdf'))
+    this._txtButton = this._historyAction('text-x-generic-symbolic', 'Exportar TXT', () => this._export('txt'))
+    this._clearButton = this._historyAction('user-trash-symbolic', 'Limpar', () => this._confirmClear())
+    actions.add_child(this._pdfButton)
+    actions.add_child(this._txtButton)
+    actions.add_child(this._clearButton)
+    page.add_child(actions)
+
+    this._exportStatus = makeTextLabel({ text: '', dim: true, wrap: true })
+    this._exportStatus.visible = false
+    page.add_child(this._exportStatus)
+
+    this._exportActions = layout({ spacing: 6, x_expand: true })
+    this._exportActions.visible = false
+    this._openFolderButton = new St.Button({
+      style_class: 'pad2ps-net-link',
+      reactive: true,
+      can_focus: true,
+      track_hover: true,
+      child: makeTextLabel({ text: 'Abrir pasta' }),
+    })
+    this._openFolderButton.connect('clicked', () => this._openExportFolder())
+    this._exportActions.add_child(this._openFolderButton)
+    page.add_child(this._exportActions)
+
+    this._renderHistory()
+  }
+
+  _historyAction(iconName, label, callback) {
+    const content = layout({ spacing: 6, style_class: 'pad2ps-net-action-content' })
+    content.add_child(this.makeIcon(iconName, { size: 14 }))
+    content.add_child(makeTextLabel({ text: label }))
+
+    const button = new St.Button({
+      style_class: 'pad2ps-net-action',
+      reactive: true,
+      can_focus: true,
+      track_hover: true,
+      x_expand: true,
+      child: content,
+    })
+    button.connect('clicked', () => callback())
+    return button
+  }
+
+  _renderHistory() {
+    if (!this._historyList) return
+
+    this._historyList.destroy_all_children()
+    const entries = this._historyEntries ?? []
+    const summary = SpeedHistory.summarize(entries)
+
+    if (entries.length === 0) {
+      this._historySummary.text = 'Nenhum teste salvo ainda'
+      const empty = layout({ vertical: true, spacing: 4, style_class: 'pad2ps-net-empty' })
+      empty.add_child(makeTextLabel({ text: 'Rode um teste na aba Teste.', dim: true }))
+      empty.add_child(makeTextLabel({
+        text: 'Cada teste concluído aparece aqui e pode ser exportado em PDF ou TXT.',
+        dim: true,
+        wrap: true,
+      }))
+      this._historyList.add_child(empty)
+      this._setHistoryActionsEnabled(false)
+      return
+    }
+
+    this._setHistoryActionsEnabled(true)
+    this._historySummary.text =
+      `${summary.count} ${summary.count === 1 ? 'teste' : 'testes'} · ` +
+      `média ↓ ${Math.round(summary.download.average)} Mbps · ` +
+      `↑ ${Math.round(summary.upload.average)} Mbps\n` +
+      `Ping médio ⇄ ${Math.round(summary.ping.average)} ms`
+
+    for (const entry of entries) this._historyList.add_child(this._makeHistoryRow(entry))
+
+    if (this._exportStatus.text) {
+      this._exportStatus.visible = true
+      this._exportActions.visible = Boolean(this._exportFolder)
+    }
+  }
+
+  _setHistoryActionsEnabled(enabled) {
+    for (const button of [this._pdfButton, this._txtButton, this._clearButton]) {
+      if (!button) continue
+      button.reactive = enabled
+      button.can_focus = enabled
+      button.opacity = enabled ? 255 : 120
+    }
+  }
+
+  _makeHistoryRow(entry) {
+    const expanded = this._expanded.has(entry.id)
+
+    const content = layout({ vertical: true, spacing: 2, x_expand: true })
+    content.x_align = Clutter.ActorAlign.FILL
+
+    const line = layout({ spacing: 8, x_expand: true })
+    const when = makeTextLabel({ text: shortDate(entry.timestamp) })
+    when.x_expand = true
+    when.x_align = Clutter.ActorAlign.START
+
+    const wifi = entry.connectionType === 'Wi-Fi'
+    const typeIcon = this.makeIcon(
+      wifi ? 'network-wireless-signal-good-symbolic' : 'network-wired-symbolic',
+      { size: 13 },
+    )
+    typeIcon.tooltip_text = `${entry.connectionType}${entry.networkName ? ` · ${entry.networkName}` : ''}`
+
+    const down = makeTextLabel({ text: `↓ ${decimal(entry.downloadMbps)}` })
+    down.set_style(`color: ${accents().down};`)
+    const up = makeTextLabel({ text: `↑ ${decimal(entry.uploadMbps)}` })
+    up.set_style(`color: ${accents().up};`)
+    const ping = makeTextLabel({ text: `${Math.round(entry.pingIdleMs)} ms`, dim: true })
+
+    line.add_child(when)
+    line.add_child(typeIcon)
+    line.add_child(down)
+    line.add_child(up)
+    line.add_child(ping)
+
+    // O cabeçalho é o botão que expande; o botão de excluir fica fora dele,
+    // senão o clique em excluir também expandiria a linha já apagada.
+    const lineButton = new St.Button({
+      style_class: 'pad2ps-net-hist-line',
+      reactive: true,
+      can_focus: true,
+      x_expand: true,
+      child: line,
+    })
+    lineButton.connect('clicked', () => {
+      if (this._expanded.has(entry.id)) this._expanded.delete(entry.id)
+      else this._expanded.add(entry.id)
+      this._renderHistory()
+    })
+    content.add_child(lineButton)
+
+    if (expanded) {
+      const details = layout({ vertical: true, spacing: 2, x_expand: true })
+
+      details.add_child(makeTextLabel({
+        text:
+          `Ping ocioso ${Math.round(entry.pingIdleMs)} ms · ` +
+          `download ${Math.round(entry.pingDownloadMs)} ms · ` +
+          `upload ${Math.round(entry.pingUploadMs)} ms · ` +
+          `jitter ${decimal(entry.jitterMs)} ms`,
+        dim: true,
+        wrap: true,
+      }))
+
+      details.add_child(makeTextLabel({
+        text:
+          `${entry.isp || 'Provedor não informado'}` +
+          `${entry.serverLocation ? ` · ${entry.serverLocation}` : ''}`,
+        dim: true,
+        wrap: true,
+      }))
+
+      // Duas linhas de dois cards: quatro notas numa linha só não cabem em
+      // 420 px e o Label cortava "Navegar 10… · Chamada 1…".
+      const scoreRows = [
+        [['browse', 'Navegar'], ['gaming', 'Jogar']],
+        [['streaming', 'Assistir'], ['videoCall', 'Chamada']],
+      ]
+      for (const pair of scoreRows) {
+        const row = layout({ spacing: 8, x_expand: true })
+        for (const [key, label] of pair) {
+          const value = Number(entry.scores?.[key]) || 0
+          const item = makeTextLabel({ text: `${label} ${value}%` })
+          item.set_style(`color: ${toneColor(value)};`)
+          item.x_expand = true
+          row.add_child(item)
+        }
+        details.add_child(row)
+      }
+
+      const actions = layout({ spacing: 6, x_expand: true })
+      const remove = new St.Button({
+        style_class: 'pad2ps-net-delete',
+        reactive: true,
+        can_focus: true,
+        track_hover: true,
+        child: this.makeIcon('user-trash-symbolic', { size: 13 }),
+      })
+      remove.accessible_name = 'Excluir este teste'
+      remove.tooltip_text = 'Excluir este teste do histórico'
+      remove.connect('clicked', () => this._removeEntry(entry.id))
+      actions.add_child(remove)
+      actions.x_align = Clutter.ActorAlign.END
+      details.add_child(actions)
+
+      content.add_child(details)
+    }
+
+    return content
+  }
+
+  _removeEntry(id) {
+    this._expanded.delete(id)
+    this._historyEntries = this._history.removeSync(id)
+    this._renderHistory()
+  }
+
+  _confirmClear() {
+    if (!this._historyEntries.length) return
+
+    const dialog = new ModalDialog.ModalDialog({ style_class: 'modudock-net-confirm' })
+
+    const content = layout({ vertical: true, spacing: 8, x_expand: true })
+    content.add_child(makeTextLabel({ text: 'Limpar todo o histórico?', heading: true }))
+    content.add_child(makeTextLabel({
+      text:
+        'Todos os testes salvos serão apagados. Os arquivos PDF e TXT já ' +
+        'exportados continuam no disco.',
+      dim: true,
+      wrap: true,
+    }))
+    dialog.contentLayout.add_child(content)
+
+    dialog.setButtons([
+      {
+        label: 'Cancelar',
+        action: () => dialog.close(),
+        key: Clutter.KEY_Escape,
+      },
+      {
+        label: 'Limpar',
+        action: () => {
+          this._historyEntries = this._history.clearSync()
+          this._expanded.clear()
+          this._lastEntry = null
+          this._lastScores = null
+          this._renderHistory()
+          this._renderTest()
+          dialog.close()
+        },
+        default: true,
+      },
+    ])
+
+    this._menu?.close()
+    dialog.open()
+  }
+
+  /* ---------------------------------------------------------- exportação */
+
+  _export(format) {
+    const entries = this._historyEntries ?? []
+    if (entries.length === 0) {
+      this._showExportStatus('Nenhum teste salvo para exportar.')
+      return
+    }
+
+    const path = reportPath(format)
+    this._exportFolder = GLib.path_get_dirname(path)
+
+    try {
+      if (format === 'pdf') writePdfReport(path, entries)
+      else writeTextReport(path, entries)
+    } catch (error) {
+      this._showExportStatus(`Não foi possível gerar o ${format.toUpperCase()} — ${error?.message ?? error}`)
+      return
+    }
+
+    this._showExportStatus(`Salvo em ${path}`)
+  }
+
+  _showExportStatus(message) {
+    if (!this._exportStatus) return
+    this._exportStatus.text = message
+    this._exportStatus.visible = true
+    this._exportActions.visible = Boolean(this._exportFolder)
+  }
+
+  _openExportFolder() {
+    if (!this._exportFolder) return
+    try {
+      Gio.AppInfo.launch_default_for_uri(`file://${this._exportFolder}`, null)
+    } catch (error) {
+      this._showExportStatus(`A pasta fica em ${this._exportFolder}`)
+      console.error(`ModuDock: não foi possível abrir a pasta — ${error}`)
+    }
   }
 
   /* -------------------------------------------------------------- coleta */
@@ -354,250 +1159,487 @@ export class NetMonitorModule extends BaseModule {
     const values = name ? this._stats.get(name) : null
     const rate = this._rates.get(name) ?? { down: 0, up: 0 }
 
-    this._ifaceRow.text = name
-      ? `${name}${name === defaultInterface() ? ' · rota padrão' : ''}`
-      : 'Nenhuma interface com tráfego'
-    this._downRow.text = name ? formatRate(rate.down, this._unit) : '—'
-    this._upRow.text = name ? formatRate(rate.up, this._unit) : '—'
-    this._totalRow.text = values
-      ? `${formatTotal(values.rx)} ↓ · ${formatTotal(values.tx)} ↑`
-      : '—'
+    this._renderConnection()
 
-    this._renderInterfaces()
+    if (this._trafficDown) {
+      this._setDetail(this._trafficDown, name ? formatRate(rate.down, this._unit) : '—')
+      this._setDetail(this._trafficUp, name ? formatRate(rate.up, this._unit) : '—')
+      this._setDetail(
+        this._trafficTotal,
+        values
+          ? `${formatTotal(values.rx)} ↓ · ${formatTotal(values.tx)} ↑`
+          : '—',
+      )
+    }
+
+    if (this._ifaceRow) {
+      this._setDetail(
+        this._ifaceRow,
+        name
+          ? `${name}${name === defaultInterface() ? ' · rota padrão' : ''}`
+          : 'Nenhuma interface com tráfego',
+      )
+    }
+
+    if (this._localIpRow) {
+      if (!this._localIp) this._localIp = localIpv4()
+      this._setDetail(this._localIpRow, this._localIp || '—')
+    }
+
+    const meta = this._meta
+    this._setDetail(this._publicIpRow, meta?.ip || '—')
+    this._setDetail(this._ispRow, meta?.isp || '—')
+    this._setDetail(this._serverRow, meta?.serverLocation || '—')
+    this._setDetail(
+      this._jitterRow,
+      this._lastEntry ? `${decimal(this._lastEntry.jitterMs)} ms` : '—',
+    )
+
+    if (this._detailsOpen) this._renderInterfaces()
+
     this._renderTest()
+    this._renderNotice()
 
     const time = GLib.DateTime.new_now_local().format('%H:%M:%S')
-    this._footer.label.text = `Atualizado às ${time}`
+    if (this._footer) this._footer.text = `Atualizado às ${time}`
+  }
+
+  _renderConnection() {
+    if (!this._statusLabel) return
+
+    const connection = this._connection
+    if (!this._interface) {
+      this._statusDot.set_style(`background-color: ${accents().bad};`)
+      this._statusLabel.text = 'Sem conexão'
+      this._statusLabel.tooltip_text = ''
+      return
+    }
+
+    if (!connection || connection.interfaceName !== this._interface)
+      this._refreshConnection()
+
+    const type = connection?.type ?? 'Cabo'
+    const name = connection?.networkName ?? ''
+    const icon = type === 'Wi-Fi'
+      ? 'network-wireless-signal-good-symbolic'
+      : 'network-wired-symbolic'
+
+    this._statusDot.set_style(`background-color: ${accents().good};`)
+    this._statusLabel.text = `${type}${name ? ` · ${name}` : ''}`
+    this._statusLabel.tooltip_text = `${this._interface}${name ? ` · ${name}` : ''}`
+    if (this._icon) this._icon.icon_name = icon
+  }
+
+  _refreshConnection() {
+    const interfaceName = this._interface
+    if (!interfaceName || this._connectionLoading) return
+
+    const recent = GLib.get_monotonic_time() / 1000000 - this._connectionAt
+    if (this._connection?.interfaceName === interfaceName && recent < CONNECTION_TTL_SECONDS)
+      return
+
+    this._connectionLoading = true
+
+    const wifi = GLib.file_test(
+      `/sys/class/net/${interfaceName}/wireless`,
+      GLib.FileTest.EXISTS,
+    )
+
+    const readName = async () => {
+      if (wifi) {
+        const output = await runCommand(['nmcli', '-t', '-f', 'ACTIVE,SSID', 'dev', 'wifi'])
+        const line = output
+          .split('\n')
+          .map((item) => item.trim())
+          .find((item) => item.startsWith('yes:'))
+        return line ? line.slice(4).replaceAll('\\:', ':') : ''
+      }
+
+      const output = await runCommand([
+        'nmcli', '-t', '-f', 'GENERAL.CONNECTION', 'dev', 'show', interfaceName,
+      ])
+      const value = output.split('\n')[0].split(':').slice(1).join(':').trim()
+      return value === '--' ? '' : value
+    }
+
+    readName()
+      .catch(() => '')
+      .then((networkName) => {
+        this._connection = {
+          interfaceName,
+          type: wifi ? 'Wi-Fi' : 'Cabo',
+          networkName,
+        }
+        this._connectionAt = GLib.get_monotonic_time() / 1000000
+        this._connectionLoading = false
+        if (this._menu?.isOpen) this._renderConnection()
+      })
   }
 
   _renderInterfaces() {
     if (!this._interfaceSection) return
-    this._interfaceSection.removeAll()
+    this._interfaceSection.destroy_all_children()
 
-    const entries = [...this._stats.entries()]
-      .filter(([name]) => name !== this._interface)
+    const others = [...this._stats.entries()]
+      .filter(([name]) => name !== this._interface && name !== 'lo')
       .sort((a, b) => b[1].rx + b[1].tx - (a[1].rx + a[1].tx))
       .slice(0, 6)
 
-    if (entries.length === 0) {
-      const item = new PopupMenu.PopupBaseMenuItem({
-        reactive: false,
-        can_focus: false,
-      })
+    if (others.length === 0) {
+      const item = layout({ spacing: 8, x_expand: true })
       item.add_child(makeTextLabel({
-        text: this._stats.size
-          ? 'Nenhuma outra interface com tráfego'
-          : 'Nenhuma interface de rede lida',
+        text: this._stats.size ? 'Nenhuma outra interface com tráfego' : 'Nenhuma interface lida',
         dim: true,
       }))
-      this._interfaceSection.addMenuItem(item)
+      this._interfaceSection.add_child(item)
       return
     }
 
-    for (const [name, values] of entries) {
+    for (const [name, values] of others) {
       const rate = this._rates.get(name) ?? { down: 0, up: 0 }
-      const item = new PopupMenu.PopupBaseMenuItem({
-        reactive: false,
-        can_focus: false,
-      })
-      const row = layout({ x_expand: true, spacing: 8 })
+      const row = layout({ spacing: 8, x_expand: true })
+
       const label = makeTextLabel({ text: name, ellipsize: true })
       label.x_expand = true
-      const down = makeTextLabel({
-        text: `↓${formatCompact(rate.down, this._unit)}`,
-        dim: true,
-      })
+
+      const down = makeTextLabel({ text: `↓${formatCompact(rate.down, this._unit)}`, dim: true })
       down.x_align = Clutter.ActorAlign.END
-      const up = makeTextLabel({
-        text: `↑${formatCompact(rate.up, this._unit)}`,
-        dim: true,
-      })
+      const up = makeTextLabel({ text: `↑${formatCompact(rate.up, this._unit)}`, dim: true })
       up.x_align = Clutter.ActorAlign.END
-      const total = makeTextLabel({
-        text: formatTotal(values.rx + values.tx),
-        dim: true,
-      })
-      total.set_style('min-width: 70px;')
+      const total = makeTextLabel({ text: formatTotal(values.rx + values.tx), dim: true })
+      total.set_style('min-width: 64px;')
       total.x_align = Clutter.ActorAlign.END
 
       row.add_child(label)
       row.add_child(down)
       row.add_child(up)
       row.add_child(total)
-      item.add_child(row)
-      this._interfaceSection.addMenuItem(item)
+      this._interfaceSection.add_child(row)
+    }
+
+    if (this._stats.has('lo')) {
+      const lo = this._stats.get('lo')
+      const row = layout({ spacing: 8, x_expand: true })
+      const label = makeTextLabel({ text: 'lo (loopback)', dim: true })
+      label.x_expand = true
+      const total = makeTextLabel({ text: formatTotal(lo.rx + lo.tx), dim: true })
+      total.x_align = Clutter.ActorAlign.END
+      row.add_child(label)
+      row.add_child(total)
+      this._interfaceSection.add_child(row)
     }
   }
+
+  /* --------------------------------------------------------------- teste */
 
   onMenuOpen() {
     this._render()
+    this._loadMeta()
+    this._refreshConnection()
+    if (this._lastEntry) this._renderTest()
+    if (this._tab === 'history') this._renderHistory()
+  }
+
+  _loadMeta() {
+    const recent = GLib.get_monotonic_time() / 1000000 - this._metaAt
+    if (this._metaLoading || (this._meta && recent < META_TTL_SECONDS)) return
+
+    this._metaLoading = true
+    http.fetchJson(META_URL, { ttl: 0 })
+      .then((payload) => {
+        this._meta = parseMeta(payload)
+        this._metaAt = GLib.get_monotonic_time() / 1000000
+      })
+      .catch(() => {
+        // sem metadados o popover continua útil
+      })
+      .finally(() => {
+        this._metaLoading = false
+        if (this._menu?.isOpen) this._render()
+      })
+  }
+
+  _useLatestEntry(entry) {
+    this._lastEntry = entry
+    this._lastScores = scoreSpeed(entry)
+  }
+
+  /** Reaplica as cores de acento quando o sistema troca claro/escuro. */
+  _applyAccents() {
+    const palette = accents()
+    this._downBlock?.label.set_style(`color: ${palette.down};`)
+    this._downBlock?.value.set_style(`color: ${palette.down};`)
+    this._upBlock?.label.set_style(`color: ${palette.up};`)
+    this._upBlock?.value.set_style(`color: ${palette.up};`)
+    this._pingIdle?.arrow.set_style(`color: ${palette.idle};`)
+    this._pingDownload?.arrow.set_style(`color: ${palette.down};`)
+    this._pingUpload?.arrow.set_style(`color: ${palette.up};`)
+    this._renderTest()
+    this._renderConnection()
+  }
+
+  _onStartClicked() {
+    if (this._testing) {
+      this._cancelTest()
+      return
+    }
+    this._runTest()
+  }
+
+  _cancelTest() {
+    this._engine?.cancel()
+  }
+
+  _syncStartLabel() {
+    if (!this._ringLabel) return
+
+    if (this._testing) {
+      const phase = {
+        ping: 'Ping',
+        download: 'Download',
+        upload: 'Upload',
+      }[this._phase] ?? 'Testando'
+      this._ringLabel.text = this._hoverStart ? 'Cancelar' : phase
+      this._startButton.accessible_name = 'Cancelar o teste de velocidade'
+      return
+    }
+
+    this._ringLabel.text = this._lastEntry ? 'RETESTAR' : 'INICIAR'
+    this._startButton.accessible_name = 'Iniciar teste de velocidade'
+  }
+
+  _drawRing() {
+    if (!this._ring) return
+
+    const cr = this._ring.get_context()
+    const [width, height] = this._ring.get_surface_size()
+    const centerX = width / 2
+    const centerY = height / 2
+    const radius = Math.min(width, height) / 2 - 7
+
+    cr.setLineWidth(6)
+    cr.setLineCap(cairo.LineCap.ROUND)
+
+    cr.setSourceRGBA(0.5, 0.5, 0.5, 0.28)
+    cr.arc(centerX, centerY, radius, 0, Math.PI * 2)
+    cr.stroke()
+
+    let fraction = 0
+    if (this._testing) {
+      const base = { ping: 0, download: 0.12, upload: 0.62 }[this._phase] ?? 0
+      const span = { ping: 0.12, download: 0.5, upload: 0.38 }[this._phase] ?? 0.12
+      fraction = Math.min(1, base + span * Math.max(0, Math.min(1, this._fraction)))
+    } else if (this._lastEntry) {
+      fraction = 0
+    }
+
+    if (fraction > 0) {
+      cr.setSourceRGB(0, 0.83, 0.78)
+      cr.arc(
+        centerX,
+        centerY,
+        radius,
+        -Math.PI / 2,
+        -Math.PI / 2 + Math.PI * 2 * fraction,
+      )
+      cr.stroke()
+    }
+  }
+
+  _setPhase(phase, fraction) {
+    const changed = phase !== this._phase
+    this._phase = phase
+    this._fraction = Math.max(0, Math.min(1, Number(fraction) || 0))
+    this._syncStartLabel()
+    this._ring?.queue_repaint()
+
+    if (this._testing && changed) {
+      this._notice = {
+        ping: 'Medindo o ping ocioso e o jitter…',
+        download: 'Medindo o download e o ping sob carga…',
+        upload: 'Medindo o upload e o ping sob carga…',
+      }[phase] ?? ''
+      this._renderNotice()
+    }
+  }
+
+  async _runTest() {
+    if (this._testing) return
+
+    if (!this._interface) {
+      this._notice = 'Sem conexão: conecte o cabo ou o Wi-Fi e tente de novo.'
+      this._renderNotice()
+      return
+    }
+
+    this._testing = true
+    this._notice = ''
+    this._renderNotice()
+    this._syncStartLabel()
+    this._startButton.reactive = true
+
+    this._engine = new SpeedTestEngine()
+    this._setPhase('ping', 0)
+
+    const sizeMB = Math.max(5, this._settings.get_int('netmon-test-size') || 25)
+    const startedAt = new Date()
+
+    try {
+      const result = await this._engine.run({
+        sizeMB,
+        onPhase: (phase, fraction) => this._setPhase(phase, fraction),
+        onProgress: (phase, mbps) => {
+          this._setPhase(phase, this._fraction)
+          if (phase === 'download') this._downBlock.value.text = decimal(mbps)
+          if (phase === 'upload') this._upBlock.value.text = decimal(mbps)
+        },
+      })
+
+      const scored = scoreSpeed(result)
+      const connection = this._connection ?? {}
+      const entry = sanitizeEntry({
+        id: makeTestId(startedAt),
+        timestamp: isoNow(startedAt),
+        connectionType: connection.type === 'Wi-Fi' ? 'Wi-Fi' : 'Cabo',
+        interfaceName: this._interface ?? '',
+        networkName: connection.networkName ?? '',
+        isp: result.meta?.isp ?? '',
+        publicIp: result.meta?.ip ?? '',
+        serverLocation: result.meta?.serverLocation ?? '',
+        downloadMbps: result.downloadMbps,
+        uploadMbps: result.uploadMbps,
+        pingIdleMs: result.pingIdleMs,
+        pingDownloadMs: result.pingDownloadMs,
+        pingUploadMs: result.pingUploadMs,
+        jitterMs: result.jitterMs,
+        scores: scored.scores,
+      })
+
+      if (entry) {
+        this._historyEntries = this._history.addSync(entry)
+        this._lastEntry = entry
+        this._lastScores = scored
+        this._expanded.delete(entry.id)
+        this._notice =
+          `Teste concluído às ${GLib.DateTime.new_now_local().format('%H:%M')} · ` +
+          `ping ocioso ${Math.round(entry.pingIdleMs)} ms · jitter ` +
+          `${decimal(entry.jitterMs)} ms`
+      }
+
+      if (result.meta?.ip) this._meta = result.meta
+      this._renderTest()
+      if (this._tab === 'history') this._renderHistory()
+    } catch (error) {
+      if (error instanceof CancelledError) {
+        this._notice = 'Teste cancelado. Nada foi salvo no histórico.'
+      } else {
+        this._notice =
+          `Não foi possível completar o teste — ${error?.message ?? error}`
+      }
+      this._renderNotice()
+    } finally {
+      this._testing = false
+      this._phase = ''
+      this._fraction = 0
+      this._engine?.destroy()
+      this._engine = null
+      this._syncStartLabel()
+      this._ring?.queue_repaint()
+      this._renderTest()
+    }
+  }
+
+  async _runPingOnly() {
+    if (this._testing || this._pinging) return
+
+    this._pinging = true
+    this._pingOnlyButton.reactive = false
+    this._pingOnlyLabel.text = 'Medindo ping…'
+    this._pingNotice.text = 'Amostras curtas, sem gastar MB de download.'
+
+    const engine = new SpeedTestEngine()
+    try {
+      const result = await engine.pingOnly()
+      this._pingIdle.value.text = `${Math.round(result.pingIdleMs)}`
+      this._setDetail(this._jitterRow, `${decimal(result.jitterMs)} ms`)
+      this._pingNotice.text =
+        `${Math.round(result.pingIdleMs)} ms · jitter ${decimal(result.jitterMs)} ms`
+    } catch (error) {
+      this._pingNotice.text =
+        `Falhou — ${error?.message ?? error}`
+    } finally {
+      engine.destroy()
+      this._pinging = false
+      this._pingOnlyButton.reactive = true
+      this._pingOnlyLabel.text = 'Testar apenas ping'
+    }
   }
 
   _renderTest() {
-    if (!this._testStatus) return
+    if (!this._downBlock) return
 
-    if (this._lastTest) {
-      const test = this._lastTest
-      this._testStatus.label.text =
-        `Último teste (${test.time}): ${decimal(test.down, 1)} Mb/s ↓ · ` +
-        `${decimal(test.up, 1)} Mb/s ↑ · ${Math.round(test.latency)} ms`
+    // Durante o teste os números grandes são a leitura ao vivo do motor:
+    // a amostra de tráfego a cada segundo não pode sobrescrevê-los.
+    if (this._testing) {
+      this._testCaption.text = 'Teste em andamento…'
+      this._syncStartLabel()
+      this._ring?.queue_repaint()
       return
     }
 
-    if (this._lastLatency !== null) {
-      this._testStatus.label.text =
-        `Latência para ${PING_HOST}: ${Math.round(this._lastLatency)} ms. ` +
-        'O teste de velocidade baixa e envia MB para o speed.cloudflare.com.'
-      return
+    const entry = this._lastEntry
+    if (entry) {
+      this._downBlock.value.text = decimal(entry.downloadMbps)
+      this._upBlock.value.text = decimal(entry.uploadMbps)
+      this._pingIdle.value.text = `${Math.round(entry.pingIdleMs)}`
+      this._pingDownload.value.text = `${Math.round(entry.pingDownloadMs)}`
+      this._pingUpload.value.text = `${Math.round(entry.pingUploadMs)}`
+
+      const time = shortDate(entry.timestamp).split(' ').pop()
+      this._testCaption.text = this._testing
+        ? 'Teste em andamento…'
+        : `Último teste às ${time}`
+    } else {
+      this._downBlock.value.text = '—'
+      this._upBlock.value.text = '—'
+      this._pingIdle.value.text = '—'
+      this._pingDownload.value.text = '—'
+      this._pingUpload.value.text = '—'
+      this._testCaption.text = this._testing
+        ? 'Teste em andamento…'
+        : 'Nenhum teste ainda'
     }
 
-    if (!this._pinging && !this._testing) {
-      this._testStatus.label.text =
-        `O teste baixa e envia MB para o speed.cloudflare.com e mede o ` +
-        `ping de ${PING_HOST}.`
-    }
-  }
-
-  /* ---------------------------------------------------------- diagnóstico */
-
-  _testPing() {
-    if (this._pinging) return
-    this._pinging = true
-    this._pingItem.label.text = 'Testando latência…'
-    this._pingItem.reactive = false
-
-    let process
-    try {
-      process = Gio.Subprocess.new(
-        ['/bin/ping', '-c', '4', '-W', '2', PING_HOST],
-        Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
-      )
-    } catch (error) {
-      this._finishPing(null, `Não foi possível executar o ping — ${error}`)
-      return
-    }
-
-    process.communicate_utf8_async(
-      null,
-      this.cancellable,
-      (source, result) => {
-        let output = ''
-        let detail = ''
-        try {
-          const [, stdout, stderr] = source.communicate_utf8_finish(result)
-          output = stdout ?? ''
-          detail = stderr ?? ''
-        } catch (error) {
-          this._finishPing(null, `Ping cancelado — ${error}`)
-          return
-        }
-
-        const times = [...output.matchAll(/=\s*([\d.]+)\s*ms/g)]
-          .map((match) => Number(match[1]))
-          .filter((value) => Number.isFinite(value))
-
-        if (times.length === 0) {
-          const reason = detail.trim().split('\n').pop() || 'sem resposta'
-          this._finishPing(null, `Sem resposta de ${PING_HOST} (${reason})`)
-          return
-        }
-
-        const average = times.reduce((sum, value) => sum + value, 0) / times.length
-        this._finishPing(average, null)
-      },
-    )
-  }
-
-  _finishPing(average, error) {
-    this._pinging = false
-    this._pingItem.label.text = 'Testar latência (ping)'
-    this._pingItem.reactive = true
-
-    if (error) {
-      this._latencyRow.text = '—'
-      this._testStatus.label.text = error
-      return
-    }
-
-    this._latencyRow.text = `${Math.round(average)} ms · ${PING_HOST}`
-    this._lastLatency = average
-    if (this._lastTest) this._lastTest.latency = average
-    this._renderTest()
-  }
-
-  /**
-   * Teste de velocidade: um aquecimento curto (TLS, congestion control) e
-   * depois o download e o upload cronometrados de verdade. A conta é bytes
-   * transferidos ÷ tempo de parede, não a média que o servidor informa.
-   */
-  async _testSpeed() {
-    if (this._testing) return
-    this._testing = true
-    this._speedItem.label.text = 'Testando velocidade…'
-    this._speedItem.reactive = false
-    this._testStatus.label.text = 'Aquecendo a conexão…'
-
-    const sizeMB = Math.max(5, this._settings.get_int('netmon-test-size') || 25)
-    const downloadBytes = sizeMB * 1024 * 1024
-    const uploadBytes = Math.min(downloadBytes, 10 * 1024 * 1024)
-
-    let latency = this._lastLatency ?? this._lastTest?.latency ?? null
-
-    try {
-      if (latency === null) latency = await this._measuredLatency()
-
-      await http.fetchBytes(`${DOWNLOAD_URL}${WARMUP_BYTES}`, { ttl: 0 })
-      this._testStatus.label.text = `Baixando ${sizeMB} MB…`
-
-      let started = GLib.get_monotonic_time()
-      const downloaded = await http.fetchBytes(`${DOWNLOAD_URL}${downloadBytes}`, {
-        ttl: 0,
-      })
-      let seconds = (GLib.get_monotonic_time() - started) / 1000000
-      const down = (downloaded.length * 8) / Math.max(0.001, seconds) / 1000000
-
-      const upMB = Math.round(uploadBytes / (1024 * 1024))
-      this._testStatus.label.text = `Enviando ${upMB} MB…`
-
-      started = GLib.get_monotonic_time()
-      await http.fetchBytes(UPLOAD_URL, {
-        method: 'POST',
-        body: 'x'.repeat(uploadBytes),
-        contentType: 'application/octet-stream',
-        ttl: 0,
-      })
-      seconds = (GLib.get_monotonic_time() - started) / 1000000
-      const up = (uploadBytes * 8) / Math.max(0.001, seconds) / 1000000
-
-      this._lastLatency = latency
-      this._lastTest = {
-        down,
-        up,
-        latency: latency ?? 0,
-        time: GLib.DateTime.new_now_local().format('%H:%M'),
+    const scored = this._lastScores
+    for (const [key, card] of Object.entries(this._cards ?? {})) {
+      if (!entry || !scored) {
+        card.pct.text = '—'
+        card.pct.set_style('color: inherit;')
+        card.fill.width = 0
+        continue
       }
-      this._testStatus.label.text =
-        `${decimal(down, 1)} Mb/s de download · ${decimal(up, 1)} Mb/s de ` +
-        `upload · ${Math.round(latency ?? 0)} ms de latência`
-    } catch (error) {
-      this._testStatus.label.text =
-        `Não foi possível completar o teste — ${formatError(error)}`
-    } finally {
-      this._testing = false
-      this._speedItem.label.text = 'Testar velocidade (download e upload)'
-      this._speedItem.reactive = true
-      if (this._menu?.isOpen) this._renderTest()
+
+      const value = Number(scored.scores?.[key]) || 0
+      card.pct.text = `${value}%`
+      card.pct.set_style(`color: ${toneColor(value)};`)
+      card.fill.width = Math.round((CARD_BAR_WIDTH * value) / 100)
+      card.fill.set_style(`background-color: ${toneColor(value)};`)
+      card.box.tooltip_text = `${scored.reasons?.[key] ?? ''}`
     }
+
+    this._syncStartLabel()
+    this._ring?.queue_repaint()
   }
 
-  /** Latência por requisições curtas (o ping pode não ter permissão). */
-  async _measuredLatency() {
-    const samples = []
-    for (let index = 0; index < 3; index++) {
-      const started = GLib.get_monotonic_time()
-      await http.fetchDocument(`${DOWNLOAD_URL}0`, { ttl: 0 })
-      samples.push((GLib.get_monotonic_time() - started) / 1000)
+  _renderNotice() {
+    if (this._noteLabel) this._noteLabel.text = this._notice
+
+    if (this._consumptionNote) {
+      const sizeMB = Math.max(5, this._settings.get_int('netmon-test-size') || 25)
+      const uploadMB = Math.min(sizeMB, 10)
+      this._consumptionNote.text =
+        `O teste completo baixa até ${sizeMB} MB e envia até ${uploadMB} MB ` +
+        'pelo speed.cloudflare.com. "Testar apenas ping" gasta menos de 100 kB.'
     }
-    return Math.min(...samples)
   }
 }

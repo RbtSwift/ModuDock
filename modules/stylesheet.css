@@ -129,3 +129,182 @@
     border-radius: 8px;
     padding: 6px 8px;
 }
+
+/* --------------------------------------------------------------------------
+ * Rede & Velocidade.
+ *
+ * Só forma e um cinza neutro de reserva: o fundo do popover, o texto e o foco
+ * continuam vindo do tema. As cores de acento (ciano, roxo, âmbar) entram
+ * inline pelo módulo, porque mudam com o tema claro/escuro e com a nota.
+ * ------------------------------------------------------------------------ */
+
+.pad2ps-net-dot{
+    width: 8px;
+    height: 8px;
+    border-radius: 999px;
+    background-color: rgba(127, 127, 127, 0.6);
+}
+
+.pad2ps-net-tabs{
+    border-radius: 999px;
+    padding: 2px;
+    background-color: rgba(127, 127, 127, 0.16);
+}
+
+.pad2ps-net-tab{
+    border-radius: 999px;
+    padding: 3px 10px;
+}
+
+.pad2ps-net-tab:hover{
+    background-color: rgba(127, 127, 127, 0.18);
+}
+
+.pad2ps-net-tab-active,
+.pad2ps-net-tab-active:hover{
+    background-color: rgba(127, 127, 127, 0.34);
+}
+
+.pad2ps-net-ring{
+    border-radius: 999px;
+}
+
+.pad2ps-net-start{
+    border-radius: 999px;
+    padding: 0;
+    margin: 0;
+}
+
+.pad2ps-net-ring-label{
+    font-size: 9px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+}
+
+.pad2ps-net-cards-title{
+    margin-top: 6px;
+    margin-bottom: 2px;
+}
+
+.pad2ps-net-start:hover .pad2ps-net-ring-label{
+    color: rgba(127, 127, 127, 1);
+}
+
+.pad2ps-net-speed{
+    padding: 2px 0 0 0;
+}
+
+.pad2ps-net-speed-title{
+    font-size: 8px;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.pad2ps-net-value{
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.pad2ps-net-chip{
+    border-radius: 8px;
+    padding: 4px 8px;
+    background-color: rgba(127, 127, 127, 0.14);
+}
+
+.pad2ps-net-chip-arrow{
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.pad2ps-net-card{
+    border-radius: 10px;
+    padding: 6px 8px;
+    background-color: rgba(127, 127, 127, 0.12);
+}
+
+.pad2ps-net-card-title{
+    font-size: 9px;
+}
+
+.pad2ps-net-card-pct{
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.pad2ps-net-bar{
+    border-radius: 999px;
+    background-color: rgba(127, 127, 127, 0.28);
+}
+
+.pad2ps-net-bar-fill{
+    border-radius: 999px;
+    background-color: rgba(127, 127, 127, 0.8);
+}
+
+.pad2ps-net-disclosure{
+    border-radius: 8px;
+    padding: 4px 6px;
+}
+
+.pad2ps-net-disclosure:hover{
+    background-color: rgba(127, 127, 127, 0.14);
+}
+
+.pad2ps-net-section{
+    font-size: 9px;
+    margin-top: 2px;
+}
+
+.pad2ps-net-action{
+    border-radius: 8px;
+    padding: 5px 8px;
+    background-color: rgba(127, 127, 127, 0.14);
+}
+
+.pad2ps-net-action:hover{
+    background-color: rgba(127, 127, 127, 0.24);
+}
+
+.pad2ps-net-action-content{
+    padding: 0;
+}
+
+.pad2ps-net-link{
+    border-radius: 6px;
+    padding: 2px 6px;
+}
+
+.pad2ps-net-link:hover{
+    background-color: rgba(127, 127, 127, 0.18);
+}
+
+.pad2ps-net-hist-line{
+    border-radius: 8px;
+    padding: 4px 6px;
+}
+
+.pad2ps-net-hist-line:hover{
+    background-color: rgba(127, 127, 127, 0.14);
+}
+
+.pad2ps-net-delete{
+    border-radius: 999px;
+    padding: 2px 4px;
+}
+
+.pad2ps-net-delete:hover{
+    background-color: rgba(224, 27, 36, 0.22);
+}
+
+.pad2ps-net-scroll,
+.pad2ps-net-details{
+    padding-right: 2px;
+}
+
+.pad2ps-net-empty{
+    padding: 8px 4px;
+}
+
+.modudock-net-confirm{
+    min-width: 340px;
+}

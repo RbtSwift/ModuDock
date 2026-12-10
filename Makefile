@@ -1,6 +1,6 @@
 VERSION := $(shell python3 -c 'import json;print(json.load(open("package.json"))["version"])')
 
-.PHONY: all check build install uninstall pack status clean
+.PHONY: all check test-net build install uninstall pack status clean
 
 all: check
 
@@ -17,9 +17,14 @@ check:
 	bash -n scripts/purge-legacy-zorin.sh
 	python3 -m py_compile scripts/zorin-settings.py scripts/zorin-extensions.py \
 		scripts/check-zorin.py scripts/build-extension.py
+	@echo "→ módulo Rede & Velocidade"
+	gjs -m tests/net/run-tests.js
 	@echo "→ base completa"
 	python3 scripts/check-zorin.py
 	@find . -name '__pycache__' -type d -prune -exec rm -rf {} +
+
+test-net:
+	gjs -m tests/net/run-tests.js
 
 build:
 	python3 scripts/build-extension.py

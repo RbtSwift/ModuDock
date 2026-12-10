@@ -1,0 +1,432 @@
+/*
+ * Testes do módulo Rede & Velocidade (gjs puro, sem Shell).
+ *
+ *   make test-net      (ou: gjs -m tests/net/run-tests.js)
+ *
+ * Cobrem as quatro notas de qualidade, o parser do /meta do Cloudflare, a
+ * mediana/jitter, o histórico em disco (incluindo arquivo corrompido) e os
+ * relatórios TXT e PDF. O teste real de rede fica atrás de MODUDOCK_NET_LIVE=1
+ * para o `make check` nunca depender de internet.
+ */
+
+import GLib from 'gi://GLib'
+import Gio from 'gi://Gio'
+import System from 'system'
+
+import { curve, qualityTone, scoreSpeed } from '../../modules/netQuality.js'
+import {
+  jitterOf,
+  median,
+  parseIpWho,
+  parseMeta,
+  parseTrace,
+  SpeedTestEngine,
+} from '../../modules/netTestEngine.js'
+import { SpeedHistory, sanitizeEntry, suggestedFileName } from '../../modules/netHistory.js'
+import {
+  buildTextReport,
+  longDate,
+  reportPath,
+  summarize,
+  writePdfReport,
+  writeTextReport,
+} from '../../modules/netReport.js'
+
+let passed = 0
+const failures = []
+
+function check(name, task) {
+  try {
+    task()
+    passed++
+    console.log(`  ok  ${name}`)
+  } catch (error) {
+    failures.push(`${name}: ${error?.message ?? error}`)
+    console.log(`  FALHOU  ${name} — ${error?.message ?? error}`)
+  }
+}
+
+function assert(condition, message) {
+  if (!condition) throw new Error(message ?? 'condição falsa')
+}
+
+function equal(actual, expected, message) {
+  if (actual !== expected)
+    throw new Error(`${message ?? 'valor'}: esperado ${expected}, veio ${actual}`)
+}
+
+function close(actual, expected, tolerance, message) {
+  if (Math.abs(actual - expected) > tolerance)
+    throw new Error(`${message ?? 'valor'}: esperado ~${expected}, veio ${actual}`)
+}
+
+/* ------------------------------------------------------------- pastas */
+
+const workDir = GLib.build_filenamev([
+  GLib.get_tmp_dir(),
+  `modudock-net-tests-${GLib.get_monotonic_time()}`,
+])
+GLib.mkdir_with_parents(workDir, 0o700)
+
+/**
+ * Número de páginas via pdfinfo (poppler). Devolve null quando o pdfinfo não
+ * existe: a contagem é uma verificação extra, não um requisito do teste.
+ */
+function countPdfPages(path) {
+  try {
+    const process = Gio.Subprocess.new(
+      ['pdfinfo', path],
+      Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE,
+    )
+    const [, stdout] = process.communicate_utf8(null, null)
+    const match = /Pages:\s*(\d+)/.exec(stdout ?? '')
+    return match ? Number(match[1]) : null
+  } catch {
+    return null
+  }
+}
+
+function removeWorkDir() {
+  try {
+    const folder = Gio.File.new_for_path(workDir)
+    const children = folder.enumerate_children(
+      'standard::name',
+      Gio.FileQueryInfoFlags.NONE,
+      null,
+    )
+    let info
+    while ((info = children.next_file(null)) !== null)
+      folder.get_child(info.get_name()).delete(null)
+    children.close(null)
+    folder.delete(null)
+  } catch {
+    // pasta temporária: o sistema limpa depois
+  }
+}
+
+/* -------------------------------------------------------------- notas */
+
+console.log('SpeedQualityScorer')
+check('fibra ótima fica em 100 nas quatro notas', () => {
+  const { scores } = scoreSpeed({
+    downloadMbps: 500, uploadMbps: 250, pingIdleMs: 4,
+    pingDownloadMs: 6, pingUploadMs: 8, jitterMs: 1,
+  })
+  equal(scores.browse, 100, 'navegar')
+  equal(scores.gaming, 100, 'jogar')
+  equal(scores.streaming, 100, 'assistir')
+  equal(scores.videoCall, 100, 'chamada')
+})
+
+check('download abaixo de 5 Mbps derruba Navegar para menos de 60', () => {
+  const { scores } = scoreSpeed({
+    downloadMbps: 4.9, uploadMbps: 1, pingIdleMs: 40,
+    pingDownloadMs: 50, pingUploadMs: 50, jitterMs: 5,
+  })
+  assert(scores.browse < 60, `navegar veio ${scores.browse}`)
+})
+
+check('ping acima de 180 ms derruba Navegar e Jogar', () => {
+  const { scores } = scoreSpeed({
+    downloadMbps: 300, uploadMbps: 100, pingIdleMs: 200,
+    pingDownloadMs: 260, pingUploadMs: 300, jitterMs: 40,
+  })
+  assert(scores.browse <= 65, `navegar veio ${scores.browse}`)
+  assert(scores.gaming < 50, `jogar veio ${scores.gaming}`)
+})
+
+check('download abaixo de 10 Mbps derruba Assistir para menos de 60', () => {
+  const { scores } = scoreSpeed({
+    downloadMbps: 9, uploadMbps: 5, pingIdleMs: 20,
+    pingDownloadMs: 25, pingUploadMs: 30, jitterMs: 3,
+  })
+  assert(scores.streaming < 60, `assistir veio ${scores.streaming}`)
+})
+
+check('upload abaixo de 3 Mbps derruba Chamada para menos de 60', () => {
+  const { scores } = scoreSpeed({
+    downloadMbps: 60, uploadMbps: 2.9, pingIdleMs: 20,
+    pingDownloadMs: 30, pingUploadMs: 60, jitterMs: 6,
+  })
+  assert(scores.videoCall < 60, `chamada veio ${scores.videoCall}`)
+})
+
+check('bufferbloat severo derruba Jogar', () => {
+  const { scores } = scoreSpeed({
+    downloadMbps: 100, uploadMbps: 20, pingIdleMs: 8,
+    pingDownloadMs: 320, pingUploadMs: 340, jitterMs: 12,
+  })
+  assert(scores.gaming < 45, `jogar veio ${scores.gaming}`)
+})
+
+check('notas são inteiros entre 0 e 100', () => {
+  for (const download of [0, 0.5, 4, 25, 90, 1300]) {
+    const { scores } = scoreSpeed({
+      downloadMbps: download, uploadMbps: download / 3,
+      pingIdleMs: 12, pingDownloadMs: 18, pingUploadMs: 22, jitterMs: 4,
+    })
+    for (const value of Object.values(scores)) {
+      assert(Number.isInteger(value), `nota não inteira: ${value}`)
+      assert(value >= 0 && value <= 100, `nota fora da faixa: ${value}`)
+    }
+  }
+})
+
+check('curva é contínua (sem degraus) e monotônica', () => {
+  let previous = -1
+  for (let value = 0; value <= 60; value += 0.5) {
+    const current = curve(value, [[0, 0], [25, 100], [1000, 100]])
+    assert(current >= previous, `curva caiu em ${value}`)
+    assert(current - previous <= 3.5, `salto de ${current - previous} em ${value}`)
+    previous = current
+  }
+  close(curve(25, [[0, 0], [25, 100], [1000, 100]]), 100, 0.001, 'âncora')
+})
+
+check('teste vazio (offline/zero) fica em 0 sem motivo inventado', () => {
+  const result = scoreSpeed({})
+  for (const value of Object.values(result.scores)) equal(value, 0, 'nota')
+  assert(result.reasons.browse.includes('Sem teste'), 'motivo')
+})
+
+check('faixas visuais: 80 verde, 50 âmbar, abaixo vermelho', () => {
+  equal(qualityTone(100), 'good')
+  equal(qualityTone(80), 'good')
+  equal(qualityTone(79), 'fair')
+  equal(qualityTone(50), 'fair')
+  equal(qualityTone(49), 'bad')
+  equal(qualityTone(0), 'bad')
+})
+
+/* ------------------------------------------------------------ metadados */
+
+console.log('Cloudflare /meta')
+check('lê a resposta real do /meta', () => {
+  const meta = parseMeta({
+    ip: '189.1.2.3',
+    asOrganization: 'Claro NXT Telecomunicacoes Ltda',
+    city: 'Sao Paulo',
+    country: 'BR',
+    colo: 'GRU',
+    asn: 28573,
+  })
+  equal(meta.ip, '189.1.2.3', 'ip')
+  equal(meta.isp, 'Claro NXT Telecomunicacoes Ltda', 'provedor')
+  equal(meta.city, 'Sao Paulo', 'cidade')
+  equal(meta.colo, 'GRU', 'colo')
+  assert(meta.serverLocation.includes('GRU'), 'servidor')
+  assert(meta.serverLocation.includes('Sao Paulo'), 'servidor com cidade')
+})
+
+check('resposta vazia ou estranha não quebra', () => {
+  equal(Object.keys(parseMeta(null)).length, 0, 'null')
+  equal(Object.keys(parseMeta('texto')).length, 0, 'texto')
+  const parcial = parseMeta({ ip: '1.2.3.4' })
+  equal(parcial.isp, '', 'provedor ausente')
+  equal(parcial.serverLocation, '', 'servidor ausente')
+})
+
+check('trace do Cloudflare entrega IP, colo e país', () => {
+  const meta = parseTrace('ip=2804:2cac::1\ncolo=GRU\nloc=BR\ntls=TLSv1.3\n')
+  equal(meta.ip, '2804:2cac::1', 'ip')
+  equal(meta.colo, 'GRU', 'colo')
+  equal(meta.country, 'BR', 'país')
+  assert(meta.serverLocation.includes('GRU'), 'servidor')
+})
+
+check('ipwho.is completa provedor e cidade', () => {
+  const meta = parseIpWho({
+    ip: '45.175.35.16',
+    success: true,
+    city: 'Sao Paulo',
+    country_code: 'BR',
+    connection: { isp: 'Vivo Fibra', org: 'Telefonica Brasil', asn: 27699 },
+  })
+  equal(meta.isp, 'Vivo Fibra', 'provedor')
+  equal(meta.city, 'Sao Paulo', 'cidade')
+  equal(meta.asn, '27699', 'asn')
+  equal(Object.keys(parseIpWho({ success: false })).length, 0, 'falha')
+})
+
+check('mediana e jitter', () => {
+  equal(median([5, 1, 3]), 3, 'mediana ímpar')
+  equal(median([4, 1, 3, 2]), 2.5, 'mediana par')
+  equal(median([]), 0, 'lista vazia')
+  close(jitterOf([10, 12, 9, 11]), 2.3, 0.01, 'jitter')
+  equal(jitterOf([10]), 0, 'uma amostra')
+})
+
+/* ------------------------------------------------------------- histórico */
+
+console.log('Histórico JSON')
+const historyPath = GLib.build_filenamev([workDir, 'speedtest-history.json'])
+const history = new SpeedHistory(historyPath)
+
+function entry(index, overrides = {}) {
+  return sanitizeEntry({
+    id: `teste-${index}`,
+    timestamp: `2026-12-${String(index).padStart(2, '0')}T14:20:31-03:00`,
+    connectionType: index % 2 === 0 ? 'Wi-Fi' : 'Cabo',
+    interfaceName: 'wlp2s0f0u5u2',
+    networkName: index % 2 === 0 ? 'Casa 5G' : '',
+    isp: 'Provedor Exemplo',
+    publicIp: '203.0.113.7',
+    serverLocation: 'Cloudflare GRU · Sao Paulo, BR',
+    downloadMbps: 300 + index,
+    uploadMbps: 150 + index,
+    pingIdleMs: 8 + index,
+    pingDownloadMs: 12 + index,
+    pingUploadMs: 15 + index,
+    jitterMs: 1.5,
+    scores: { browse: 98, gaming: 95, streaming: 100, videoCall: 96 },
+    ...overrides,
+  })
+}
+
+check('arquivo ausente vira lista vazia', () => {
+  equal(history.readSync().length, 0, 'leitura')
+})
+
+check('grava, lê na ordem do mais novo e mantém os campos', () => {
+  history.addSync(entry(10))
+  history.addSync(entry(12))
+  const list = history.addSync(entry(11))
+  equal(list.length, 3, 'quantidade')
+  equal(list[0].id, 'teste-11', 'mais novo primeiro')
+  equal(list[2].id, 'teste-10', 'mais antigo no fim')
+  equal(list[0].scores.videoCall, 96, 'notas preservadas')
+  assert(GLib.file_test(historyPath, GLib.FileTest.EXISTS), 'arquivo criado')
+})
+
+check('exclui um teste e limpa tudo', () => {
+  const rest = history.removeSync('teste-12')
+  equal(rest.length, 2, 'após excluir')
+  equal(history.readSync().length, 2, 'relido')
+  history.clearSync()
+  equal(history.readSync().length, 0, 'após limpar')
+})
+
+check('JSON corrompido não derruba nada e o próximo teste regrava', () => {
+  GLib.file_set_contents(historyPath, new TextEncoder().encode('{ isto não é json'))
+  equal(history.readSync().length, 0, 'leitura tolerante')
+  const list = history.addSync(entry(13))
+  equal(list.length, 1, 'regravado')
+  const raw = new TextDecoder().decode(GLib.file_get_contents(historyPath)[1])
+  equal(JSON.parse(raw).entries.length, 1, 'JSON válido')
+})
+
+check('limite de 500 registros', () => {
+  const many = []
+  for (let index = 0; index < 520; index++)
+    many.push(entry(index + 100, { timestamp: `2026-11-01T10:00:${String(index % 60).padStart(2, '0')}-03:00` }))
+  history.writeSync(many)
+  equal(history.readSync().length, 500, 'limite')
+})
+
+check('nome sugerido do arquivo', () => {
+  const name = suggestedFileName('pdf', new Date(2026, 11, 10))
+  equal(name, 'ModuDock_Velocidade_2026-12-10.pdf', 'nome')
+})
+
+/* ------------------------------------------------------------- relatórios */
+
+console.log('Relatórios TXT e PDF')
+const sample = [
+  entry(1, { downloadMbps: 120.4, uploadMbps: 40.1, pingIdleMs: 12 }),
+  entry(2, { downloadMbps: 300.7, uploadMbps: 150.2, pingIdleMs: 8 }),
+  entry(3, { downloadMbps: 210.3, uploadMbps: 95.6, pingIdleMs: 15 }),
+]
+
+check('resumo estatístico', () => {
+  const summary = summarize(sample)
+  equal(summary.count, 3, 'contagem')
+  close(summary.download.average, 210.5, 0.1, 'média de download')
+  close(summary.download.max, 300.7, 0.1, 'pico de download')
+  close(summary.download.min, 120.4, 0.1, 'mínimo de download')
+})
+
+check('TXT tem cabeçalho, resumo, tabela e acentos', () => {
+  const text = buildTextReport(sample, { generatedAt: new Date(2026, 11, 10, 14, 20) })
+  assert(text.includes('RELATÓRIO DE VELOCIDADE DE INTERNET — MODUDOCK'), 'título')
+  assert(text.includes('RESUMO'), 'resumo')
+  assert(text.includes('Provedor Exemplo'), 'provedor')
+  assert(text.includes('Download'), 'coluna')
+  assert(text.includes('Navegar') || text.includes('Nav.'), 'notas')
+  assert(text.includes('10/12/2026'), 'data')
+  assert(!text.includes('�'), 'sem caractere quebrado')
+})
+
+check('TXT vazio explica o que fazer', () => {
+  const text = buildTextReport([])
+  assert(text.includes('Nenhum teste'), 'mensagem')
+})
+
+check('TXT é gravado no disco', () => {
+  const path = GLib.build_filenamev([workDir, 'report.txt'])
+  const result = writeTextReport(path, sample)
+  assert(GLib.file_test(path, GLib.FileTest.EXISTS), 'arquivo')
+  assert(result.bytes > 100, 'tamanho')
+  const [, contents] = GLib.file_get_contents(path)
+  assert(new TextDecoder().decode(contents).includes('MODUDOCK'), 'conteúdo')
+})
+
+check('PDF tem header %PDF, tamanho e ao menos uma página', () => {
+  const path = GLib.build_filenamev([workDir, 'report.pdf'])
+  const result = writePdfReport(path, sample, { generatedAt: new Date() })
+  const [, contents] = GLib.file_get_contents(path)
+  equal(new TextDecoder().decode(contents.slice(0, 5)), '%PDF-', 'header')
+  assert(Number(result.bytes) > 1000, 'tamanho')
+  const pages = countPdfPages(path)
+  if (pages !== null) assert(pages >= 1, `páginas ${pages}`)
+})
+
+check('PDF com 60 testes quebra em várias páginas', () => {
+  const many = []
+  for (let index = 0; index < 60; index++) many.push(entry(index + 1))
+  const path = GLib.build_filenamev([workDir, 'report-60.pdf'])
+  const result = writePdfReport(path, many)
+  assert(result.bytes > 2000, 'tamanho')
+  const pages = countPdfPages(path)
+  assert(pages === null || pages >= 2, `páginas ${pages}`)
+})
+
+check('PDF sem testes continua válido', () => {
+  const path = GLib.build_filenamev([workDir, 'report-empty.pdf'])
+  writePdfReport(path, [])
+  const [, contents] = GLib.file_get_contents(path)
+  equal(new TextDecoder().decode(contents.slice(0, 5)), '%PDF-', 'header')
+})
+
+check('caminho do relatório respeita o dia', () => {
+  const path = reportPath('pdf', '/tmp', new Date(2026, 11, 10))
+  equal(path, '/tmp/ModuDock_Velocidade_2026-12-10.pdf', 'caminho')
+})
+
+check('data longa em pt-BR', () => {
+  equal(longDate('2026-12-10T14:20:31-03:00'), '10/12/2026 14:20', 'data')
+})
+
+/* ---------------------------------------------------------- rede ao vivo */
+
+if (GLib.getenv('MODUDOCK_NET_LIVE') === '1') {
+  console.log('Rede ao vivo (Cloudflare)')
+  const engine = new SpeedTestEngine()
+  try {
+    const result = await engine.pingOnly()
+    console.log(`  ping ocioso ${result.pingIdleMs} ms · jitter ${result.jitterMs} ms · ${result.meta?.isp ?? 'sem provedor'}`)
+    assert(result.pingIdleMs > 0, 'ping maior que zero')
+  } finally {
+    engine.destroy()
+  }
+}
+
+removeWorkDir()
+
+console.log('')
+if (failures.length) {
+  console.log(`${failures.length} teste(s) falharam:`)
+  for (const failure of failures) console.log(`  - ${failure}`)
+  System.exit(1)
+}
+
+console.log(`Todos os ${passed} testes passaram.`)

@@ -142,8 +142,16 @@ class HttpClient {
     } catch (error) {
       if (error instanceof HttpError) throw error
       const detail = error?.message ?? String(error)
-      if (detail.includes('Cancelled'))
-        throw new HttpError('Consulta cancelada.')
+
+      // A mensagem do Gio vem traduzida ("A operação foi cancelada"), então a
+      // detecção usa o código do erro, não o texto.
+      const cancelled =
+        (typeof error?.matches === 'function' &&
+          error.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED)) ||
+        detail.includes('Cancelled') ||
+        detail.toLowerCase().includes('cancelad')
+
+      if (cancelled) throw new HttpError('Consulta cancelada.')
       throw new HttpError(`Sem conexão com ${hostOf(url)}. Detalhe: ${detail}`)
     }
 

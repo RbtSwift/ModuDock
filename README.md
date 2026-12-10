@@ -81,10 +81,33 @@ qualquer distro com GNOME. O processo do próprio Shell nunca ganha o botão de
 encerrar.
 
 O **Rede & Velocidade** (`netmon`) mostra o tráfego de download e upload na
-barra a partir de `/proc/net/dev` (interface padrão por `/proc/net/route`) e
-traz no popover as interfaces ativas, os totais desde o boot, ping assíncrono
-para `1.1.1.1` e um teste de velocidade que baixa e envia MB para o
-`speed.cloudflare.com`, medindo bytes ÷ tempo real.
+barra a partir de `/proc/net/dev` (interface padrão por `/proc/net/route`) e o
+popover tem duas abas:
+
+- **Teste** — botão circular INICIAR/RETESTAR (o anel mostra Ping, Download e
+  Upload e cancela com um clique), download em ciano e upload em roxo, os três
+  pings (ocioso, sob download e sob upload, com jitter), e quatro notas de 0% a
+  100%: **Navegar**, **Jogar**, **Assistir** e **Chamada**. A sanfona **Mais
+  detalhes técnicos** mostra tráfego ao vivo, interface, IP local e público,
+  provedor, datacenter do Cloudflare, jitter, as outras interfaces e o botão
+  **Testar apenas ping** (1–2 s, menos de 100 kB).
+- **Histórico** — média de download, upload e ping, lista dos testes salvos
+  (clique expande os pings, o provedor e as quatro notas; a lixeira exclui),
+  **Exportar PDF**, **Exportar TXT** e **Limpar** (com confirmação). Os
+  relatórios vão para `~/Documentos` (ou `~/Downloads`) como
+  `ModuDock_Velocidade_AAAA-MM-DD.pdf/.txt`.
+
+O teste mede ping ocioso (mediana de 9 amostras, a primeira descartada), jitter,
+download em tempo real e upload, com sondas de RTT a cada 280 ms durante cada
+etapa para o ping **sob carga**, contra o `speed.cloudflare.com` (o mesmo
+servidor do `1.1.1.1`), sem chave e sem binário proprietário. Os metadados vêm
+do `/meta` do Cloudflare; quando ele recusa a consulta, o `/cdn-cgi/trace`
+entrega IP e datacenter e o `ipwho.is` completa provedor e cidade. As notas usam
+curvas contínuas (netQuality) e o histórico fica em
+`~/.local/share/modudock/speedtest-history.json`, até 500 testes.
+
+Os testes do módulo rodam sem o Shell: `make test-net` (ou
+`gjs -m tests/net/run-tests.js`).
 
 O **Lançador de Comandos** (`launcher`) guarda favoritos em `launcher-commands`
 no formato `Nome | comando | 1` (o `1` abre num terminal), com busca, execução
