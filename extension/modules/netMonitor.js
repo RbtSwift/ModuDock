@@ -30,7 +30,7 @@ import { connectPad2psColorScheme, disconnectPad2psColorScheme, isPad2psDark } f
 import { BaseModule, layout, makeTextLabel } from './baseModule.js'
 import { http } from './httpClient.js'
 import { sanitizeEntry, SpeedHistory } from './netHistory.js'
-import { parseMeta, SpeedTestEngine, CancelledError, isoNow, makeTestId, META_URL } from './netTestEngine.js'
+import { fetchMetadata, SpeedTestEngine, CancelledError, isoNow, makeTestId, connectionTitle } from './netTestEngine.js'
 import { scoreSpeed } from './netQuality.js'
 import { reportPath, shortDate, writePdfReport, writeTextReport } from './netReport.js'
 
@@ -270,6 +270,7 @@ export class NetMonitorModule extends BaseModule {
     this._connectionAt = 0
     this._connectionLoading = false
     this._notice = ''
+    this._noticeSticky = false
     this._phase = ''
     this._fraction = 0
     this._hoverStart = false
@@ -476,9 +477,9 @@ export class NetMonitorModule extends BaseModule {
 
     const mainBox = layout({ vertical: true, spacing: 4, x_expand: true })
     mainBox.add_child(main)
-    this._testCaption = makeTextLabel({ text: '', dim: true, ellipsize: true })
-    mainBox.add_child(this._testCaption)
-    this._noteLabel = makeTextLabel({ text: '', dim: true, wrap: true })
+    // Uma única linha de status: em repouso o último teste e o jitter, durante
+    // o teste a fase atual. Antes havia duas linhas dizendo a mesma hora.
+    this._noteLabel = makeTextLabel({ text: '', dim: true, ellipsize: true })
     mainBox.add_child(this._noteLabel)
     page.add_child(mainBox)
 
@@ -1224,9 +1225,13 @@ export class NetMonitorModule extends BaseModule {
       ? 'network-wireless-signal-good-symbolic'
       : 'network-wired-symbolic'
 
+    // Cabo mostra o provedor do /meta ("Cabo · N-Multimidia"); Wi-Fi mostra o
+    // SSID. O perfil do NetworkManager só aparece antes do /meta ou offline.
     this._statusDot.set_style(`background-color: ${accents().good};`)
-    this._statusLabel.text = `${type}${name ? ` · ${name}` : ''}`
-    this._statusLabel.tooltip_text = `${this._interface}${name ? ` · ${name}` : ''}`
+    this._statusLabel.text = connectionTitle(connection, this._meta)
+    this._statusLabel.tooltip_text =
+      `${this._interface}${name ? ` · ${name}` : ''}` +
+      `${this._meta?.serverLocation ? ` · ${this._meta.serverLocation}` : ''}`
     if (this._icon) this._icon.icon_name = icon
   }
 
@@ -1345,9 +1350,10 @@ export class NetMonitorModule extends BaseModule {
     if (this._metaLoading || (this._meta && recent < META_TTL_SECONDS)) return
 
     this._metaLoading = true
-    http.fetchJson(META_URL, { ttl: 0 })
-      .then((payload) => {
-        this._meta = parseMeta(payload)
+    fetchMetadata()
+      .then((meta) => {
+        if (!meta?.ip) return
+        this._meta = meta
         this._metaAt = GLib.get_monotonic_time() / 1000000
       })
       .catch(() => {
@@ -1424,17 +1430,18 @@ export class NetMonitorModule extends BaseModule {
     cr.arc(centerX, centerY, radius, 0, Math.PI * 2)
     cr.stroke()
 
-    let fraction = 0
+    // Em repouso o anel fica cheio: INICIAR e RETESTAR têm o mesmo ciano.
+    // Durante o teste o arco cresce e muda de cor conforme a fase.
+    let fraction = 1
     if (this._testing) {
       const base = { ping: 0, download: 0.12, upload: 0.62 }[this._phase] ?? 0
       const span = { ping: 0.12, download: 0.5, upload: 0.38 }[this._phase] ?? 0.12
       fraction = Math.min(1, base + span * Math.max(0, Math.min(1, this._fraction)))
-    } else if (this._lastEntry) {
-      fraction = 0
     }
 
     if (fraction > 0) {
-      cr.setSourceRGB(0, 0.83, 0.78)
+      const [red, green, blue] = this._ringColor()
+      cr.setSourceRGBA(red, green, blue, this._testing ? 1 : 0.92)
       cr.arc(
         centerX,
         centerY,
@@ -1444,6 +1451,20 @@ export class NetMonitorModule extends BaseModule {
       )
       cr.stroke()
     }
+  }
+
+  /** Cor do arco: âmbar no ping, ciano no download, roxo no upload. */
+  _ringColor() {
+    const palette = accents()
+    const hex = this._testing
+      ? { ping: palette.idle, down: palette.down, up: palette.up }[this._phase]
+      : palette.down
+    const value = (hex ?? palette.down).replace('#', '')
+    return [
+      parseInt(value.slice(0, 2), 16) / 255,
+      parseInt(value.slice(2, 4), 16) / 255,
+      parseInt(value.slice(4, 6), 16) / 255,
+    ]
   }
 
   _setPhase(phase, fraction) {
@@ -1473,6 +1494,7 @@ export class NetMonitorModule extends BaseModule {
     }
 
     this._testing = true
+    this._noticeSticky = false
     this._notice = ''
     this._renderNotice()
     this._syncStartLabel()
@@ -1481,7 +1503,7 @@ export class NetMonitorModule extends BaseModule {
     this._engine = new SpeedTestEngine()
     this._setPhase('ping', 0)
 
-    const sizeMB = Math.max(5, this._settings.get_int('netmon-test-size') || 25)
+    const sizeMB = Math.min(5, Math.max(1, this._settings.get_int('netmon-test-size') || 5))
     const startedAt = new Date()
 
     try {
@@ -1520,16 +1542,14 @@ export class NetMonitorModule extends BaseModule {
         this._lastEntry = entry
         this._lastScores = scored
         this._expanded.delete(entry.id)
-        this._notice =
-          `Teste concluído às ${GLib.DateTime.new_now_local().format('%H:%M')} · ` +
-          `ping ocioso ${Math.round(entry.pingIdleMs)} ms · jitter ` +
-          `${decimal(entry.jitterMs)} ms`
+        // A linha de status é montada em _renderTest, para não duplicar a hora.
       }
 
       if (result.meta?.ip) this._meta = result.meta
       this._renderTest()
       if (this._tab === 'history') this._renderHistory()
     } catch (error) {
+      this._noticeSticky = true
       if (error instanceof CancelledError) {
         this._notice = 'Teste cancelado. Nada foi salvo no histórico.'
       } else {
@@ -1581,7 +1601,6 @@ export class NetMonitorModule extends BaseModule {
     // Durante o teste os números grandes são a leitura ao vivo do motor:
     // a amostra de tráfego a cada segundo não pode sobrescrevê-los.
     if (this._testing) {
-      this._testCaption.text = 'Teste em andamento…'
       this._syncStartLabel()
       this._ring?.queue_repaint()
       return
@@ -1596,18 +1615,20 @@ export class NetMonitorModule extends BaseModule {
       this._pingUpload.value.text = `${Math.round(entry.pingUploadMs)}`
 
       const time = shortDate(entry.timestamp).split(' ').pop()
-      this._testCaption.text = this._testing
-        ? 'Teste em andamento…'
-        : `Último teste às ${time}`
+      if (!this._noticeSticky) {
+        this._notice = `Último teste às ${time} · Jitter ${decimal(entry.jitterMs)} ms`
+        this._renderNotice()
+      }
     } else {
       this._downBlock.value.text = '—'
       this._upBlock.value.text = '—'
       this._pingIdle.value.text = '—'
       this._pingDownload.value.text = '—'
       this._pingUpload.value.text = '—'
-      this._testCaption.text = this._testing
-        ? 'Teste em andamento…'
-        : 'Nenhum teste ainda'
+      if (!this._noticeSticky) {
+        this._notice = 'Nenhum teste ainda · toque em INICIAR'
+        this._renderNotice()
+      }
     }
 
     const scored = this._lastScores
@@ -1635,11 +1656,11 @@ export class NetMonitorModule extends BaseModule {
     if (this._noteLabel) this._noteLabel.text = this._notice
 
     if (this._consumptionNote) {
-      const sizeMB = Math.max(5, this._settings.get_int('netmon-test-size') || 25)
-      const uploadMB = Math.min(sizeMB, 10)
+      const chunkMB = Math.min(5, Math.max(1, this._settings.get_int('netmon-test-size') || 5))
       this._consumptionNote.text =
-        `O teste completo baixa até ${sizeMB} MB e envia até ${uploadMB} MB ` +
-        'pelo speed.cloudflare.com. "Testar apenas ping" gasta menos de 100 kB.'
+        `O teste mede 7 s em cada sentido com 5 conexões ao mesmo tempo, em ` +
+        `blocos de ${chunkMB} MB pelo speed.cloudflare.com. ` +
+        '"Testar apenas ping" gasta menos de 100 kB.'
     }
   }
 }

@@ -179,7 +179,7 @@ const MODULES = [
       { type: 'combo', key: 'netmon-unit', title: 'Unidade', subtitle: 'Mb/s é o que o provedor anuncia; MB/s é o que aparece nos downloads', choices: ['bits', 'bytes'], labels: ['Bits (Mb/s)', 'Bytes (MB/s)'] },
       { type: 'entry', key: 'netmon-interface', title: 'Interface monitorada', subtitle: 'Vazio = rota padrão (ex.: wlp3s0, enp4s0, eth0)' },
       { type: 'spin', key: 'netmon-interval', title: 'Amostrar a cada', subtitle: 'Segundos', min: 1, max: 5 },
-      { type: 'spin', key: 'netmon-test-size', title: 'Download do teste', subtitle: 'MB; o upload usa até 10 MB e o servidor recusa acima de 50 MB', min: 5, max: 50 },
+      { type: 'spin', key: 'netmon-test-size', title: 'Bloco de download', subtitle: 'MB por requisição; o Cloudflare limita a 5 MB em paralelo, então o teste corta acima disso', min: 1, max: 50 },
     ],
     extraNote: 'O tráfego vem de /proc/net/dev e a interface padrão de /proc/net/route — nenhum processo externo fica rodando. O teste mede ping ocioso, download, upload e o ping sob carga no speed.cloudflare.com, sem chave e sem instalar nada; as notas Navegar, Jogar, Assistir e Chamada vão de 0% a 100%. Cada teste concluído entra em ~/.local/share/modudock/speedtest-history.json (até 500 registros) e pode ser exportado em PDF ou TXT na pasta Documentos. Cancelar não grava nada.',
   },

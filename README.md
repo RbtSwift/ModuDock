@@ -97,12 +97,26 @@ popover tem duas abas:
   relatórios vão para `~/Documentos` (ou `~/Downloads`) como
   `ModuDock_Velocidade_AAAA-MM-DD.pdf/.txt`.
 
-O teste mede ping ocioso (mediana de 9 amostras, a primeira descartada), jitter,
-download em tempo real e upload, com sondas de RTT a cada 280 ms durante cada
-etapa para o ping **sob carga**, contra o `speed.cloudflare.com` (o mesmo
-servidor do `1.1.1.1`), sem chave e sem binário proprietário. Os metadados vêm
-do `/meta` do Cloudflare; quando ele recusa a consulta, o `/cdn-cgi/trace`
-entrega IP e datacenter e o `ipwho.is` completa provedor e cidade. As notas usam
+O teste mede ping ocioso, jitter, download e upload contra o
+`speed.cloudflare.com` (o mesmo servidor do `1.1.1.1`), sem chave e sem binário
+proprietário:
+
+- **Ping** — 11 amostras numa conexão keep-alive já aquecida (as duas primeiras,
+  que pagam TCP e TLS, são descartadas). O número é a mediana e o jitter é a
+  média das diferenças entre amostras seguidas. O alvo é o `/cdn-cgi/trace`,
+  porque o `/__down?bytes=0` gasta ~20 ms a mais de processamento.
+- **Vazão** — 5 conexões TCP independentes por 7 s em cada sentido, a partir de
+  blocos de 5 MB; os primeiros 1,5 s (TCP slow start) ficam fora da conta e o
+  resultado é a taxa de janelas deslizantes de 1 s no regime estável, com média
+  aparada nos extremos. O Cloudflare recusa bloco grande em paralelo (429); o
+  motor então corta para 1 MB e espera 400 ms, em vez de falhar.
+- **Ping sob carga** — sondas de RTT a cada 280 ms numa conexão separada e
+  aquecida, o que mede o bufferbloat da rede e não a fila do cliente HTTP.
+
+Os metadados vêm do `/meta` do Cloudflare; quando ele recusa a consulta, o
+`/cdn-cgi/trace` entrega IP e datacenter e o `ipwho.is` completa provedor e
+cidade. O cabeçalho mostra `Cabo · provedor` (ou `Wi-Fi · SSID`) e só usa o nome
+do perfil do NetworkManager quando o provedor ainda não chegou. As notas usam
 curvas contínuas (netQuality) e o histórico fica em
 `~/.local/share/modudock/speedtest-history.json`, até 500 testes.
 

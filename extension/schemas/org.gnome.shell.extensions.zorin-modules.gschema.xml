@@ -371,9 +371,9 @@
       <summary>Intervalo de amostragem do tráfego, em segundos</summary>
     </key>
     <key type="i" name="netmon-test-size">
-      <default>25</default>
-      <range min="5" max="100"/>
-      <summary>Tamanho do download do teste de velocidade, em MB (o upload usa até 10 MB)</summary>
+      <default>5</default>
+      <range min="1" max="50"/>
+      <summary>Tamanho do bloco de download do teste de velocidade, em MB (o Cloudflare limita a 5 MB em paralelo)</summary>
     </key>
 
     <!-- 13. Lançador de comandos -->

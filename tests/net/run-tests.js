@@ -15,12 +15,17 @@ import System from 'system'
 
 import { curve, qualityTone, scoreSpeed } from '../../modules/netQuality.js'
 import {
+  connectionTitle,
   jitterOf,
   median,
   parseIpWho,
   parseMeta,
   parseTrace,
+  rttStats,
+  shortProvider,
   SpeedTestEngine,
+  steadyMbps,
+  trimmedMean,
 } from '../../modules/netTestEngine.js'
 import { SpeedHistory, sanitizeEntry, suggestedFileName } from '../../modules/netHistory.js'
 import {
@@ -255,6 +260,81 @@ check('mediana e jitter', () => {
   close(jitterOf([10, 12, 9, 11]), 2.3, 0.01, 'jitter')
   equal(jitterOf([10]), 0, 'uma amostra')
 })
+
+/* ------------------------------------------------------------ calibração */
+
+console.log('Calibração do motor')
+
+check('ping ignora as amostras de aquecimento (TCP + TLS)', () => {
+  // As duas primeiras pagam o handshake e não podem contaminar a mediana.
+  const stats = rttStats([34, 22, 5, 4, 6, 5, 4], { warmups: 2 })
+  equal(stats.samples, 5, 'amostras válidas')
+  equal(stats.median, 5, 'mediana')
+  close(stats.jitter, 1.3, 0.01, 'jitter')
+  equal(rttStats([], { warmups: 2 }).samples, 0, 'lista vazia')
+  equal(rttStats([1, 2], { warmups: 4 }).samples, 0, 'só aquecimento')
+})
+
+check('média aparada larga os extremos', () => {
+  const values = [1, 100, 100, 100, 100, 100, 100, 100, 100, 100, 100, 500]
+  const mean = trimmedMean(values)
+  equal(mean, 100, 'sem os extremos')
+  equal(trimmedMean([]), 0, 'vazia')
+  equal(trimmedMean([10, 20]), 15, 'lista curta')
+})
+
+check('vazão ignora o slow start e calcula o regime estável', () => {
+  // 1,5 s a 10 Mbps de arranque e depois 800 Mbps constantes (100 MB/s).
+  const samples = []
+  let bytes = 0
+  for (let index = 0; index <= 45; index++) {
+    samples.push({ at: index * 200, bytes })
+    bytes += index * 200 < 1500 ? 2.5e5 : 20e6
+  }
+
+  const mbps = steadyMbps(samples, { warmupMs: 1500, windowMs: 1000 })
+  close(mbps, 800, 25, 'regime estável')
+  assert(mbps > 700, `não pode herdar o arranque: ${mbps}`)
+
+  const naive = (samples[samples.length - 1].bytes * 8) / (samples[samples.length - 1].at / 1000) / 1e6
+  assert(naive < mbps, `média simples (${naive}) deve ficar abaixo do regime estável`)
+})
+
+check('vazão sem dado suficiente devolve 0', () => {
+  equal(steadyMbps([]), 0, 'vazia')
+  equal(steadyMbps([{ at: 0, bytes: 0 }]), 0, 'um ponto')
+  equal(steadyMbps([{ at: 0, bytes: 0 }, { at: 300, bytes: 0 }]), 0, 'sem bytes')
+})
+
+check('nome curto do provedor', () => {
+  equal(shortProvider('N-MULTIMIDIA TELECOMUNICACOES LTDA - ME'), 'N-Multimidia', 'razão social')
+  equal(shortProvider('Claro NXT Telecomunicacoes Ltda'), 'Claro NXT', 'caixa mista')
+  equal(shortProvider('Vivo S.A.'), 'Vivo', 'sociedade anônima')
+  equal(shortProvider(''), '', 'vazio')
+})
+
+check('título do cabeçalho: Cabo + provedor, Wi-Fi + SSID', () => {
+  equal(
+    connectionTitle(
+      { type: 'Cabo', networkName: 'Conexão cabeada 1' },
+      { isp: 'N-MULTIMIDIA TELECOMUNICACOES LTDA - ME' },
+    ),
+    'Cabo · N-Multimidia',
+    'cabo'
+  )
+  equal(
+    connectionTitle({ type: 'Wi-Fi', networkName: 'Casa 5G' }, { isp: 'Vivo Fibra' }),
+    'Wi-Fi · Casa 5G',
+    'wi-fi'
+  )
+  equal(
+    connectionTitle({ type: 'Cabo', networkName: 'Conexão cabeada 1' }, null),
+    'Cabo · Conexão cabeada 1',
+    'sem /meta usa o perfil'
+  )
+  equal(connectionTitle({}, null), 'Cabo', 'sem nome')
+})
+
 
 /* ------------------------------------------------------------- histórico */
 
