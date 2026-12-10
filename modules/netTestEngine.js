@@ -1150,28 +1150,30 @@ export class SpeedTestEngine {
 
       attempts = 0
 
-      while (true) {
-        if (this._isCancelled()) {
-          closeStream(stream)
-          throw new CancelledError()
-        }
-        if (GLib.get_monotonic_time() >= deadline) {
-          closeStream(stream)
-          return
-        }
+      try {
+        while (true) {
+          if (this._isCancelled()) throw new CancelledError()
+          if (GLib.get_monotonic_time() >= deadline) return
 
-        let chunk
-        try {
-          chunk = await this._readChunk(stream)
-        } catch (error) {
-          closeStream(stream)
-          attempts = await this._retryOrThrow(attempts, error)
-          break
-        }
+          let chunk
+          try {
+            chunk = await this._readChunk(stream)
+          } catch (error) {
+            attempts = await this._retryOrThrow(attempts, error)
+            break
+          }
 
-        const size = chunk?.get_size?.() ?? 0
-        if (size === 0) break
-        counter.bytes += size
+          const size = chunk?.get_size?.() ?? 0
+          if (size === 0) break
+          counter.bytes += size
+        }
+      } finally {
+        // Fecha o corpo em TODA saída da resposta (fim, prazo, erro ou
+        // cancelamento). Este close é o que libera a conexão no libsoup: sem
+        // ele a sessão guarda o socket presa e, depois de alguns blocos, toda
+        // requisição nova fica pendurada sem receber byte — o download parava
+        // em ~100 MB e a UI mostrava só o pico do começo (~390 Mbps).
+        closeStream(stream)
       }
     }
   }

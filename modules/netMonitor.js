@@ -41,7 +41,6 @@ const MENU_WIDTH = 420
 const RING_SIZE = 118
 const META_TTL_SECONDS = 600
 const CONNECTION_TTL_SECONDS = 30
-const CARD_BAR_WIDTH = 56
 
 /* Acentos nos dois temas: o ciano claro some no branco e o roxo escuro some
  * no preto, então cada tema tem o próprio tom (o valor escuro é o pedido no
@@ -692,16 +691,23 @@ export class NetMonitorModule extends BaseModule {
     const pct = new St.Label({ text: '—' })
     pct.add_style_class_name('pad2ps-net-card-pct')
 
+    // A trilha ocupa a largura do cartão (o box estica no eixo cruzado), então
+    // o preenchimento vem da largura ALOCADA. Com uma constante em px o verde
+    // parava em ~75%: o cartão é mais largo que a constante, a trilha cinza
+    // esticava até a borda e o preenchimento não.
     const track = new St.Widget({
       style_class: 'pad2ps-net-bar',
-      width: CARD_BAR_WIDTH,
       height: 4,
+      x_expand: true,
+      x_align: Clutter.ActorAlign.FILL,
       y_align: Clutter.ActorAlign.CENTER,
     })
     const fill = new St.Widget({
       style_class: 'pad2ps-net-bar-fill',
       height: 4,
       width: 0,
+      x_align: Clutter.ActorAlign.START,
+      y_align: Clutter.ActorAlign.FILL,
     })
     track.add_child(fill)
 
@@ -710,7 +716,12 @@ export class NetMonitorModule extends BaseModule {
     box.add_child(track)
     box.tooltip_text = hint
 
-    return { box, pct, fill, track, label }
+    const card = { box, pct, fill, track, label, value: 0 }
+    // A largura só existe depois do layout (e muda com o fator de escala):
+    // reaplica o preenchimento sempre que ela mudar.
+    track.connect('notify::width', () => this._applyCardFill(card))
+
+    return card
   }
 
   /* --------------------------------------------------- detalhes técnicos */
@@ -2163,20 +2174,37 @@ export class NetMonitorModule extends BaseModule {
       if (!entry || !scored) {
         card.pct.text = '—'
         card.pct.set_style('color: inherit;')
-        card.fill.width = 0
+        card.value = 0
+        this._applyCardFill(card)
         continue
       }
 
-      const value = Number(scored.scores?.[key]) || 0
+      const value = Math.max(0, Math.min(100, Number(scored.scores?.[key]) || 0))
       card.pct.text = `${value}%`
       card.pct.set_style(`color: ${toneColor(value)};`)
-      card.fill.width = Math.round((CARD_BAR_WIDTH * value) / 100)
+      card.value = value
+      this._applyCardFill(card)
       card.fill.set_style(`background-color: ${toneColor(value)};`)
       card.box.tooltip_text = `${scored.reasons?.[key] ?? ''}`
     }
 
     this._syncStartLabel()
     this._ring?.queue_repaint()
+  }
+
+  /**
+   * Preenchimento da barra em relação à trilha real: 100% = trilha inteira,
+   * 50% = metade, 0% = nada. Usa a largura alocada da trilha (px lógicos),
+   * então o fator de escala do monitor não muda a proporção.
+   */
+  _applyCardFill(card) {
+    const width = Math.max(0, Math.round(card.track.get_width?.() ?? 0))
+    const value = Math.max(0, Math.min(100, Number(card.value) || 0))
+    if (!width || value <= 0) {
+      card.fill.width = 0
+      return
+    }
+    card.fill.width = Math.max(1, Math.round((width * value) / 100))
   }
 
   _renderNotice() {
