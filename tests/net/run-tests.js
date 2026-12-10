@@ -9,6 +9,7 @@
  * para o `make check` nunca depender de internet.
  */
 
+import cairo from 'cairo'
 import GLib from 'gi://GLib'
 import Gio from 'gi://Gio'
 import System from 'system'
@@ -45,6 +46,8 @@ import {
 import { SpeedHistory, sanitizeEntry, suggestedFileName } from '../../modules/netHistory.js'
 import {
   buildTextReport,
+  columnLayout,
+  dataCell,
   dataSize,
   longDate,
   reportPath,
@@ -668,6 +671,33 @@ check('consumo de dados no TXT e no PDF', () => {
   writePdfReport(path, withData, { generatedAt: new Date() })
   const [, contents] = GLib.file_get_contents(path)
   equal(new TextDecoder().decode(contents.slice(0, 5)), '%PDF-', 'PDF válido')
+})
+
+check('célula MB do PDF traz só o número (sem " MB")', () => {
+  equal(dataCell(0), '—', 'sem contador')
+  equal(dataCell(undefined), '—', 'registro antigo')
+  equal(dataCell(814 * 1048576), '814', 'MB inteiro')
+  equal(dataCell(50.4 * 1048576), '50', 'arredonda para inteiro')
+  equal(dataCell(999 * 1048576), '999', 'ainda em MB')
+  equal(dataCell(1024 * 1048576), '1,0 GB', 'passa de 1000 MB')
+  equal(dataCell(2.5 * 1024 * 1048576), '2,5 GB', 'GB')
+})
+
+check('colunas do PDF cabem o cabeçalho inteiro, sem reticências', () => {
+  const surface = new cairo.ImageSurface(cairo.Format.ARGB32, 8, 8)
+  const cr = new cairo.Context(surface)
+  const rich = [
+    entry(1, { downloadBytes: 812 * 1048576, uploadBytes: 448 * 1048576, downloadMbps: 808.8 }),
+    entry(2, { downloadBytes: 2.5 * 1024 * 1048576, uploadBytes: 1024 * 1048576 }),
+  ]
+  const layout = columnLayout(cr, rich)
+  const total = layout.widths.reduce((sum, width) => sum + width, 0)
+  equal(layout.widths.length, 12, 'doze colunas')
+  assert(total <= 503.29, `soma das colunas ${total.toFixed(2)} <= 503,28`)
+  assert(total > 500, `soma das colunas ${total.toFixed(2)} usa a largura útil`)
+  layout.widths.forEach((width, index) => {
+    assert(width >= layout.minimums[index], `coluna ${index} cabe o cabeçalho`)
+  })
 })
 
 /* ---------------------------------------------------------- rede ao vivo */

@@ -28,20 +28,33 @@ const CYAN = '#008f87'
 const PURPLE = '#7c3aed'
 const AMBER = '#b45309'
 
+/*
+ * A tabela não tem larguras fixas: cada coluna recebe o que precisa para o
+ * cabeçalho inteiro (medido com Pango) mais as células, e a sobra é dividida
+ * entre todas. Assim nenhum título sai com reticências, nem na página 1 nem
+ * nos cabeçalhos repetidos.
+ */
 const COLUMNS = [
-  { title: 'Data/Hora', width: 80, align: 'left' },
-  { title: 'Conexão', width: 44, align: 'left' },
-  { title: 'Download', width: 52, align: 'right' },
-  { title: 'Upload', width: 48, align: 'right' },
-  { title: 'Ping', width: 30, align: 'right' },
-  { title: 'Jitter', width: 34, align: 'right' },
-  { title: 'MB ↓', width: 34, align: 'right' },
-  { title: 'MB ↑', width: 34, align: 'right' },
-  { title: 'Nav.', width: 30, align: 'right' },
-  { title: 'Jogar', width: 32, align: 'right' },
-  { title: 'Assistir', width: 38, align: 'right' },
-  { title: 'Chamada', width: 44, align: 'right' },
+  { title: 'Data/Hora', align: 'left' },
+  { title: 'Conexão', align: 'left' },
+  { title: 'Download', align: 'right' },
+  { title: 'Upload', align: 'right' },
+  { title: 'Ping', align: 'right' },
+  { title: 'Jitter', align: 'right' },
+  { title: 'MB', arrow: 'down', align: 'right' },
+  { title: 'MB', arrow: 'up', align: 'right' },
+  { title: 'Nav.', align: 'right' },
+  { title: 'Jogar', align: 'right' },
+  { title: 'Assistir', align: 'right' },
+  { title: 'Chamada', align: 'right' },
 ]
+
+const HEADER_FONT = 'Sans Bold 7'
+const HEADER_FONT_TIGHT = 'Sans Bold 6.5'
+const CELL_FONT = 'Sans 7.2'
+const COLUMN_PADDING = 8
+const ARROW_ADVANCE = 6
+const ARROW_GAP = 3
 
 const ROWS_PER_PAGE_FIRST = 15
 const ROWS_PER_PAGE = 22
@@ -72,6 +85,24 @@ export function dataSize(input) {
     index++
   }
   return `${value(size, size < 10 ? 1 : 0)} ${units[index]}`
+}
+
+/**
+ * Consumo para as células MB ↓ / MB ↑ do PDF.
+ *
+ * O cabeçalho já diz MB, então a célula traz só o número: "814" em vez de
+ * "814 MB", que era o que estourava a coluna. Acima de 1000 MB vira "1,0 GB"
+ * para caber com o mesmo tamanho de antes; sem contador, "—".
+ */
+export function dataCell(input) {
+  const total = Math.max(0, Number(input) || 0)
+  if (total <= 0) return '—'
+
+  const megabytes = total / (1024 * 1024)
+  if (megabytes < 999.5) return String(Math.round(megabytes))
+
+  const gigabytes = megabytes / 1024
+  return `${value(gigabytes, gigabytes < 10 ? 1 : 0)} GB`
 }
 
 function percent(input) {
@@ -312,6 +343,49 @@ function text(cr, content, x, y, options = {}) {
   return logical
 }
 
+/** Largura e altura que um texto ocupa com uma fonte, sem desenhar nada. */
+function measureText(cr, content, font) {
+  const layout = PangoCairo.create_layout(cr)
+  layout.set_font_description(Pango.FontDescription.from_string(font))
+  layout.set_text(String(content), -1)
+  const [, logical] = layout.get_pixel_extents()
+  return logical
+}
+
+/**
+ * Seta ↓/↑ desenhada com Cairo (haste + ponta cheia), não com o glifo da fonte.
+ *
+ * O glifo de "↓" da fonte Sans tem haste fina: em zoom baixo no PDF ele some e
+ * o cabeçalho parece só "MB". Desenhada, a seta aparece em qualquer tamanho e
+ * não depende da fonte do sistema.
+ * @returns {number} largura ocupada
+ */
+function arrowIcon(cr, direction, x, centerY, size, fill) {
+  const width = size * 0.78
+  const half = size / 2
+  const head = size * 0.46
+  const centerX = x + width / 2
+  const sign = direction === 'up' ? -1 : 1
+  const tip = centerY + half * sign
+  const tail = centerY - half * sign
+  const base = tip - head * sign
+
+  setInk(cr, fill)
+  cr.setLineWidth(Math.max(0.9, size * 0.13))
+  cr.setLineCap(cairo.LineCap.ROUND)
+  cr.moveTo(centerX, tail)
+  cr.lineTo(centerX, base)
+  cr.stroke()
+
+  cr.newPath()
+  cr.moveTo(centerX, tip)
+  cr.lineTo(centerX - width / 2, base)
+  cr.lineTo(centerX + width / 2, base)
+  cr.closePath()
+  cr.fill()
+  return width
+}
+
 function roundedRect(cr, x, y, width, height, radius) {
   const r = Math.min(radius, width / 2, height / 2)
   cr.newSubPath()
@@ -355,6 +429,26 @@ function summaryCard(cr, x, y, width, title, stat, unit, accent) {
   )
 }
 
+/** "Dados usados: ↓ 25 GB · ↑ 14 GB" com as setas desenhadas. */
+function drawDataLine(cr, x, y, summary) {
+  const font = 'Sans 8.5'
+  const height = measureText(cr, 'Ag', font).height
+  const centerY = y + height / 2
+
+  const run = (content, cursor) => {
+    text(cr, content, cursor, y, { font, fill: MUTED })
+    return cursor + measureText(cr, content, font).width
+  }
+
+  let cursor = run('Dados usados:', x)
+  cursor += 7
+  cursor += arrowIcon(cr, 'down', cursor, centerY, 8, MUTED) + 5
+  cursor = run(dataSize(summary.data.download), cursor)
+  cursor = run('   ·   ', cursor)
+  cursor += arrowIcon(cr, 'up', cursor, centerY, 8, MUTED) + 5
+  run(dataSize(summary.data.upload), cursor)
+}
+
 /** Cabeçalho, resumo e gráfico da primeira página. */
 function drawFirstPage(cr, list, summary, context, generatedAt) {
   let y = MARGIN
@@ -385,13 +479,7 @@ function drawFirstPage(cr, list, summary, context, generatedAt) {
     fill: MUTED,
   })
   y += 13
-  text(
-    cr,
-    `Dados usados: ↓ ${dataSize(summary.data.download)}   ·   ↑ ${dataSize(summary.data.upload)}`,
-    MARGIN,
-    y,
-    { font: 'Sans 8.5', fill: MUTED },
-  )
+  drawDataLine(cr, MARGIN, y, summary)
 
   y += 26
   cr.setSourceRGB(0, 0, 0)
@@ -506,8 +594,69 @@ function drawChart(cr, list, top) {
   return y + height + 22
 }
 
+/** Células de uma linha, na ordem de COLUMNS. */
+function cellsOf(entry) {
+  return [
+    longDate(entry.timestamp),
+    entry.connectionType === 'Wi-Fi' ? 'Wi-Fi' : 'Cabo',
+    value(entry.downloadMbps),
+    value(entry.uploadMbps),
+    value(entry.pingIdleMs, 0),
+    value(entry.jitterMs),
+    dataCell(entry.downloadBytes),
+    dataCell(entry.uploadBytes),
+    percent(entry.scores?.browse),
+    percent(entry.scores?.gaming),
+    percent(entry.scores?.streaming),
+    percent(entry.scores?.videoCall),
+  ]
+}
+
+/** Largura natural das colunas para um preenchimento e uma fonte de cabeçalho. */
+function naturalWidths(cr, rows, font, padding) {
+  return COLUMNS.map((column, index) => {
+    const head =
+      measureText(cr, column.title, font).width +
+      (column.arrow ? ARROW_GAP + ARROW_ADVANCE : 0)
+    const cell = rows.reduce(
+      (max, cells) => Math.max(max, measureText(cr, cells[index], CELL_FONT).width),
+      0,
+    )
+    return Math.max(head, cell) + padding
+  })
+}
+
+/**
+ * Larguras da tabela medidas com Pango: cabeçalho inteiro + maior célula.
+ * A sobra de CONTENT_WIDTH é dividida igualmente entre as colunas.
+ * @returns {{widths: number[], minimums: number[], headerFont: string}}
+ */
+export function columnLayout(cr, entries = []) {
+  const rows = (entries ?? []).map(cellsOf)
+  let headerFont = HEADER_FONT
+  let widths = naturalWidths(cr, rows, headerFont, COLUMN_PADDING)
+
+  if (widths.reduce((sum, width) => sum + width, 0) > CONTENT_WIDTH) {
+    headerFont = HEADER_FONT_TIGHT
+    widths = naturalWidths(cr, rows, headerFont, 4)
+  }
+
+  const minimums = naturalWidths(cr, rows, headerFont, 2)
+  const total = widths.reduce((sum, width) => sum + width, 0)
+  if (total <= CONTENT_WIDTH) {
+    const extra = (CONTENT_WIDTH - total) / COLUMNS.length
+    widths = widths.map((width) => width + extra)
+  } else {
+    // Só chega aqui com textos fora do comum: encolhe sem passar do mínimo.
+    const scale = CONTENT_WIDTH / total
+    widths = widths.map((width, index) => Math.max(minimums[index], width * scale))
+  }
+
+  return { widths, minimums, headerFont }
+}
+
 /** Cabeçalho da tabela, repetido em cada página. */
-function drawTableHeader(cr, top) {
+function drawTableHeader(cr, top, layout) {
   let x = MARGIN
   const height = 18
 
@@ -515,23 +664,31 @@ function drawTableHeader(cr, top) {
   cr.rectangle(MARGIN, top, CONTENT_WIDTH, height)
   cr.fill()
 
-  for (const column of COLUMNS) {
-    // Alinhado à direita, o Pango usa a largura do layout: a origem é o x da
-    // coluna (não o fim), senão o texto anda uma coluna inteira para a direita.
-    text(cr, column.title, x, top + 5, {
-      font: 'Sans Bold 7',
-      fill: MUTED,
-      align: column.align,
-      width: column.width - 3,
-      ellipsize: true,
-    })
-    x += column.width
-  }
+  COLUMNS.forEach((column, index) => {
+    const width = layout.widths[index]
+    const logical = measureText(cr, column.title, layout.headerFont)
+    const total = logical.width + (column.arrow ? ARROW_GAP + ARROW_ADVANCE : 0)
+    const startX = column.align === 'right' ? x + width - 3 - total : x + 3
+
+    // Sem largura aqui: o alinhamento já veio do startX, e um layout com
+    // largura empurraria o título por cima da seta.
+    text(cr, column.title, startX, top + 5, { font: layout.headerFont, fill: MUTED })
+    if (column.arrow)
+      arrowIcon(
+        cr,
+        column.arrow,
+        startX + logical.width + ARROW_GAP,
+        top + 5 + logical.height / 2,
+        ARROW_ADVANCE,
+        MUTED,
+      )
+    x += width
+  })
 
   return top + height
 }
 
-function drawRow(cr, entry, top, index) {
+function drawRow(cr, entry, top, index, layout) {
   const height = 17
   if (index % 2 === 1) {
     cr.setSourceRGBA(0.975, 0.98, 0.985, 1)
@@ -539,32 +696,20 @@ function drawRow(cr, entry, top, index) {
     cr.fill()
   }
 
-  const cells = [
-    longDate(entry.timestamp),
-    entry.connectionType === 'Wi-Fi' ? 'Wi-Fi' : 'Cabo',
-    value(entry.downloadMbps),
-    value(entry.uploadMbps),
-    value(entry.pingIdleMs, 0),
-    value(entry.jitterMs),
-    dataSize(entry.downloadBytes),
-    dataSize(entry.uploadBytes),
-    percent(entry.scores?.browse),
-    percent(entry.scores?.gaming),
-    percent(entry.scores?.streaming),
-    percent(entry.scores?.videoCall),
-  ]
+  const cells = cellsOf(entry)
 
   let x = MARGIN
   cells.forEach((cell, columnIndex) => {
     const column = COLUMNS[columnIndex]
+    const width = layout.widths[columnIndex]
     text(cr, cell, x, top + 4, {
-      font: 'Sans 7.2',
+      font: CELL_FONT,
       fill: INK,
       align: column.align,
-      width: column.width - 3,
+      width: width - 3,
       ellipsize: true,
     })
-    x += column.width
+    x += width
   })
 
   return top + height
@@ -616,7 +761,8 @@ export function writePdfReport(path, entries = [], { generatedAt = new Date() } 
     text(cr, 'Todos os testes', MARGIN, y, { font: 'Sans Bold 10', fill: INK })
     y += 18
 
-    y = drawTableHeader(cr, y)
+    const layout = columnLayout(cr, list)
+    y = drawTableHeader(cr, y, layout)
 
     let page = 1
     let rowsOnPage = 0
@@ -635,10 +781,10 @@ export function writePdfReport(path, entries = [], { generatedAt = new Date() } 
           fill: MUTED,
         })
         y += 16
-        y = drawTableHeader(cr, y)
+        y = drawTableHeader(cr, y, layout)
       }
 
-      y = drawRow(cr, entry, y, index)
+      y = drawRow(cr, entry, y, index, layout)
       rowsOnPage++
     })
 
