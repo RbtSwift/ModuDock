@@ -38,6 +38,18 @@ function bounded(value) {
   return Math.max(0, Math.round(parsed * 10) / 10)
 }
 
+/**
+ * Contador de bytes de uma entrada.
+ *
+ * Registros antigos não têm o campo: viram 0 (desconhecido) em vez de NaN,
+ * e o histórico continua legível sem migração.
+ */
+function bytes(value) {
+  const parsed = Number(value)
+  if (!Number.isFinite(parsed) || parsed <= 0) return 0
+  return Math.round(parsed)
+}
+
 function score(value) {
   const parsed = Number(value)
   if (!Number.isFinite(parsed)) return 0
@@ -69,6 +81,8 @@ export function sanitizeEntry(raw) {
     pingDownloadMs: bounded(raw.pingDownloadMs),
     pingUploadMs: bounded(raw.pingUploadMs),
     jitterMs: bounded(raw.jitterMs),
+    downloadBytes: bytes(raw.downloadBytes),
+    uploadBytes: bytes(raw.uploadBytes),
     scores: {
       browse: score(scores.browse),
       gaming: score(scores.gaming),

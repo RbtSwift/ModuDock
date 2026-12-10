@@ -29,16 +29,18 @@ const PURPLE = '#7c3aed'
 const AMBER = '#b45309'
 
 const COLUMNS = [
-  { title: 'Data/Hora', width: 86, align: 'left' },
-  { title: 'Conexão', width: 52, align: 'left' },
-  { title: 'Download', width: 58, align: 'right' },
-  { title: 'Upload', width: 54, align: 'right' },
-  { title: 'Ping', width: 36, align: 'right' },
-  { title: 'Jitter', width: 40, align: 'right' },
-  { title: 'Nav.', width: 32, align: 'right' },
-  { title: 'Jogar', width: 36, align: 'right' },
-  { title: 'Assistir', width: 42, align: 'right' },
-  { title: 'Chamada', width: 48, align: 'right' },
+  { title: 'Data/Hora', width: 80, align: 'left' },
+  { title: 'Conexão', width: 44, align: 'left' },
+  { title: 'Download', width: 52, align: 'right' },
+  { title: 'Upload', width: 48, align: 'right' },
+  { title: 'Ping', width: 30, align: 'right' },
+  { title: 'Jitter', width: 34, align: 'right' },
+  { title: 'MB ↓', width: 34, align: 'right' },
+  { title: 'MB ↑', width: 34, align: 'right' },
+  { title: 'Nav.', width: 30, align: 'right' },
+  { title: 'Jogar', width: 32, align: 'right' },
+  { title: 'Assistir', width: 38, align: 'right' },
+  { title: 'Chamada', width: 44, align: 'right' },
 ]
 
 const ROWS_PER_PAGE_FIRST = 15
@@ -50,6 +52,26 @@ function value(input, digits = 1) {
   const parsed = Number(input)
   if (!Number.isFinite(parsed)) return '—'
   return parsed.toFixed(digits).replace('.', ',')
+}
+
+/**
+ * Consumo de dados em MB/GB/TB.
+ *
+ * O motor conta bytes; o relatório mostra a unidade que o número pede. Entrada
+ * sem contador (histórico anterior a esse campo) vira "—", não "0 MB".
+ */
+export function dataSize(input) {
+  const total = Math.max(0, Number(input) || 0)
+  if (total <= 0) return '—'
+
+  const units = ['MB', 'GB', 'TB']
+  let size = total / (1024 * 1024)
+  let index = 0
+  while (size >= 1024 && index < units.length - 1) {
+    size /= 1024
+    index++
+  }
+  return `${value(size, size < 10 ? 1 : 0)} ${units[index]}`
 }
 
 function percent(input) {
@@ -107,11 +129,15 @@ export function summarize(entries = []) {
     }
   }
 
+  const totalBytes = (key) =>
+    list.reduce((sum, entry) => sum + Math.max(0, Number(entry[key]) || 0), 0)
+
   return {
     count: list.length,
     download: stats('downloadMbps'),
     upload: stats('uploadMbps'),
     ping: stats('pingIdleMs', { ignoreZero: true }),
+    data: { download: totalBytes('downloadBytes'), upload: totalBytes('uploadBytes') },
     first: list[0],
     last: list[list.length - 1],
   }
@@ -155,7 +181,7 @@ export function buildTextReport(entries = [], { generatedAt = new Date() } = {})
       : 'Nenhum teste salvo'
 
   const lines = []
-  const rule = '='.repeat(96)
+  const rule = '='.repeat(108)
 
   lines.push(rule)
   lines.push('RELATÓRIO DE VELOCIDADE DE INTERNET — MODUDOCK')
@@ -186,6 +212,9 @@ export function buildTextReport(entries = [], { generatedAt = new Date() } = {})
         `${value(stat.max).padStart(9)} ${value(stat.min).padStart(10)}`,
     )
   }
+  lines.push(
+    `Dados:     ↓ ${dataSize(summary.data.download)} · ↑ ${dataSize(summary.data.upload)}`,
+  )
   lines.push('')
 
   lines.push('TESTES (do mais antigo para o mais recente)')
@@ -196,6 +225,8 @@ export function buildTextReport(entries = [], { generatedAt = new Date() } = {})
     'Up'.padStart(8) +
     'Ping'.padStart(7) +
     'Jitter'.padStart(8) +
+    'MB ↓'.padStart(9) +
+    'MB ↑'.padStart(9) +
     'Nav.'.padStart(6) +
     'Jogar'.padStart(7) +
     'Assist.'.padStart(9) +
@@ -212,6 +243,8 @@ export function buildTextReport(entries = [], { generatedAt = new Date() } = {})
         value(entry.uploadMbps).padStart(8) +
         value(entry.pingIdleMs, 0).padStart(7) +
         value(entry.jitterMs).padStart(8) +
+        dataSize(entry.downloadBytes).padStart(9) +
+        dataSize(entry.uploadBytes).padStart(9) +
         percent(entry.scores?.browse).padStart(6) +
         percent(entry.scores?.gaming).padStart(7) +
         percent(entry.scores?.streaming).padStart(9) +
@@ -351,6 +384,14 @@ function drawFirstPage(cr, list, summary, context, generatedAt) {
     font: 'Sans 8.5',
     fill: MUTED,
   })
+  y += 13
+  text(
+    cr,
+    `Dados usados: ↓ ${dataSize(summary.data.download)}   ·   ↑ ${dataSize(summary.data.upload)}`,
+    MARGIN,
+    y,
+    { font: 'Sans 8.5', fill: MUTED },
+  )
 
   y += 26
   cr.setSourceRGB(0, 0, 0)
@@ -505,6 +546,8 @@ function drawRow(cr, entry, top, index) {
     value(entry.uploadMbps),
     value(entry.pingIdleMs, 0),
     value(entry.jitterMs),
+    dataSize(entry.downloadBytes),
+    dataSize(entry.uploadBytes),
     percent(entry.scores?.browse),
     percent(entry.scores?.gaming),
     percent(entry.scores?.streaming),

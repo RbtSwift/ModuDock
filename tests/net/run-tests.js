@@ -15,21 +15,37 @@ import System from 'system'
 
 import { curve, qualityTone, scoreSpeed } from '../../modules/netQuality.js'
 import {
+  cloudflareServer,
   connectionTitle,
   jitterOf,
+  MAX_STREAMS,
   median,
   parseIpWho,
   parseMeta,
+  parseServerUrl,
   parseTrace,
+  PING_TIMEOUT_MS,
   rttStats,
+  serverFromSettings,
   shortProvider,
   SpeedTestEngine,
   steadyMbps,
+  TimeoutError,
   trimmedMean,
+  withTimeout,
 } from '../../modules/netTestEngine.js'
+import {
+  GAUGE_MAX,
+  gaugeFraction,
+  gaugeTopLabel,
+  GAUGE_SCALE,
+  easeOutQuint,
+  valueFontSize,
+} from '../../modules/netGauge.js'
 import { SpeedHistory, sanitizeEntry, suggestedFileName } from '../../modules/netHistory.js'
 import {
   buildTextReport,
+  dataSize,
   longDate,
   reportPath,
   summarize,
@@ -43,6 +59,17 @@ const failures = []
 function check(name, task) {
   try {
     task()
+    passed++
+    console.log(`  ok  ${name}`)
+  } catch (error) {
+    failures.push(`${name}: ${error?.message ?? error}`)
+    console.log(`  FALHOU  ${name} — ${error?.message ?? error}`)
+  }
+}
+
+async function checkAsync(name, task) {
+  try {
+    await task()
     passed++
     console.log(`  ok  ${name}`)
   } catch (error) {
@@ -257,8 +284,14 @@ check('mediana e jitter', () => {
   equal(median([5, 1, 3]), 3, 'mediana ímpar')
   equal(median([4, 1, 3, 2]), 2.5, 'mediana par')
   equal(median([]), 0, 'lista vazia')
-  close(jitterOf([10, 12, 9, 11]), 2.3, 0.01, 'jitter')
+  // Deltas 2, 3, 2 → metade mais baixa (2 e 2) → 2,0.
+  close(jitterOf([10, 12, 9, 11]), 2, 0.01, 'jitter')
   equal(jitterOf([10]), 0, 'uma amostra')
+  // Deltas 1, 2, 1, 1 → metade mais baixa (1 e 1) → 1,0.
+  close(jitterOf([5, 6, 4, 5, 4]), 1, 0.01, 'jitter estável')
+  // Um pico isolado de 300 ms cai fora da metade mais baixa: o jitter fica em
+  // 1,0 ms, e não nos ~50 ms que a média de todos os deltas daria.
+  close(jitterOf([10, 11, 12, 11, 10, 311, 310]), 1, 0.01, 'pico isolado')
 })
 
 /* ------------------------------------------------------------ calibração */
@@ -270,7 +303,7 @@ check('ping ignora as amostras de aquecimento (TCP + TLS)', () => {
   const stats = rttStats([34, 22, 5, 4, 6, 5, 4], { warmups: 2 })
   equal(stats.samples, 5, 'amostras válidas')
   equal(stats.median, 5, 'mediana')
-  close(stats.jitter, 1.3, 0.01, 'jitter')
+  close(stats.jitter, 1, 0.01, 'jitter')
   equal(rttStats([], { warmups: 2 }).samples, 0, 'lista vazia')
   equal(rttStats([1, 2], { warmups: 4 }).samples, 0, 'só aquecimento')
 })
@@ -378,6 +411,28 @@ check('grava, lê na ordem do mais novo e mantém os campos', () => {
   assert(GLib.file_test(historyPath, GLib.FileTest.EXISTS), 'arquivo criado')
 })
 
+check('histórico antigo sem bytes continua válido', () => {
+  const old = sanitizeEntry({
+    id: 'antigo',
+    timestamp: '2026-01-02T03:04:05-03:00',
+    downloadMbps: 10,
+  })
+  equal(old.downloadBytes, 0, 'download desconhecido')
+  equal(old.uploadBytes, 0, 'upload desconhecido')
+  equal(old.downloadMbps, 10, 'velocidade intacta')
+  equal(sanitizeEntry({ id: 'x', timestamp: 'y', downloadBytes: -4 }).downloadBytes, 0, 'negativo')
+})
+
+check('bytes do teste persistem no JSON', () => {
+  const path = GLib.build_filenamev([workDir, 'speedtest-bytes.json'])
+  const store = new SpeedHistory(path)
+  store.addSync(entry(21, { downloadBytes: 812 * 1048576, uploadBytes: 448 * 1048576 }))
+
+  const [saved] = store.readSync()
+  equal(saved.downloadBytes, 812 * 1048576, 'download')
+  equal(saved.uploadBytes, 448 * 1048576, 'upload')
+})
+
 check('exclui um teste e limpa tudo', () => {
   const rest = history.removeSync('teste-12')
   equal(rest.length, 2, 'após excluir')
@@ -406,6 +461,112 @@ check('limite de 500 registros', () => {
 check('nome sugerido do arquivo', () => {
   const name = suggestedFileName('pdf', new Date(2026, 11, 10))
   equal(name, 'ModuDock_Velocidade_2026-12-10.pdf', 'nome')
+})
+
+/* --------------------------------------------------- velocímetro e escala */
+
+console.log('Velocímetro não linear')
+
+check('escala não linear cobre 0 a 1000 sem pular', () => {
+  equal(gaugeFraction(0), 0, 'zero')
+  equal(gaugeFraction(-5), 0, 'negativo')
+  equal(gaugeFraction(NaN), 0, 'NaN')
+  equal(gaugeFraction(1000), 1, 'teto')
+  equal(gaugeFraction(2500), 1, 'acima do teto')
+
+  const anchors = Object.fromEntries(GAUGE_SCALE.map((tick) => [tick.value, tick.fraction]))
+  close(gaugeFraction(1), anchors[1], 0.0001, 'âncora 1 Mbps')
+  close(gaugeFraction(100), anchors[100], 0.0001, 'âncora 100 Mbps')
+  close(gaugeFraction(500), anchors[500], 0.0001, 'âncora 500 Mbps')
+
+  // 3 Mbps precisa mexer o ponteiro bem antes da âncora de 10.
+  assert(gaugeFraction(3) > anchors[1], '3 Mbps anda')
+  assert(gaugeFraction(3) < anchors[10], '3 Mbps antes de 10')
+  assert(gaugeFraction(300) > anchors[100], '300 acima de 100')
+
+  // Monotônica: nenhum valor maior pode aparecer antes de um menor.
+  let previous = -1
+  for (const value of [0, 0.5, 1, 2, 5, 10, 25, 50, 100, 250, 500, 750, 1000, 5000]) {
+    const fraction = gaugeFraction(value)
+    assert(fraction >= previous, `fração de ${value} andou para trás`)
+    previous = fraction
+  }
+  equal(GAUGE_MAX, 1000, 'teto da escala')
+})
+
+check('selo acima da escala e fonte adaptativa', () => {
+  equal(gaugeTopLabel(0), '', 'sem selo no zero')
+  equal(gaugeTopLabel(999.9), '', 'sem selo perto do teto')
+  equal(gaugeTopLabel(1000), '1000+', 'teto')
+  equal(gaugeTopLabel(1800), '1000+', 'faixa de 1000')
+  equal(gaugeTopLabel(2000), '2000+', 'faixa de 2000')
+  equal(gaugeTopLabel(2500), '2000+', 'LAN 2,5G')
+  equal(gaugeTopLabel(10000), '10000+', 'LAN 10G')
+
+  equal(valueFontSize(800), 24, 'fibra')
+  equal(valueFontSize(2500), 24, '2,5G cabe')
+  equal(valueFontSize(10000), 20, '10G menor')
+  equal(valueFontSize(120000), 17, 'acima de 100G')
+})
+
+check('retorno ao zero desacelera (easeOutQuint)', () => {
+  equal(easeOutQuint(0), 0, 'início')
+  equal(easeOutQuint(1), 1, 'fim')
+  close(easeOutQuint(0.5), 0.96875, 0.0001, 'meio do caminho')
+
+  let previous = 0
+  for (const step of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+    const current = easeOutQuint(step)
+    assert(current > previous, 'cresce')
+    previous = current
+  }
+  // 700 ms é o alvo da animação de retorno, não 3 s.
+  assert(easeOutQuint(0.7) > 0.99, 'quase parado aos 70% do tempo')
+})
+
+/* ---------------------------------------------------- servidores do teste */
+
+console.log('Servidor padrão e personalizado')
+
+check('Cloudflare é o padrão e mantém os fluxos', () => {
+  const server = cloudflareServer()
+  equal(server.id, 'cloudflare', 'id')
+  equal(server.chunked, true, 'blocos por requisição')
+  equal(server.streams.download, 5, 'download')
+  equal(server.streams.upload, 4, 'upload')
+  equal(serverFromSettings({}).id, 'cloudflare', 'padrão')
+})
+
+check('URL personalizada vira servidor com /downloading e /upload', () => {
+  const server = parseServerUrl('http://192.168.1.10:3000/')
+  equal(server.id, 'custom', 'id')
+  equal(server.host, '192.168.1.10:3000', 'host com porta')
+  equal(server.downloadUrl, 'http://192.168.1.10:3000/downloading', 'download')
+  equal(server.uploadUrl, 'http://192.168.1.10:3000/upload', 'upload')
+  equal(server.pingMethod, 'HEAD', 'ping sem corpo')
+  equal(server.chunked, false, 'arquivo inteiro')
+
+  equal(parseServerUrl('ftp://192.168.1.10'), null, 'esquema inválido')
+  equal(parseServerUrl('192.168.1.10:3000'), null, 'sem esquema')
+  equal(parseServerUrl(''), null, 'vazio')
+})
+
+check('conexões do servidor personalizado respeitam o limite', () => {
+  const server = serverFromSettings({
+    mode: 'custom',
+    url: 'https://nas.local:8443',
+    streams: 99,
+  })
+  equal(server.id, 'custom', 'modo')
+  equal(server.streams.download, MAX_STREAMS, 'teto')
+  assert(server.streams.upload >= 1 && server.streams.upload <= MAX_STREAMS, 'upload no limite')
+
+  const low = serverFromSettings({ mode: 'custom', url: 'https://nas.local', streams: 1 })
+  equal(low.streams.download, 1, 'mínimo')
+
+  // Endereço inválido no modo personalizado cai no Cloudflare só aqui, e quem
+  // chama mostra o aviso: o motor nunca troca de servidor durante o teste.
+  equal(serverFromSettings({ mode: 'custom', url: 'x', streams: 8 }).id, 'cloudflare', 'inválido')
 })
 
 /* ------------------------------------------------------------- relatórios */
@@ -486,6 +647,29 @@ check('data longa em pt-BR', () => {
   equal(longDate('2026-12-10T14:20:31-03:00'), '10/12/2026 14:20', 'data')
 })
 
+check('consumo de dados no TXT e no PDF', () => {
+  equal(dataSize(0), '—', 'sem contador')
+  equal(dataSize(812 * 1048576), '812 MB', 'MB')
+  equal(dataSize(1.5 * 1024 * 1048576), '1,5 GB', 'GB')
+
+  const withData = [
+    entry(1, { downloadBytes: 812 * 1048576, uploadBytes: 448 * 1048576 }),
+    entry(2, { downloadBytes: 1024 * 1048576, uploadBytes: 256 * 1048576 }),
+  ]
+  const text = buildTextReport(withData, { generatedAt: new Date(2026, 11, 10, 14, 20) })
+  assert(text.includes('Dados:'), 'linha de dados no resumo')
+  assert(text.includes('MB ↓'), 'coluna de download')
+  assert(text.includes('MB ↑'), 'coluna de upload')
+  assert(text.includes('1,8 GB'), 'total somado')
+
+  equal(summarize(withData).data.download, 1836 * 1048576, 'total de bytes')
+
+  const path = GLib.build_filenamev([workDir, 'report-data.pdf'])
+  writePdfReport(path, withData, { generatedAt: new Date() })
+  const [, contents] = GLib.file_get_contents(path)
+  equal(new TextDecoder().decode(contents.slice(0, 5)), '%PDF-', 'PDF válido')
+})
+
 /* ---------------------------------------------------------- rede ao vivo */
 
 if (GLib.getenv('MODUDOCK_NET_LIVE') === '1') {
@@ -499,6 +683,36 @@ if (GLib.getenv('MODUDOCK_NET_LIVE') === '1') {
     engine.destroy()
   }
 }
+
+/* ------------------------------------------------------------ resiliência */
+
+console.log('Resiliência e timeout')
+await checkAsync('timeout de amostra cancela a requisição e não trava o teste', async () => {
+  let cancelled = false
+  let caught = null
+  const started = GLib.get_monotonic_time()
+
+  try {
+    await withTimeout(
+      () => new Promise(() => {}),
+      60,
+      () => {
+        cancelled = true
+      },
+    )
+  } catch (error) {
+    caught = error
+  }
+
+  const elapsedMs = (GLib.get_monotonic_time() - started) / 1000
+  assert(caught instanceof TimeoutError, 'erro de timeout')
+  assert(cancelled, 'cancelou a requisição pendurada')
+  assert(elapsedMs < 1000, `não passou do prazo (${Math.round(elapsedMs)} ms)`)
+
+  const fast = await withTimeout(() => Promise.resolve('ok'), 500)
+  equal(fast, 'ok', 'resolve antes do prazo')
+  equal(PING_TIMEOUT_MS, 5000, 'prazo de 5 s por amostra')
+})
 
 removeWorkDir()
 

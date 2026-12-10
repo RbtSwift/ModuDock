@@ -1,31 +1,33 @@
 /*
  * ModuDock — Rede & Velocidade: motor de medição.
  *
- * Tudo contra o endpoint público do Cloudflare (speed.cloudflare.com), que não
- * pede chave, não instala nada e é o mesmo servidor de 1.1.1.1:
+ * O destino padrão é o endpoint público do Cloudflare (speed.cloudflare.com),
+ * que não pede chave e é o mesmo servidor de 1.1.1.1. Também aceita um servidor
+ * próprio na rede local, que serve /downloading (GET grande) e /upload (POST).
  *
  *   1. /meta            → IP público, provedor, cidade e datacenter (fallback mudo)
  *   2. ping ocioso      → 2 aquecimentos + 11 amostras numa conexão keep-alive
- *   3. download         → 5 conexões TCP independentes por uma janela fixa
- *   4. upload           → 4 conexões TCP independentes, corpo pré-alocado
+ *   3. download         → N conexões TCP independentes por uma janela fixa
+ *   4. upload           → N conexões TCP independentes, corpo pré-alocado
  *
  * Por que não uma conexão só: acima de ~300 Mbps um único fluxo TCP esbarra na
- * janela de congestionamento e no limite da própria conexão. Cinco sessões
- * Soup separadas abrem cinco conexões TCP reais (pool por sessão), o que
- * satura link de fibra e evita head-of-line blocking de HTTP/2.
+ * janela de congestionamento e no limite da própria conexão. Cada worker tem a
+ * própria Soup.Session, ou seja, o próprio pool e o próprio socket; cinco
+ * sessões abrem cinco conexões TCP reais e o link inteiro é usado.
  *
  * Cada etapa descarta os primeiros 1,5 s (TCP slow start) e calcula o resultado
  * pela taxa de janelas deslizantes de 1 s no regime estável, com média aparada
  * nos extremos — não por total_bytes / tempo_total, que sempre subestima.
  *
  * O Cloudflare limita resposta grande em paralelo (429): 5 MB × 5 fluxos mede
- * 800 Mbps sem recusa, 25 MB × 5 zera a etapa. O bloco fica em 5 MB e, se
- * vier 429, o motor corta para 1 MB e espera 400 ms em vez de falhar.
+ * 800 Mbps sem recusa, 25 MB × 5 zera a etapa. O bloco fica em 5 MB e, se vier
+ * 429, o motor corta para 1 MB e espera 400 ms em vez de falhar. Num servidor
+ * próprio da LAN o bloco não existe: o arquivo é lido inteiro em fluxo.
  *
- * O ping roda numa conexão própria já aquecida (2 requisições descartadas),
- * então o número mede só o RTT: sem DNS, TCP ou TLS no cronômetro. As sondas
- * de ping sob carga usam outra conexão, separada dos fluxos pesados, para ler
- * o bufferbloat da rede e não a fila interna do cliente HTTP.
+ * O ping roda numa conexão própria já aquecida (2 requisições descartadas) e
+ * cada amostra tem timeout de 5 s: amostra perdida é pulada, não derruba o
+ * teste. As sondas de ping sob carga usam outra conexão, separada dos fluxos
+ * pesados, para ler o bufferbloat da rede e não a fila do cliente HTTP.
  *
  * Nada aqui bloqueia a Shell: toda espera é assíncrona e o cancelamento aborta
  * todas as sessões, sem socket pendurado.
@@ -43,7 +45,7 @@ export const IP_LOOKUP_URL = 'https://ipwho.is/'
 export const DOWNLOAD_URL = 'https://speed.cloudflare.com/__down?bytes='
 export const UPLOAD_URL = 'https://speed.cloudflare.com/__up'
 /**
- * Alvo do ping e das sondas.
+ * Alvo do ping e das sondas no Cloudflare.
  *
  * O /cdn-cgi/trace responde em ~9 ms nesta rede (ICMP ao mesmo edge: 3,5 ms),
  * enquanto o /__down?bytes=0 gasta ~22 ms e sofre picos de ~150 ms por rate
@@ -51,9 +53,12 @@ export const UPLOAD_URL = 'https://speed.cloudflare.com/__up'
  */
 export const PING_URL = 'https://speed.cloudflare.com/cdn-cgi/trace'
 
-/** Fluxos simultâneos por sentido. 5 satura 500 Mbps–1 Gbps sem afogar a CPU. */
+/** Fluxos simultâneos por sentido no Cloudflare. */
 export const DOWNLOAD_STREAMS = 5
 export const UPLOAD_STREAMS = 4
+
+/** Limite de conexões num servidor personalizado (LAN). */
+export const MAX_STREAMS = 16
 
 /** Primeiros 1,5 s de cada etapa: TCP slow start, descartados. */
 export const WARMUP_MS = 1500
@@ -68,7 +73,7 @@ export const STABLE_WINDOW_MS = 1000
 /** Corpo do upload gerado uma única vez: zeros, sem custo de CPU no laço. */
 const UPLOAD_CHUNK = 8 * 1024 * 1024
 /**
- * Bloco por requisição de download.
+ * Bloco por requisição de download no Cloudflare.
  *
  * Medido nesta rede: 5 MB × 5 fluxos sustentam 800 Mbps sem nenhum 429;
  * 10 MB × 5 derruba para ~440 Mbps com metade das requisições recusadas e
@@ -86,17 +91,34 @@ const DEFAULT_DOWNLOAD_CHUNK_MB = 5
 const MIN_CHUNK_BYTES = 1024 * 1024
 const THROTTLE_BACKOFF_MS = 400
 
+/** Quantas vezes um fluxo tenta de novo antes de considerar a rede caída. */
+export const MAX_STREAM_RETRIES = 3
+const RETRY_DELAY_MS = 250
+
+/** Ping: cada amostra vale no máximo isto antes de ser descartada. */
+export const PING_TIMEOUT_MS = 5000
 const PROBE_INTERVAL_MS = 280
 const PING_SAMPLES = 11
 const PING_WARMUPS = 2
 const PING_GAP_MS = 60
 const META_TIMEOUT_SECONDS = 6
 
+const READ_CHUNK = 256 * 1024
+const MAX_SERIES_POINTS = 200
+
 /** Teste interrompido pelo usuário (não é erro de rede). */
 export class CancelledError extends Error {
   constructor(message = 'Teste cancelado.') {
     super(message)
     this.name = 'CancelledError'
+  }
+}
+
+/** Uma amostra de ping estourou o tempo e foi descartada. */
+export class TimeoutError extends Error {
+  constructor(message = 'Sem resposta a tempo.') {
+    super(message)
+    this.name = 'TimeoutError'
   }
 }
 
@@ -118,13 +140,41 @@ function statusOf(message) {
   }
 }
 
-/** Espera curta que não bloqueia a thread da Shell. */
-function sleep(ms) {
-  return new Promise((resolve) => {
-    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
-      resolve()
+/**
+ * Executa uma tarefa com limite de tempo.
+ *
+ * O `onTimeout` existe para cancelar a requisição que ficou pendurada: sem ele
+ * o socket continuaria aberto esperando um servidor que não responde.
+ */
+export function withTimeout(task, ms, onTimeout = () => {}) {
+  return new Promise((resolve, reject) => {
+    let settled = false
+
+    const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, Math.max(1, Math.round(ms)), () => {
+      if (settled) return GLib.SOURCE_REMOVE
+      settled = true
+      try {
+        onTimeout()
+      } catch {
+        // o cancelamento é melhor esforço
+      }
+      reject(new TimeoutError(`Sem resposta em ${Math.round(ms / 1000)} s.`))
       return GLib.SOURCE_REMOVE
     })
+
+    const finish = (callback, value) => {
+      if (settled) return
+      settled = true
+      if (timer) GLib.source_remove(timer)
+      callback(value)
+    }
+
+    Promise.resolve()
+      .then(task)
+      .then(
+        (value) => finish(resolve, value),
+        (error) => finish(reject, error),
+      )
   })
 }
 
@@ -138,16 +188,26 @@ export function median(values = []) {
     : Math.round(((list[middle - 1] + list[middle]) / 2) * 10) / 10
 }
 
-/** Jitter: média das variações absolutas entre amostras consecutivas. */
+/**
+ * Jitter: média das metades mais baixas das variações entre amostras.
+ *
+ * Um pico isolado de 300 ms não é o jitter da conexão, é um soluço. Ordenar as
+ * diferenças e médiar só as 50% menores ignora o soluço sem esconder o que é
+ * constante — o número deixa de estourar por causa de uma amostra.
+ */
 export function jitterOf(samples = []) {
   const list = samples.filter((value) => Number.isFinite(value))
   if (list.length < 2) return 0
 
-  let total = 0
+  const deltas = []
   for (let index = 1; index < list.length; index++)
-    total += Math.abs(list[index] - list[index - 1])
+    deltas.push(Math.abs(list[index] - list[index - 1]))
 
-  return Math.round((total / (list.length - 1)) * 10) / 10
+  const sorted = deltas.sort((a, b) => a - b)
+  const kept = Math.max(1, Math.ceil(sorted.length * 0.5))
+  const total = sorted.slice(0, kept).reduce((sum, value) => sum + value, 0)
+
+  return Math.round((total / kept) * 10) / 10
 }
 
 /**
@@ -306,47 +366,6 @@ export function parseIpWho(payload) {
 }
 
 /**
- * Nome curto do provedor para o cabeçalho.
- *
- * `asOrganization` vem como razão social ("N-MULTIMIDIA TELECOMUNICACOES LTDA
- * - ME"), que não cabe sob o ícone. Aqui saem os sufixos societários, a palavra
- * genérica de telecom e a caixa alta.
- */
-export function shortProvider(name) {
-  let text = String(name ?? '').replace(/\s+/g, ' ').trim()
-  if (!text) return ''
-
-  text = text.replace(
-    /\s*[-–/]?\s*(LTDA\.?|LIMITADA|EIRELI|EPP|S\.?\s?A\.?|S\/A)\b.*$/i,
-    '',
-  )
-  text = text.replace(/\s*[-–]?\s*TELECOMUNICA[CÇ][OÕ]ES$/i, '')
-  text = text.replace(/\s*[-–]?\s*TELECOM$/i, '')
-  text = text.replace(/[\s\-–/]+$/, '').trim()
-
-  if (text && text === text.toUpperCase())
-    text = text
-      .toLowerCase()
-      .replace(/(^|[\s\-/(])([a-z])/g, (all, prefix, letter) => prefix + letter.toUpperCase())
-
-  return text
-}
-
-/**
- * Título do cabeçalho: tipo da conexão + provedor (Cabo) ou SSID (Wi-Fi).
- *
- * O nome do perfil do NetworkManager ("Conexão cabeada 1") é o último recurso:
- * só aparece quando o /meta ainda não respondeu ou a rede está offline.
- */
-export function connectionTitle(connection = {}, meta = null) {
-  const kind = connection?.type === 'Wi-Fi' ? 'Wi-Fi' : 'Cabo'
-  const profile = String(connection?.networkName ?? '').trim()
-  const provider = shortProvider(meta?.isp)
-  const name = kind === 'Wi-Fi' ? profile || provider : provider || profile
-  return name ? `${kind} · ${name}` : kind
-}
-
-/**
  * Metadados da conexão: IP público, provedor, cidade e datacenter.
  *
  * O /meta do Cloudflare responde 403 nesta rede, então o caminho normal é
@@ -377,6 +396,131 @@ export async function fetchMetadata(cancellable = null) {
   }
 }
 
+/**
+ * Nome curto do provedor para o cabeçalho.
+ *
+ * `asOrganization` vem como razão social ("N-MULTIMIDIA TELECOMUNICACOES LTDA
+ * - ME"), que não cabe sob o ícone. Aqui saem os sufixos societários, a palavra
+ * genérica de telecom e a caixa alta.
+ */
+export function shortProvider(name) {
+  let text = String(name ?? '').replace(/\s+/g, ' ').trim()
+  if (!text) return ''
+
+  text = text.replace(
+    /\s*[-–/]?\s*(LTDA\.?|LIMITADA|EIRELI|EPP|S\.?\s?A\.?|S\/A)\b.*$/i,
+    '',
+  )
+  text = text.replace(/\s*[-–]?\s*TELECOMUNICA(?:[CÇ][OÕ]ES|[CÇ][ÃA]O)$/i, '')
+  text = text.replace(/\s*[-–]?\s*TELECOM$/i, '')
+  text = text.replace(/[\s\-–/]+$/, '').trim()
+
+  if (text && text === text.toUpperCase())
+    text = text
+      .toLowerCase()
+      .replace(/(^|[\s\-/(])([a-z])/g, (all, prefix, letter) => prefix + letter.toUpperCase())
+
+  return text
+}
+
+/**
+ * Título do cabeçalho: tipo da conexão + provedor (Cabo) ou SSID (Wi-Fi).
+ *
+ * O nome do perfil do NetworkManager ("Conexão cabeada 1") é o último recurso:
+ * só aparece quando o /meta ainda não respondeu ou a rede está offline.
+ */
+export function connectionTitle(connection = {}, meta = null) {
+  const kind = connection?.type === 'Wi-Fi' ? 'Wi-Fi' : 'Cabo'
+  const profile = String(connection?.networkName ?? '').trim()
+  const provider = shortProvider(meta?.isp)
+  const name = kind === 'Wi-Fi' ? profile || provider : provider || profile
+  return name ? `${kind} · ${name}` : kind
+}
+
+/* ---------------------------------------------------------- servidores */
+
+/** O destino padrão: o endpoint público do Cloudflare. */
+export function cloudflareServer() {
+  return {
+    id: 'cloudflare',
+    label: 'Cloudflare',
+    host: 'speed.cloudflare.com',
+    downloadUrl: DOWNLOAD_URL,
+    uploadUrl: UPLOAD_URL,
+    pingUrl: PING_URL,
+    pingMethod: 'GET',
+    chunked: true,
+    streams: { download: DOWNLOAD_STREAMS, upload: UPLOAD_STREAMS },
+  }
+}
+
+/**
+ * Lê uma URL de servidor personalizado (LAN).
+ *
+ * Aceita só http/https com host. O resultado é o mesmo formato do Cloudflare,
+ * com os caminhos /downloading (GET) e /upload (POST) que qualquer servidor
+ * estático configurado para o teste serve.
+ */
+export function parseServerUrl(input) {
+  const raw = String(input ?? '').trim()
+  if (!raw) return null
+
+  let uri
+  try {
+    uri = GLib.Uri.parse(raw, GLib.UriFlags.NONE)
+  } catch {
+    return null
+  }
+
+  const scheme = String(uri.get_scheme() ?? '').toLowerCase()
+  const host = uri.get_host()
+  if ((scheme !== 'http' && scheme !== 'https') || !host) return null
+
+  const base = raw.replace(/\/+$/, '')
+  const port = uri.get_port()
+  const hostLabel = port > 0 ? `${host}:${port}` : host
+
+  return {
+    id: 'custom',
+    label: 'LAN',
+    host: hostLabel,
+    base,
+    downloadUrl: `${base}/downloading`,
+    uploadUrl: `${base}/upload`,
+    pingUrl: `${base}/downloading`,
+    pingMethod: 'HEAD',
+    chunked: false,
+    streams: { download: DOWNLOAD_STREAMS, upload: UPLOAD_STREAMS },
+  }
+}
+
+/**
+ * Servidor a usar a partir das preferências.
+ *
+ * Sem modo personalizado (ou com URL inválida) volta o Cloudflare. O motor não
+ * escolhe servidor sozinho: quem decide é a preferência do usuário.
+ */
+export function serverFromSettings({ mode = 'cloudflare', url = '', streams = 0 } = {}) {
+  const custom = mode === 'custom' ? parseServerUrl(url) : null
+  const server = custom ?? cloudflareServer()
+
+  const wanted = Math.round(Number(streams) || 0)
+  if (server.id === 'custom' && wanted > 0) {
+    const count = Math.min(MAX_STREAMS, Math.max(1, wanted))
+    server.streams = {
+      download: count,
+      upload: Math.max(1, Math.min(MAX_STREAMS, Math.round(count * 0.8) || 1)),
+    }
+  }
+  return server
+}
+
+/** Garante um servidor válido (objeto pronto ou o Cloudflare). */
+export function normalizeServer(input) {
+  if (input && typeof input === 'object' && input.downloadUrl) return input
+  return cloudflareServer()
+}
+
 /** "2026-12-10T14:20:31-03:00" a partir de agora. */
 export function isoNow(date = new Date()) {
   const pad = (value) => String(value).padStart(2, '0')
@@ -398,7 +542,6 @@ export function makeTestId(date = new Date()) {
 }
 
 export class SpeedTestEngine {
-  #cancellable = null
   #metaContext = null
   #sessions = new Set()
   #probeSession = null
@@ -406,6 +549,15 @@ export class SpeedTestEngine {
   #probeTimes = []
   #probeInFlight = false
   #uploadBodies = new Map()
+  /**
+   * Requisições em voo, cada uma com o próprio Gio.Cancellable.
+   *
+   * Um Cancellable compartilhado por todas as sessões parecia mais simples,
+   * mas dentro da Shell ele pode ser cancelado por fora (abort de sessão) e
+   * derrubava o teste inteiro com "Teste cancelado". Com um objeto por
+   * requisição, o estrago máximo é aquela requisição, que o worker repete.
+   */
+  #pending = new Set()
   #cancelled = false
 
   constructor() {
@@ -423,13 +575,26 @@ export class SpeedTestEngine {
   cancel() {
     this.#cancelled = true
     this._stopProbes()
-    this.#cancellable?.cancel()
     this.#metaContext?.cancel()
+    for (const cancellable of this.#pending) cancellable.cancel()
+    this.#pending.clear()
     for (const session of this.#sessions) session.abort()
   }
 
   _isCancelled() {
-    return this.#cancelled || Boolean(this.#cancellable?.is_cancelled())
+    return this.#cancelled
+  }
+
+  /** Cancellable só desta requisição, já cancelado se o teste foi cancelado. */
+  _newRequestCancellable() {
+    const cancellable = new Gio.Cancellable()
+    if (this.#cancelled) cancellable.cancel()
+    else this.#pending.add(cancellable)
+    return cancellable
+  }
+
+  _releaseCancellable(cancellable) {
+    this.#pending.delete(cancellable)
   }
 
   _checkCancelled() {
@@ -440,16 +605,19 @@ export class SpeedTestEngine {
    * Teste completo.
    *
    * @param {object} options
-   * @param {number} options.sizeMB tamanho de cada bloco de download (5–50 MB)
+   * @param {number} options.sizeMB tamanho de cada bloco de download no Cloudflare
+   * @param {object} options.server destino (`serverFromSettings`)
    * @param {(phase: string, fraction: number) => void} options.onPhase
    * @param {(phase: string, mbps: number) => void} options.onProgress
    */
-  async run({ sizeMB = DEFAULT_DOWNLOAD_CHUNK_MB, onPhase = () => {}, onProgress = () => {} } = {}) {
+  async run({ sizeMB = DEFAULT_DOWNLOAD_CHUNK_MB, server = null, onPhase = () => {}, onProgress = () => {} } = {}) {
     if (this._running) throw new Error('Já existe um teste em andamento.')
 
     this._running = true
     this.#cancelled = false
-    this.#cancellable = new Gio.Cancellable()
+    this.#pending.clear()
+
+    const target = normalizeServer(server)
 
     // O ajuste do usuário é um teto; o teto real é o que o Cloudflare aceita.
     const chunkMB = Math.min(
@@ -458,16 +626,19 @@ export class SpeedTestEngine {
     )
 
     try {
-      const meta = await this._metadata()
+      // Metadados só existem no Cloudflare; num servidor da LAN não há o que
+      // perguntar e o teste não pode atrasar por causa disso.
+      const meta = target.id === 'cloudflare' ? await this._metadata() : {}
       this._checkCancelled()
 
       onPhase('ping', 0)
-      const idle = await this._measureIdle((fraction) => onPhase('ping', fraction))
+      const idle = await this._measureIdle(target, (fraction) => onPhase('ping', fraction))
       onPhase('ping', 1)
 
       onPhase('download', 0)
-      await this._startProbes()
+      await this._startProbes(target)
       const download = await this._runPhase('download', {
+        server: target,
         chunkMB,
         windowMs: DOWNLOAD_WINDOW_MS,
         onProgress: (fraction, mbps) => {
@@ -479,8 +650,9 @@ export class SpeedTestEngine {
       const pingDownload = median(this.#probeTimes)
 
       onPhase('upload', 0)
-      await this._startProbes()
+      await this._startProbes(target)
       const upload = await this._runPhase('upload', {
+        server: target,
         chunkMB,
         windowMs: UPLOAD_WINDOW_MS,
         onProgress: (fraction, mbps) => {
@@ -504,13 +676,15 @@ export class SpeedTestEngine {
         jitterMs: idle.jitter,
         downloadBytes: download.bytes,
         uploadBytes: upload.bytes,
-        streams: { download: DOWNLOAD_STREAMS, upload: UPLOAD_STREAMS },
+        streams: target.streams,
+        server: { id: target.id, label: target.label, host: target.host },
+        series: { download: download.series, upload: upload.series },
         meta,
       }
     } finally {
       this._stopProbes()
       this._closeSessions()
-      this.#cancellable = null
+      this.#pending.clear()
       this._running = false
     }
   }
@@ -519,21 +693,29 @@ export class SpeedTestEngine {
    * Só latência: 2 aquecimentos + 11 amostras numa conexão já aberta.
    * @returns {Promise<{pingIdleMs: number, jitterMs: number, meta: object}>}
    */
-  async pingOnly({ onPhase = () => {} } = {}) {
+  async pingOnly({ server = null, onPhase = () => {} } = {}) {
     if (this._running) throw new Error('Já existe um teste em andamento.')
 
     this._running = true
     this.#cancelled = false
-    this.#cancellable = new Gio.Cancellable()
+    this.#pending.clear()
+
+    const target = normalizeServer(server)
 
     try {
-      const meta = await this._metadata()
+      const meta = target.id === 'cloudflare' ? await this._metadata() : {}
       this._checkCancelled()
-      const idle = await this._measureIdle(onPhase)
-      return { pingIdleMs: idle.median, jitterMs: idle.jitter, meta }
+      const idle = await this._measureIdle(target, onPhase)
+      return {
+        pingIdleMs: idle.median,
+        jitterMs: idle.jitter,
+        skipped: idle.skipped,
+        server: { id: target.id, label: target.label, host: target.host },
+        meta,
+      }
     } finally {
       this._closeSessions()
-      this.#cancellable = null
+      this.#pending.clear()
       this._running = false
     }
   }
@@ -586,28 +768,73 @@ export class SpeedTestEngine {
     this.#probeSession = null
   }
 
-  /** GET pequeno na sessão dada, com o corpo lido até o fim. */
-  _sendAndRead(session, message, cancellable = this.#cancellable) {
+  /**
+   * Requisição inteira na sessão dada (corpo lido até o fim).
+   *
+   * Sem `cancellable` explícito, a requisição ganha o próprio objeto e o
+   * devolve ao terminar — é o que impede um abort de sessão de cancelar o
+   * teste todo.
+   */
+  _sendAndRead(session, message, cancellable = null) {
+    const own = cancellable ? null : this._newRequestCancellable()
+    const used = cancellable ?? own
+
     return new Promise((resolve, reject) => {
-      session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, cancellable, (source, result) => {
+      session.send_and_read_async(message, GLib.PRIORITY_DEFAULT, used, (source, result) => {
         try {
           resolve(source.send_and_read_finish(result))
         } catch (error) {
           reject(this._isCancelled() ? new CancelledError() : error)
         }
       })
+    }).finally(() => {
+      if (own) this._releaseCancellable(own)
     })
   }
 
+  /** Abre a resposta e devolve o fluxo do corpo (sem ler nada ainda). */
+  _openStream(session, message) {
+    const cancellable = this._newRequestCancellable()
+
+    return new Promise((resolve, reject) => {
+      session.send_async(message, GLib.PRIORITY_DEFAULT, cancellable, (source, result) => {
+        try {
+          resolve(source.send_finish(result))
+        } catch (error) {
+          reject(this._isCancelled() ? new CancelledError() : error)
+        }
+      })
+    }).finally(() => this._releaseCancellable(cancellable))
+  }
+
+  /** Próximo pedaço do corpo (GBytes de 0 bytes = fim da resposta). */
+  _readChunk(stream) {
+    const cancellable = this._newRequestCancellable()
+
+    return new Promise((resolve, reject) => {
+      stream.read_bytes_async(READ_CHUNK, GLib.PRIORITY_DEFAULT, cancellable, (input, result) => {
+        try {
+          resolve(input.read_bytes_finish(result))
+        } catch (error) {
+          reject(this._isCancelled() ? new CancelledError() : error)
+        }
+      })
+    }).finally(() => this._releaseCancellable(cancellable))
+  }
+
   /** Abre a conexão (TCP + TLS) e deixa a sessão quente para as amostras. */
-  async _warmConnection(session, times = PING_WARMUPS) {
+  async _warmConnection(session, server, times = PING_WARMUPS) {
     for (let index = 0; index < times; index++) {
       this._checkCancelled()
-      const message = Soup.Message.new('GET', `${PING_URL}?r=warm`)
+      const message = Soup.Message.new(server.pingMethod, pingTarget(server))
       if (!message) return
       message.request_headers.append('Cache-Control', 'no-store')
       try {
-        await this._sendAndRead(session, message)
+        await withTimeout(
+          () => this._sendAndRead(session, message),
+          PING_TIMEOUT_MS,
+          () => {},
+        )
       } catch (error) {
         if (this._isCancelled()) throw new CancelledError()
         // aquecimento é melhor esforço
@@ -617,33 +844,56 @@ export class SpeedTestEngine {
 
   /* ---------------------------------------------------------------- RTT */
 
-  /** RTT de uma requisição já na conexão aberta, em ms (3 casas). */
-  async _rtt(session) {
-    const message = Soup.Message.new('GET', `${PING_URL}?r=${nonce()}`)
+  /**
+   * RTT de uma requisição já na conexão aberta, em ms.
+   * Estoura TimeoutError quando o servidor não responde em PING_TIMEOUT_MS.
+   */
+  async _rtt(session, server) {
+    const message = Soup.Message.new(server.pingMethod, pingTarget(server))
     if (!message) throw new Error('Endereço de ping inválido.')
     message.request_headers.append('Cache-Control', 'no-store')
 
+    const sample = this._newRequestCancellable()
     const started = GLib.get_monotonic_time()
-    await this._sendAndRead(session, message)
+
+    try {
+      await withTimeout(
+        () => this._sendAndRead(session, message, sample),
+        PING_TIMEOUT_MS,
+        () => sample.cancel(),
+      )
+    } finally {
+      this._releaseCancellable(sample)
+    }
+
     return Math.round((GLib.get_monotonic_time() - started) / 10) / 100
   }
 
   /**
    * Ping ocioso e jitter na mesma conexão keep-alive.
-   * As duas primeiras amostras pagam TCP+TLS e são descartadas no cálculo.
+   *
+   * As duas primeiras amostras pagam TCP+TLS e são descartadas. Amostra que
+   * estoura o timeout é pulada: uma perda isolada não invalida a medição.
    */
-  async _measureIdle(onPhase = () => {}) {
+  async _measureIdle(server, onPhase = () => {}) {
     const session = this._newSession()
     const total = PING_WARMUPS + PING_SAMPLES
     const times = []
+    let skipped = 0
 
     try {
-      await this._warmConnection(session)
+      await this._warmConnection(session, server)
       onPhase(PING_WARMUPS / total)
 
       for (let index = 0; index < PING_SAMPLES; index++) {
         this._checkCancelled()
-        times.push(await this._rtt(session))
+        try {
+          times.push(await this._rtt(session, server))
+        } catch (error) {
+          if (error instanceof CancelledError) throw error
+          if (this._isCancelled()) throw new CancelledError()
+          skipped++
+        }
         onPhase((PING_WARMUPS + index + 1) / total)
         if (index < PING_SAMPLES - 1) await sleep(PING_GAP_MS)
       }
@@ -653,8 +903,14 @@ export class SpeedTestEngine {
     }
 
     const stats = rttStats(times, { warmups: 0 })
-    if (stats.samples === 0) throw new Error('O servidor não respondeu às amostras de ping.')
-    return { median: stats.median, jitter: stats.jitter }
+    if (stats.samples === 0) {
+      throw new Error(
+        skipped > 0
+          ? `O servidor não respondeu a ${skipped} amostra(s) de ping em ${Math.round(PING_TIMEOUT_MS / 1000)} s.`
+          : 'O servidor não respondeu às amostras de ping.',
+      )
+    }
+    return { median: stats.median, jitter: stats.jitter, skipped }
   }
 
   /* ------------------------------------------------------- ping sob carga */
@@ -663,19 +919,19 @@ export class SpeedTestEngine {
    * Sondas leves durante o download/upload, numa conexão própria e aquecida:
    * a fila medida é a da rede (bufferbloat), não a do cliente HTTP.
    */
-  async _startProbes() {
+  async _startProbes(server) {
     this.#probeTimes = []
     this.#probeInFlight = false
     this.#probeSession = this._newSession()
 
-    await this._warmConnection(this.#probeSession)
+    await this._warmConnection(this.#probeSession, server)
     this._checkCancelled()
 
     const probe = () => {
       if (this.#probeInFlight || this._isCancelled() || !this.#probeSession) return
       this.#probeInFlight = true
 
-      this._rtt(this.#probeSession)
+      this._rtt(this.#probeSession, server)
         .then((time) => {
           this.#probeTimes.push(time)
         })
@@ -711,19 +967,28 @@ export class SpeedTestEngine {
 
   /**
    * Roda uma etapa por uma janela de tempo fixa em N conexões independentes e
-   * devolve a vazão do regime estável (após o slow start).
+   * devolve a vazão do regime estável (após o slow start) e a curva ao vivo.
    */
-  async _runPhase(kind, { chunkMB = DEFAULT_DOWNLOAD_CHUNK_MB, windowMs = DOWNLOAD_WINDOW_MS, onProgress = () => {} } = {}) {
-    const count = kind === 'upload' ? UPLOAD_STREAMS : DOWNLOAD_STREAMS
+  async _runPhase(kind, {
+    server = cloudflareServer(),
+    chunkMB = DEFAULT_DOWNLOAD_CHUNK_MB,
+    windowMs = DOWNLOAD_WINDOW_MS,
+    onProgress = () => {},
+  } = {}) {
+    const count = kind === 'upload'
+      ? server.streams?.upload ?? UPLOAD_STREAMS
+      : server.streams?.download ?? DOWNLOAD_STREAMS
     const totalMs = WARMUP_MS + windowMs
     const counter = { bytes: 0 }
     const samples = [{ at: 0, bytes: 0 }]
+    const series = []
 
     const started = GLib.get_monotonic_time()
     const deadline = started + totalMs * 1000
     const chunkBytes = chunkMB * 1024 * 1024
     // Estado compartilhado do rate limit: um 429 corta o bloco para todos.
     const state = {
+      server,
       chunkBytes: kind === 'upload' ? UPLOAD_CHUNK : chunkBytes,
       throttleUntil: 0,
     }
@@ -740,12 +1005,14 @@ export class SpeedTestEngine {
     const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, SAMPLE_INTERVAL_MS, () => {
       const at = (GLib.get_monotonic_time() - started) / 1000
       samples.push({ at, bytes: counter.bytes })
-      onProgress(Math.min(1, at / totalMs), liveMbps(samples))
+      const mbps = liveMbps(samples)
+      if (series.length < MAX_SERIES_POINTS) series.push({ at: Math.round(at), mbps })
+      onProgress(Math.min(1, at / totalMs), mbps)
       return GLib.SOURCE_CONTINUE
     })
 
     try {
-      const failure = await this._waitOrCancel(workers, deadline)
+      const failure = await this._waitPhase(workers, deadline)
 
       if (this._isCancelled()) throw new CancelledError()
       if (counter.bytes === 0) {
@@ -769,6 +1036,7 @@ export class SpeedTestEngine {
     return {
       mbps: steadyMbps(samples, { warmupMs: WARMUP_MS, windowMs: STABLE_WINDOW_MS }),
       bytes: counter.bytes,
+      series,
     }
   }
 
@@ -776,7 +1044,7 @@ export class SpeedTestEngine {
    * Espera todos os workers, mas não fica preso se o cancelamento abortou um
    * socket no meio do caminho. Devolve o primeiro erro, se houver.
    */
-  _waitOrCancel(workers, deadline) {
+  _waitPhase(workers, deadline) {
     return new Promise((resolve) => {
       let settled = false
       const finish = (failure) => {
@@ -822,24 +1090,49 @@ export class SpeedTestEngine {
   }
 
   /**
-   * Um fluxo de download: GETs grandes em sequência na mesma conexão.
-   * Cada bloco lido soma no contador compartilhado (nada de esperar o MB).
+   * Nova tentativa controlada: 3 falhas seguidas significam rede fora, não
+   * soluço, e a etapa termina com o erro em vez de medir zero para sempre.
+   */
+  async _retryOrThrow(attempts, error) {
+    if (this._isCancelled()) throw new CancelledError()
+    const next = attempts + 1
+    if (next > MAX_STREAM_RETRIES) throw error
+    await sleep(RETRY_DELAY_MS * next)
+    return next
+  }
+
+  /** URL do download: o Cloudflare recebe bytes=; a LAN recebe o arquivo. */
+  _downloadTarget(server, chunkBytes) {
+    return server.chunked
+      ? `${server.downloadUrl}${chunkBytes}&r=${nonce()}`
+      : `${server.downloadUrl}${server.downloadUrl.includes('?') ? '&' : '?'}r=${nonce()}`
+  }
+
+  /**
+   * Um fluxo de download: lê o corpo em pedaços e soma no contador na hora.
+   *
+   * A leitura em fluxo evita esperar o bloco inteiro: a UI atualiza a cada
+   * 200 ms e o contador acompanha os bytes que realmente chegaram. O prazo é
+   * conferido antes de cada leitura, então uma resposta que trava não segura
+   * a etapa (o watchdog de `_waitPhase` fecha o resto).
    */
   async _downloadWorker(session, counter, deadline, state) {
+    let attempts = 0
+
     while (!this._isCancelled() && GLib.get_monotonic_time() < deadline) {
       await this._waitThrottle(state)
       if (this._isCancelled() || GLib.get_monotonic_time() >= deadline) return
 
-      const message = Soup.Message.new('GET', `${DOWNLOAD_URL}${state.chunkBytes}&r=${nonce()}`)
+      const message = Soup.Message.new('GET', this._downloadTarget(state.server, state.chunkBytes))
       if (!message) return
       message.request_headers.append('Cache-Control', 'no-store')
 
-      let body
+      let stream
       try {
-        body = await this._sendAndRead(session, message)
+        stream = await this._openStream(session, message)
       } catch (error) {
-        if (this._isCancelled()) throw new CancelledError()
-        throw error
+        attempts = await this._retryOrThrow(attempts, error)
+        continue
       }
 
       const status = statusOf(message)
@@ -847,27 +1140,59 @@ export class SpeedTestEngine {
         // Rate limit do Cloudflare: bloco menor e uma pausa curta.
         state.chunkBytes = MIN_CHUNK_BYTES
         state.throttleUntil = GLib.get_monotonic_time() + THROTTLE_BACKOFF_MS * 1000
+        closeStream(stream)
         continue
       }
-      if (status >= 400) throw new Error(`O servidor de download respondeu ${status}.`)
+      if (status >= 400) {
+        closeStream(stream)
+        throw new Error(`O servidor de download respondeu ${status}.`)
+      }
 
-      // Blocos de 5 MB chegam em ~50 ms a 800 Mbps: o contador acompanha o
-      // tráfego quase em tempo real e as janelas de 1 s saem estáveis.
-      counter.bytes += body?.get_size?.() ?? state.chunkBytes
+      attempts = 0
+
+      while (true) {
+        if (this._isCancelled()) {
+          closeStream(stream)
+          throw new CancelledError()
+        }
+        if (GLib.get_monotonic_time() >= deadline) {
+          closeStream(stream)
+          return
+        }
+
+        let chunk
+        try {
+          chunk = await this._readChunk(stream)
+        } catch (error) {
+          closeStream(stream)
+          attempts = await this._retryOrThrow(attempts, error)
+          break
+        }
+
+        const size = chunk?.get_size?.() ?? 0
+        if (size === 0) break
+        counter.bytes += size
+      }
     }
   }
 
   /**
-   * Um fluxo de upload: POSTs de 8 MB com corpo pré-alocado em sequência.
+   * Um fluxo de upload: POSTs com corpo pré-alocado em sequência.
    * O contador recebe o bloco quando ele termina de sair.
    */
   async _uploadWorker(session, counter, deadline, state) {
+    let attempts = 0
+
     while (!this._isCancelled() && GLib.get_monotonic_time() < deadline) {
       await this._waitThrottle(state)
       if (this._isCancelled() || GLib.get_monotonic_time() >= deadline) return
 
       const body = this._uploadBody(state.chunkBytes)
-      const message = Soup.Message.new('POST', `${UPLOAD_URL}?r=${nonce()}`)
+      const base = state.server.uploadUrl
+      const message = Soup.Message.new(
+        'POST',
+        `${base}${base.includes('?') ? '&' : '?'}r=${nonce()}`,
+      )
       if (!message) return
       message.request_headers.append('Cache-Control', 'no-store')
       message.set_request_body_from_bytes('application/octet-stream', body)
@@ -875,8 +1200,8 @@ export class SpeedTestEngine {
       try {
         await this._sendAndRead(session, message)
       } catch (error) {
-        if (this._isCancelled()) throw new CancelledError()
-        throw error
+        attempts = await this._retryOrThrow(attempts, error)
+        continue
       }
 
       const status = statusOf(message)
@@ -885,8 +1210,15 @@ export class SpeedTestEngine {
         state.throttleUntil = GLib.get_monotonic_time() + THROTTLE_BACKOFF_MS * 1000
         continue
       }
-      if (status >= 400) throw new Error(`O servidor de upload respondeu ${status}.`)
+      if (status >= 400) {
+        throw new Error(
+          status === 405
+            ? 'O servidor recusou o POST em /upload (405). Configure o servidor para aceitar POST.'
+            : `O servidor de upload respondeu ${status}.`,
+        )
+      }
 
+      attempts = 0
       counter.bytes += body.get_size()
     }
   }
@@ -895,6 +1227,21 @@ export class SpeedTestEngine {
     this.cancel()
     this._closeSessions()
     this.#uploadBodies.clear()
+  }
+}
+
+/** URL do ping/sonda, com nonce para não bater em cache. */
+function pingTarget(server) {
+  const base = server.pingUrl
+  return `${base}${base.includes('?') ? '&' : '?'}r=${nonce()}`
+}
+
+/** Fecha um corpo de resposta que não vai ser lido até o fim. */
+function closeStream(stream) {
+  try {
+    stream.close(null)
+  } catch {
+    // já fechado ou já abortado
   }
 }
 
@@ -915,4 +1262,14 @@ function liveMbps(samples, windowMs = 1000) {
   if (span < 300 || delta <= 0) return 0
 
   return Math.round(((delta * 8) / (span / 1000) / 1000000) * 10) / 10
+}
+
+/** Espera curta que não bloqueia a thread da Shell. */
+function sleep(ms) {
+  return new Promise((resolve) => {
+    GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+      resolve()
+      return GLib.SOURCE_REMOVE
+    })
+  })
 }

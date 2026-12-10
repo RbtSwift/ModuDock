@@ -30,12 +30,15 @@ import { connectPad2psColorScheme, disconnectPad2psColorScheme, isPad2psDark } f
 import { BaseModule, layout, makeTextLabel } from './baseModule.js'
 import { http } from './httpClient.js'
 import { sanitizeEntry, SpeedHistory } from './netHistory.js'
-import { fetchMetadata, SpeedTestEngine, CancelledError, isoNow, makeTestId, connectionTitle } from './netTestEngine.js'
+import { fetchMetadata, SpeedTestEngine, CancelledError, isoNow, makeTestId, connectionTitle, parseServerUrl, serverFromSettings, MAX_STREAMS } from './netTestEngine.js'
+import { GAUGE_SCALE, GAUGE_START_ANGLE, GAUGE_SWEEP, gaugeFraction, gaugeTopLabel, valueFontSize, easeOutCubic, easeOutQuint } from './netGauge.js'
 import { scoreSpeed } from './netQuality.js'
 import { reportPath, shortDate, writePdfReport, writeTextReport } from './netReport.js'
 
 const MENU_WIDTH = 420
-const RING_SIZE = 104
+// O anel fino externo (progresso do teste) precisa de 7 px além do arco da
+// escala: 104 cortava o traço no topo do widget.
+const RING_SIZE = 118
 const META_TTL_SECONDS = 600
 const CONNECTION_TTL_SECONDS = 30
 const CARD_BAR_WIDTH = 56
@@ -65,6 +68,12 @@ const ACCENTS = {
 /** Paleta de acento do tema atual. */
 function accents() {
   return isPad2psDark() ? ACCENTS.dark : ACCENTS.light
+}
+
+/** "#00D4C8" → [0, 0.83, 0.78] (Cairo usa 0..1). */
+function hexColor(hex) {
+  const value = String(hex ?? '').replace('#', '')
+  return [0, 2, 4].map((index) => parseInt(value.slice(index, index + 2), 16) / 255)
 }
 
 /** Cor da nota: verde/ciano, âmbar ou vermelho. */
@@ -280,6 +289,12 @@ export class NetMonitorModule extends BaseModule {
     this._expanded = new Set()
     this._exportFolder = ''
     this._localIp = ''
+    this._gaugeShown = 0
+    this._gaugeTarget = 0
+    this._gaugeTimer = 0
+    this._gaugeReturning = false
+    this._series = { download: [], upload: [] }
+    this._serverLatency = 0
 
     if (this._historyEntries.length) this._useLatestEntry(this._historyEntries[0])
 
@@ -301,6 +316,12 @@ export class NetMonitorModule extends BaseModule {
       }, this)
     this._settings.connectObject(
       'changed::netmon-test-size', () => this._renderNotice(), this)
+    this._settings.connectObject(
+      'changed::netmon-server-mode', () => this._syncServerUi(), this)
+    this._settings.connectObject(
+      'changed::netmon-server-url', () => this._syncServerUi(), this)
+    this._settings.connectObject(
+      'changed::netmon-server-streams', () => this._syncServerUi(), this)
 
     this._themeChangedId = connectPad2psColorScheme(() => this._applyAccents())
 
@@ -314,6 +335,7 @@ export class NetMonitorModule extends BaseModule {
     }
     this._engine?.destroy()
     this._engine = null
+    this._stopGaugeTimer()
 
     disconnectPad2psColorScheme(this._themeChangedId)
     this._themeChangedId = 0
@@ -533,7 +555,7 @@ export class NetMonitorModule extends BaseModule {
     })
 
     this._ring = new St.DrawingArea({ width: size, height: size })
-    this._ring.connect('repaint', () => this._drawRing())
+    this._ring.connect('repaint', () => this._drawGauge())
     box.add_child(this._ring)
 
     this._ringLabel = new St.Label({
@@ -581,13 +603,49 @@ export class NetMonitorModule extends BaseModule {
     value.add_style_class_name('pad2ps-net-value')
     value.set_style(`color: ${accent};`)
 
+    // "Mbps" e o selo da escala ("1000+") na mesma linha: o selo só aparece
+    // quando o número passa do fim do arco, então não polui o repouso.
+    const unitRow = layout({ spacing: 4, x_expand: true })
     const unit = makeTextLabel({ text: 'Mbps', dim: true })
+    const cap = makeTextLabel({ text: '', dim: true })
+    cap.add_style_class_name('pad2ps-net-cap')
+    unitRow.add_child(unit)
+    unitRow.add_child(cap)
 
     box.add_child(label)
     box.add_child(value)
-    box.add_child(unit)
+    box.add_child(unitRow)
 
-    return { box, value, label, unit, title }
+    return { box, value, label, unit, cap, accent, title, mbps: 0, size: 24 }
+  }
+
+  /**
+   * Velocidade no bloco grande, com fonte e selo adaptados ao valor.
+   *
+   * 10G na mesma fonte de 24 px estoura a coluna: acima de 10 Gbps a fonte cai
+   * para 20 px e, acima de 100 Gbps, para 17 px. Acima de 1000 Mbps o selo diz
+   * até onde a escala foi (1000+, 2000+).
+   */
+  _setSpeedValue(block, mbps) {
+    if (!block) return
+
+    const numeric = Number(mbps)
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      block.mbps = 0
+      block.size = 24
+      block.value.text = '—'
+      block.cap.text = ''
+      block.value.set_style(`color: ${block.accent};`)
+      return
+    }
+
+    block.mbps = numeric
+    block.size = valueFontSize(numeric)
+    block.value.text = decimal(numeric, numeric >= 1000 ? 0 : 1)
+    block.cap.text = gaugeTopLabel(numeric)
+    block.value.set_style(
+      `color: ${block.accent};${block.size !== 24 ? ` font-size: ${block.size}px;` : ''}`,
+    )
   }
 
   _makePingChip(arrow, title, accent, tooltip) {
@@ -713,9 +771,21 @@ export class NetMonitorModule extends BaseModule {
     this._serverRow = this._detailRow(content, 'Servidor')
     this._jitterRow = this._detailRow(content, 'Jitter')
 
+    this._makeServerSection(content)
+
     content.add_child(this._sectionLabel('Outras interfaces ativas'))
     this._interfaceSection = layout({ vertical: true, spacing: 2, x_expand: true })
     content.add_child(this._interfaceSection)
+
+    /* Último teste: consumo real e a curva da medição. */
+    content.add_child(this._sectionLabel('Último teste'))
+    this._dataRow = this._detailRow(content, 'Dados usados')
+
+    this._spark = new St.DrawingArea({ height: 48, x_expand: true })
+    this._spark.connect('repaint', () => this._drawSparkline())
+    this._spark.tooltip_text =
+      'Curva da última medição: ciano no download (esquerda) e roxo no upload (direita).'
+    content.add_child(this._spark)
 
     content.add_child(this._sectionLabel('Diagnóstico rápido'))
 
@@ -789,6 +859,229 @@ export class NetMonitorModule extends BaseModule {
       ? 'pan-up-symbolic'
       : 'pan-down-symbolic'
     if (this._detailsOpen) this._render()
+  }
+
+  /* -------------------------------------------------- servidor de teste */
+
+  /**
+   * Escolha explícita do destino: Cloudflare (padrão) ou servidor próprio.
+   *
+   * O motor não troca de servidor pelo menor ping: o teste de internet é
+   * sempre contra o Cloudflare até o usuário escolher a LAN aqui.
+   */
+  _makeServerSection(content) {
+    content.add_child(this._sectionLabel('Servidor de teste'))
+
+    const modes = layout({ spacing: 6, x_expand: true })
+    this._serverButtons = {}
+    for (const [id, label] of [['cloudflare', 'Cloudflare'], ['custom', 'Personalizado / LAN']]) {
+      const button = new St.Button({
+        style_class: 'pad2ps-net-choice',
+        reactive: true,
+        can_focus: true,
+        track_hover: true,
+        x_expand: true,
+        child: makeTextLabel({ text: label }),
+      })
+      button.connect('clicked', () => this._setServerMode(id))
+      this._serverButtons[id] = button
+      modes.add_child(button)
+    }
+    content.add_child(modes)
+
+    const urlRow = layout({ spacing: 6, x_expand: true })
+    this._serverEntry = new St.Entry({
+      style_class: 'pad2ps-net-entry',
+      hint_text: 'http://192.168.1.10:3000',
+      can_focus: true,
+      x_expand: true,
+    })
+    this._serverEntry.clutter_text.connect('activate', () => this._saveServerUrl())
+    this._serverEntry.clutter_text.connect('key-focus-out', () => this._saveServerUrl())
+
+    this._serverCheck = new St.Button({
+      style_class: 'pad2ps-net-link',
+      reactive: true,
+      can_focus: true,
+      track_hover: true,
+      child: makeTextLabel({ text: 'Verificar' }),
+    })
+    this._serverCheck.connect('clicked', () => this._checkServer())
+
+    urlRow.add_child(this._serverEntry)
+    urlRow.add_child(this._serverCheck)
+    this._serverUrlRow = urlRow
+    content.add_child(urlRow)
+
+    const streamsRow = layout({ spacing: 6, x_expand: true })
+    this._serverStreamsRow = streamsRow
+    this._streamsMinus = this._streamButton('−', -1)
+    this._streamsLabel = makeTextLabel({ text: '6 conexões', dim: true })
+    this._streamsLabel.x_expand = true
+    this._streamsLabel.x_align = Clutter.ActorAlign.CENTER
+    this._streamsPlus = this._streamButton('+', 1)
+    streamsRow.add_child(this._streamsMinus)
+    streamsRow.add_child(this._streamsLabel)
+    streamsRow.add_child(this._streamsPlus)
+    content.add_child(streamsRow)
+
+    this._serverNote = makeTextLabel({ text: '', dim: true, wrap: true })
+    content.add_child(this._serverNote)
+
+    this._syncServerUi()
+  }
+
+  _streamButton(symbol, delta) {
+    const button = new St.Button({
+      style_class: 'pad2ps-net-choice',
+      reactive: true,
+      can_focus: true,
+      track_hover: true,
+      child: makeTextLabel({ text: symbol }),
+    })
+    button.connect('clicked', () => {
+      const current = this._settings.get_int('netmon-server-streams') || 6
+      const value = Math.min(MAX_STREAMS, Math.max(1, current + delta))
+      this._settings.set_int('netmon-server-streams', value)
+      this._syncServerUi()
+      this._renderNotice()
+      if (this._menu?.isOpen) this._render()
+    })
+    return button
+  }
+
+  /** Modo, URL, conexões e botão ativo refletem o que está na preferência. */
+  _syncServerUi() {
+    if (!this._serverEntry) return
+
+    const mode = this._settings.get_string('netmon-server-mode')
+    const url = this._settings.get_string('netmon-server-url')
+    const streams = Math.min(
+      MAX_STREAMS,
+      Math.max(1, this._settings.get_int('netmon-server-streams') || 6),
+    )
+
+    for (const [id, button] of Object.entries(this._serverButtons ?? {})) {
+      if (id === mode) button.add_style_class_name('pad2ps-net-choice-active')
+      else button.remove_style_class_name('pad2ps-net-choice-active')
+    }
+
+    if (this._serverEntry.text !== url) this._serverEntry.text = url
+    this._serverUrlRow.visible = mode === 'custom'
+    this._serverStreamsRow.visible = mode === 'custom'
+    this._streamsLabel.text = `${streams} ${streams === 1 ? 'conexão' : 'conexões'}`
+
+    if (!this._serverNote.text) {
+      this._serverNote.text = mode === 'custom'
+        ? 'Lê /downloading e envia para /upload no servidor informado.'
+        : 'Destino público padrão. O teste de internet nunca troca sozinho para a LAN.'
+    }
+  }
+
+  _setServerMode(mode) {
+    this._settings.set_string('netmon-server-mode', mode === 'custom' ? 'custom' : 'cloudflare')
+    if (this._serverNote) this._serverNote.text = ''
+    this._syncServerUi()
+    this._renderNotice()
+    this._renderConnection()
+    if (this._menu?.isOpen) this._render()
+  }
+
+  _saveServerUrl() {
+    if (!this._serverEntry) return
+
+    const raw = String(this._serverEntry.text ?? '').trim()
+    const current = this._settings.get_string('netmon-server-url')
+    if (raw === current) return
+
+    if (raw && !parseServerUrl(raw)) {
+      this._serverNote.text =
+        'Endereço inválido. Use http://IP:porta, como http://192.168.1.10:3000.'
+      this._serverNote.set_style(`color: ${accents().bad};`)
+      return
+    }
+
+    this._serverNote.set_style('')
+    this._serverNote.text = ''
+    this._settings.set_string('netmon-server-url', raw)
+    this._settings.set_string('netmon-server-mode', raw ? 'custom' : 'cloudflare')
+    this._syncServerUi()
+    this._renderNotice()
+    if (this._menu?.isOpen) this._render()
+  }
+
+  /** Servidor que o próximo teste vai usar (ou o erro do endereço). */
+  _resolveServer() {
+    const mode = this._settings.get_string('netmon-server-mode')
+    const url = this._settings.get_string('netmon-server-url').trim()
+    const streams = this._settings.get_int('netmon-server-streams')
+
+    if (mode === 'custom') {
+      if (!parseServerUrl(url)) {
+        return {
+          server: null,
+          error: 'Informe o endereço do servidor em "Mais detalhes técnicos", como http://192.168.1.10:3000.',
+        }
+      }
+      return { server: serverFromSettings({ mode, url, streams }) }
+    }
+
+    return { server: serverFromSettings({ mode: 'cloudflare' }) }
+  }
+
+  _activeServer() {
+    return this._resolveServer().server
+  }
+
+  /** "Cloudflare GRU · 5 ms" ou "LAN 192.168.1.10:3000 · 1 ms". */
+  _serverSummary() {
+    const server = this._activeServer()
+    if (!server) return 'endereço não configurado'
+
+    const latency = Math.round(Number(this._serverLatency) || 0)
+    const suffix = latency > 0 ? ` · ${latency} ms` : ''
+
+    if (server.id === 'custom') return `LAN ${server.host}${suffix}`
+
+    const place = String(this._meta?.serverLocation ?? '')
+    if (!place) return `Cloudflare${suffix}`
+    return `${place.startsWith('Cloudflare') ? place : `Cloudflare · ${place}`}${suffix}`
+  }
+
+  /** Mede só a latência do destino escolhido e mostra o resultado na sanfona. */
+  async _checkServer() {
+    if (this._testing || this._pinging) return
+
+    const { server, error } = this._resolveServer()
+    if (!server) {
+      this._serverNote.text = error
+      this._serverNote.set_style(`color: ${accents().bad};`)
+      return
+    }
+
+    this._serverNote.set_style('')
+    this._serverNote.text = 'Medindo a latência do servidor…'
+    this._pinging = true
+
+    const engine = new SpeedTestEngine()
+    try {
+      const result = await engine.pingOnly({ server })
+      this._serverLatency = result.pingIdleMs
+      this._serverNote.text =
+        `${server.id === 'custom'
+          ? `LAN ${server.host}`
+          : result.meta?.serverLocation || 'Cloudflare'}` +
+        ` · ${Math.round(result.pingIdleMs)} ms · jitter ${decimal(result.jitterMs)} ms`
+      if (result.meta?.ip) this._meta = result.meta
+      this._renderConnection()
+      if (this._menu?.isOpen) this._render()
+    } catch (err) {
+      this._serverNote.text = `Sem resposta — ${err?.message ?? err}`
+      this._serverNote.set_style(`color: ${accents().bad};`)
+    } finally {
+      engine.destroy()
+      this._pinging = false
+    }
   }
 
   /* ------------------------------------------------------- aba Histórico */
@@ -969,6 +1262,17 @@ export class NetMonitorModule extends BaseModule {
         dim: true,
         wrap: true,
       }))
+
+      // Consumo só aparece onde foi medido: registro antigo não mostra "0 MB".
+      if (entry.downloadBytes || entry.uploadBytes) {
+        details.add_child(makeTextLabel({
+          text:
+            `Dados ${formatTotal(entry.downloadBytes)} ↓ · ` +
+            `${formatTotal(entry.uploadBytes)} ↑`,
+          dim: true,
+          wrap: true,
+        }))
+      }
 
       // Duas linhas de dois cards: quatro notas numa linha só não cabem em
       // 420 px e o Label cortava "Navegar 10… · Chamada 1…".
@@ -1190,7 +1494,7 @@ export class NetMonitorModule extends BaseModule {
     const meta = this._meta
     this._setDetail(this._publicIpRow, meta?.ip || '—')
     this._setDetail(this._ispRow, meta?.isp || '—')
-    this._setDetail(this._serverRow, meta?.serverLocation || '—')
+    this._setDetail(this._serverRow, this._serverSummary())
     this._setDetail(
       this._jitterRow,
       this._lastEntry ? `${decimal(this._lastEntry.jitterMs)} ms` : '—',
@@ -1226,11 +1530,16 @@ export class NetMonitorModule extends BaseModule {
       : 'network-wired-symbolic'
 
     // Cabo mostra o provedor do /meta ("Cabo · N-Multimidia"); Wi-Fi mostra o
-    // SSID. O perfil do NetworkManager só aparece antes do /meta ou offline.
+    // SSID. Com servidor personalizado o cabeçalho avisa "Cabo · LAN", para
+    // ninguém confundir a medição da rede local com a da internet.
+    const server = this._activeServer()
+    const lan = server?.id === 'custom'
+
     this._statusDot.set_style(`background-color: ${accents().good};`)
-    this._statusLabel.text = connectionTitle(connection, this._meta)
+    this._statusLabel.text = lan ? `${type} · LAN` : connectionTitle(connection, this._meta)
     this._statusLabel.tooltip_text =
       `${this._interface}${name ? ` · ${name}` : ''}` +
+      `${lan ? ` · servidor LAN ${server.host}` : ''}` +
       `${this._meta?.serverLocation ? ` · ${this._meta.serverLocation}` : ''}`
     if (this._icon) this._icon.icon_name = icon
   }
@@ -1373,15 +1682,38 @@ export class NetMonitorModule extends BaseModule {
   /** Reaplica as cores de acento quando o sistema troca claro/escuro. */
   _applyAccents() {
     const palette = accents()
-    this._downBlock?.label.set_style(`color: ${palette.down};`)
-    this._downBlock?.value.set_style(`color: ${palette.down};`)
-    this._upBlock?.label.set_style(`color: ${palette.up};`)
-    this._upBlock?.value.set_style(`color: ${palette.up};`)
+
+    if (this._downBlock) {
+      this._downBlock.accent = palette.down
+      this._downBlock.label.set_style(`color: ${palette.down};`)
+      this._setSpeedValue(this._downBlock, this._downBlock.mbps)
+    }
+    if (this._upBlock) {
+      this._upBlock.accent = palette.up
+      this._upBlock.label.set_style(`color: ${palette.up};`)
+      this._setSpeedValue(this._upBlock, this._upBlock.mbps)
+    }
+
     this._pingIdle?.arrow.set_style(`color: ${palette.idle};`)
     this._pingDownload?.arrow.set_style(`color: ${palette.down};`)
     this._pingUpload?.arrow.set_style(`color: ${palette.up};`)
+    this._spark?.queue_repaint()
     this._renderTest()
     this._renderConnection()
+  }
+
+  /** Dados usados na última medição + repintura da curva. */
+  _renderLastTest() {
+    if (this._dataRow) {
+      const entry = this._lastEntry
+      const down = Number(entry?.downloadBytes) || 0
+      const up = Number(entry?.uploadBytes) || 0
+      this._setDetail(
+        this._dataRow,
+        !entry ? '—' : down || up ? `${formatTotal(down)} ↓ · ${formatTotal(up)} ↑` : 'não medido',
+      )
+    }
+    if (!this._testing) this._spark?.queue_repaint()
   }
 
   _onStartClicked() {
@@ -1414,40 +1746,78 @@ export class NetMonitorModule extends BaseModule {
     this._startButton.accessible_name = 'Iniciar teste de velocidade'
   }
 
-  _drawRing() {
+  /**
+   * Velocímetro em Cairo dentro do botão.
+   *
+   * O arco de dentro é a escala não linear (0 · 1 · 10 · 100 · 500 · 1000+),
+   * com marcas nas âncoras e um ponto no fim do traço. O progresso do teste
+   * saiu daqui: virou o anel fino externo, que não se confunde com a agulha.
+   * Nenhuma imagem, nenhum SVG: só traços e a matemática de netGauge.js.
+   */
+  _drawGauge() {
     if (!this._ring) return
 
     const cr = this._ring.get_context()
     const [width, height] = this._ring.get_surface_size()
+    if (width <= 0 || height <= 0) return
+
     const centerX = width / 2
     const centerY = height / 2
-    const radius = Math.min(width, height) / 2 - 7
+    // 13 px de folga: 7 para o traço do arco, 6 para o anel externo.
+    const radius = Math.min(width, height) / 2 - 13
+    if (radius <= 4) return
+    const [red, green, blue] = this._ringColor()
 
-    cr.setLineWidth(6)
     cr.setLineCap(cairo.LineCap.ROUND)
 
-    cr.setSourceRGBA(0.5, 0.5, 0.5, 0.28)
-    cr.arc(centerX, centerY, radius, 0, Math.PI * 2)
+    // Trilha da escala.
+    cr.setLineWidth(7)
+    cr.setSourceRGBA(0.5, 0.5, 0.5, 0.22)
+    cr.arc(centerX, centerY, radius, GAUGE_START_ANGLE, GAUGE_START_ANGLE + GAUGE_SWEEP)
     cr.stroke()
 
-    // Em repouso o anel fica cheio: INICIAR e RETESTAR têm o mesmo ciano.
-    // Durante o teste o arco cresce e muda de cor conforme a fase.
-    let fraction = 1
-    if (this._testing) {
-      const base = { ping: 0, download: 0.12, upload: 0.62 }[this._phase] ?? 0
-      const span = { ping: 0.12, download: 0.5, upload: 0.38 }[this._phase] ?? 0.12
-      fraction = Math.min(1, base + span * Math.max(0, Math.min(1, this._fraction)))
+    // Marcas das âncoras (0, 1, 10, 100, 500, 1000).
+    cr.setLineWidth(1.4)
+    cr.setSourceRGBA(0.5, 0.5, 0.5, 0.5)
+    for (const tick of GAUGE_SCALE) {
+      const angle = GAUGE_START_ANGLE + GAUGE_SWEEP * tick.fraction
+      const inner = radius - 7
+      const outer = radius - 3
+      cr.moveTo(centerX + Math.cos(angle) * inner, centerY + Math.sin(angle) * inner)
+      cr.lineTo(centerX + Math.cos(angle) * outer, centerY + Math.sin(angle) * outer)
+      cr.stroke()
     }
 
-    if (fraction > 0) {
-      const [red, green, blue] = this._ringColor()
-      cr.setSourceRGBA(red, green, blue, this._testing ? 1 : 0.92)
+    // Valor atual (posição não linear).
+    const fraction = gaugeFraction(this._gaugeShown)
+    if (fraction > 0.004) {
+      const end = GAUGE_START_ANGLE + GAUGE_SWEEP * fraction
+      cr.setLineWidth(7)
+      cr.setSourceRGBA(red, green, blue, 0.95)
+      cr.arc(centerX, centerY, radius, GAUGE_START_ANGLE, end)
+      cr.stroke()
+
+      cr.setSourceRGBA(red, green, blue, 1)
+      cr.arc(centerX + Math.cos(end) * radius, centerY + Math.sin(end) * radius, 4, 0, Math.PI * 2)
+      cr.fill()
+    }
+
+    // Anel fino externo: progresso do teste, em cima do círculo completo.
+    const ringRadius = radius + 7
+    cr.setLineWidth(2)
+    cr.setSourceRGBA(0.5, 0.5, 0.5, 0.18)
+    cr.arc(centerX, centerY, ringRadius, 0, Math.PI * 2)
+    cr.stroke()
+
+    const progress = this._testProgress()
+    if (progress > 0) {
+      cr.setSourceRGBA(red, green, blue, this._testing ? 0.9 : 0.32)
       cr.arc(
         centerX,
         centerY,
-        radius,
+        ringRadius,
         -Math.PI / 2,
-        -Math.PI / 2 + Math.PI * 2 * fraction,
+        -Math.PI / 2 + Math.PI * 2 * progress,
       )
       cr.stroke()
     }
@@ -1457,14 +1827,139 @@ export class NetMonitorModule extends BaseModule {
   _ringColor() {
     const palette = accents()
     const hex = this._testing
-      ? { ping: palette.idle, down: palette.down, up: palette.up }[this._phase]
+      ? { ping: palette.idle, download: palette.down, upload: palette.up }[this._phase]
       : palette.down
-    const value = (hex ?? palette.down).replace('#', '')
-    return [
-      parseInt(value.slice(0, 2), 16) / 255,
-      parseInt(value.slice(2, 4), 16) / 255,
-      parseInt(value.slice(4, 6), 16) / 255,
-    ]
+    return hexColor(hex ?? palette.down)
+  }
+
+  /** Progresso do teste no anel externo (0 a 1; em repouso, cheio e discreto). */
+  _testProgress() {
+    if (!this._testing) return 1
+
+    const base = { ping: 0, download: 0.12, upload: 0.62 }[this._phase] ?? 0
+    const span = { ping: 0.12, download: 0.5, upload: 0.38 }[this._phase] ?? 0.12
+    return Math.min(1, base + span * Math.max(0, Math.min(1, this._fraction)))
+  }
+
+  /** Novo alvo da agulha; quem manda durante o retorno ao zero é o retorno. */
+  _setGaugeTarget(mbps, { animate = true } = {}) {
+    this._gaugeTarget = Math.max(0, Number(mbps) || 0)
+    if (this._gaugeReturning) return
+
+    this._stopGaugeTimer()
+    if (!animate) {
+      this._gaugeShown = this._gaugeTarget
+      this._ring?.queue_repaint()
+      return
+    }
+    this._animateGauge(this._gaugeTarget, 180)
+  }
+
+  /** Suaviza o número ao vivo: 180 ms, para não piscar a cada amostra. */
+  _animateGauge(target, durationMs) {
+    const from = this._gaugeShown
+    if (Math.abs(target - from) < 0.05) {
+      this._gaugeShown = target
+      this._ring?.queue_repaint()
+      return
+    }
+
+    const started = GLib.get_monotonic_time()
+    this._gaugeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+      const t = Math.min(1, (GLib.get_monotonic_time() - started) / (durationMs * 1000))
+      this._gaugeShown = from + (target - from) * easeOutCubic(t)
+      this._ring?.queue_repaint()
+      if (t >= 1) {
+        this._gaugeShown = target
+        this._gaugeTimer = 0
+        return GLib.SOURCE_REMOVE
+      }
+      return GLib.SOURCE_CONTINUE
+    })
+  }
+
+  _stopGaugeTimer() {
+    if (!this._gaugeTimer) return
+    GLib.source_remove(this._gaugeTimer)
+    this._gaugeTimer = 0
+  }
+
+  /**
+   * Retorno ao zero em ~700 ms (easeOutQuint).
+   *
+   * Acontece entre Download → Upload e ao concluir; é rápido de propósito,
+   * para não segurar o começo da etapa seguinte. O alvo que chegou durante a
+   * animação fica guardado e sobe quando a agulha chega ao zero.
+   */
+  _startGaugeReturn(durationMs = 700) {
+    this._stopGaugeTimer()
+    const from = this._gaugeShown
+
+    if (from < 0.5) {
+      this._gaugeShown = 0
+      this._ring?.queue_repaint()
+      return
+    }
+
+    const started = GLib.get_monotonic_time()
+    this._gaugeReturning = true
+    this._gaugeTimer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 16, () => {
+      const t = Math.min(1, (GLib.get_monotonic_time() - started) / (durationMs * 1000))
+      this._gaugeShown = from * (1 - easeOutQuint(t))
+      this._ring?.queue_repaint()
+      if (t >= 1) {
+        this._gaugeShown = 0
+        this._gaugeTimer = 0
+        this._gaugeReturning = false
+        if (this._gaugeTarget > 0) this._setGaugeTarget(this._gaugeTarget)
+        return GLib.SOURCE_REMOVE
+      }
+      return GLib.SOURCE_CONTINUE
+    })
+  }
+
+  /** Curva da última medição, em Cairo, dentro da sanfona. */
+  _drawSparkline() {
+    if (!this._spark) return
+
+    const cr = this._spark.get_context()
+    const [width, height] = this._spark.get_surface_size()
+    if (width <= 0 || height <= 0) return
+
+    const baseline = height - 1.5
+    cr.setLineWidth(1)
+    cr.setSourceRGBA(0.5, 0.5, 0.5, 0.25)
+    cr.moveTo(0, baseline)
+    cr.lineTo(width, baseline)
+    cr.stroke()
+
+    const download = this._series?.download ?? []
+    const upload = this._series?.upload ?? []
+    if (download.length < 2 && upload.length < 2) return
+
+    const peak = Math.max(1, ...download.map((point) => point.mbps), ...upload.map((point) => point.mbps))
+    const padding = 3
+    const palette = accents()
+
+    const curve = (points, from, to, hex) => {
+      if (points.length < 2) return
+      const [red, green, blue] = hexColor(hex)
+      cr.setSourceRGBA(red, green, blue, 0.95)
+      cr.setLineWidth(1.6)
+      cr.setLineJoin(cairo.LineJoin.ROUND)
+      cr.setLineCap(cairo.LineCap.ROUND)
+      points.forEach((point, index) => {
+        const x = from + ((to - from) * index) / (points.length - 1)
+        const y = baseline - (Math.min(point.mbps, peak) / peak) * (height - padding * 2)
+        if (index === 0) cr.moveTo(x, y)
+        else cr.lineTo(x, y)
+      })
+      cr.stroke()
+    }
+
+    const middle = width / 2
+    curve(download, padding, middle - 3, palette.down)
+    curve(upload, middle + 3, width - padding, palette.up)
   }
 
   _setPhase(phase, fraction) {
@@ -1481,6 +1976,11 @@ export class NetMonitorModule extends BaseModule {
         upload: 'Medindo o upload e o ping sob carga…',
       }[phase] ?? ''
       this._renderNotice()
+
+      // Agulha volta ao zero em ~700 ms no começo e na virada para o upload;
+      // a nova etapa entra por cima, sem esperar a animação terminar.
+      if (phase === 'ping' || phase === 'upload') this._startGaugeReturn()
+      if (phase === 'download' || phase === 'upload') this._series[phase] = []
     }
   }
 
@@ -1493,9 +1993,20 @@ export class NetMonitorModule extends BaseModule {
       return
     }
 
+    // Destino explícito: modo personalizado com endereço inválido para aqui em
+    // vez de cair calado no Cloudflare e entregar um número de outra rede.
+    const { server, error } = this._resolveServer()
+    if (!server) {
+      this._noticeSticky = true
+      this._notice = error
+      this._renderNotice()
+      return
+    }
+
     this._testing = true
     this._noticeSticky = false
     this._notice = ''
+    this._series = { download: [], upload: [] }
     this._renderNotice()
     this._syncStartLabel()
     this._startButton.reactive = true
@@ -1509,11 +2020,16 @@ export class NetMonitorModule extends BaseModule {
     try {
       const result = await this._engine.run({
         sizeMB,
+        server,
         onPhase: (phase, fraction) => this._setPhase(phase, fraction),
         onProgress: (phase, mbps) => {
+          // Zero no começo da etapa é o contador ainda sem janela de 1 s:
+          // manter o último número é melhor que piscar um travessão.
+          if (mbps > 0) {
+            this._setSpeedValue(phase === 'upload' ? this._upBlock : this._downBlock, mbps)
+            this._setGaugeTarget(mbps)
+          }
           this._setPhase(phase, this._fraction)
-          if (phase === 'download') this._downBlock.value.text = decimal(mbps)
-          if (phase === 'upload') this._upBlock.value.text = decimal(mbps)
         },
       })
 
@@ -1527,13 +2043,17 @@ export class NetMonitorModule extends BaseModule {
         networkName: connection.networkName ?? '',
         isp: result.meta?.isp ?? '',
         publicIp: result.meta?.ip ?? '',
-        serverLocation: result.meta?.serverLocation ?? '',
+        serverLocation: result.server?.id === 'custom'
+          ? `LAN ${result.server.host}`
+          : result.meta?.serverLocation ?? '',
         downloadMbps: result.downloadMbps,
         uploadMbps: result.uploadMbps,
         pingIdleMs: result.pingIdleMs,
         pingDownloadMs: result.pingDownloadMs,
         pingUploadMs: result.pingUploadMs,
         jitterMs: result.jitterMs,
+        downloadBytes: result.downloadBytes,
+        uploadBytes: result.uploadBytes,
         scores: scored.scores,
       })
 
@@ -1546,6 +2066,9 @@ export class NetMonitorModule extends BaseModule {
       }
 
       if (result.meta?.ip) this._meta = result.meta
+      this._series = result.series ?? { download: [], upload: [] }
+      this._serverLatency = result.pingIdleMs
+      this._syncServerUi()
       this._renderTest()
       if (this._tab === 'history') this._renderHistory()
     } catch (error) {
@@ -1564,7 +2087,9 @@ export class NetMonitorModule extends BaseModule {
       this._engine?.destroy()
       this._engine = null
       this._syncStartLabel()
-      this._ring?.queue_repaint()
+      // Ao concluir a agulha desce até o zero e sobe de novo até o resultado:
+      // sem isso ela salta do upload para o download de uma vez.
+      this._startGaugeReturn()
       this._renderTest()
     }
   }
@@ -1577,9 +2102,10 @@ export class NetMonitorModule extends BaseModule {
     this._pingOnlyLabel.text = 'Medindo ping…'
     this._pingNotice.text = 'Amostras curtas, sem gastar MB de download.'
 
+    const { server } = this._resolveServer()
     const engine = new SpeedTestEngine()
     try {
-      const result = await engine.pingOnly()
+      const result = await engine.pingOnly({ server })
       this._pingIdle.value.text = `${Math.round(result.pingIdleMs)}`
       this._setDetail(this._jitterRow, `${decimal(result.jitterMs)} ms`)
       this._pingNotice.text =
@@ -1607,9 +2133,12 @@ export class NetMonitorModule extends BaseModule {
     }
 
     const entry = this._lastEntry
+    this._setSpeedValue(this._downBlock, entry ? entry.downloadMbps : 0)
+    this._setSpeedValue(this._upBlock, entry ? entry.uploadMbps : 0)
+    this._setGaugeTarget(entry ? entry.downloadMbps : 0)
+    this._renderLastTest()
+
     if (entry) {
-      this._downBlock.value.text = decimal(entry.downloadMbps)
-      this._upBlock.value.text = decimal(entry.uploadMbps)
       this._pingIdle.value.text = `${Math.round(entry.pingIdleMs)}`
       this._pingDownload.value.text = `${Math.round(entry.pingDownloadMs)}`
       this._pingUpload.value.text = `${Math.round(entry.pingUploadMs)}`
@@ -1620,8 +2149,6 @@ export class NetMonitorModule extends BaseModule {
         this._renderNotice()
       }
     } else {
-      this._downBlock.value.text = '—'
-      this._upBlock.value.text = '—'
       this._pingIdle.value.text = '—'
       this._pingDownload.value.text = '—'
       this._pingUpload.value.text = '—'
@@ -1657,9 +2184,16 @@ export class NetMonitorModule extends BaseModule {
 
     if (this._consumptionNote) {
       const chunkMB = Math.min(5, Math.max(1, this._settings.get_int('netmon-test-size') || 5))
+      const server = this._activeServer()
+      const lan = server?.id === 'custom'
+      const streams = lan
+        ? Math.min(MAX_STREAMS, Math.max(1, this._settings.get_int('netmon-server-streams') || 6))
+        : 5
+
       this._consumptionNote.text =
-        `O teste mede 7 s em cada sentido com 5 conexões ao mesmo tempo, em ` +
-        `blocos de ${chunkMB} MB pelo speed.cloudflare.com. ` +
+        `O teste mede 7 s em cada sentido com ${streams} conexões ao mesmo tempo, em ` +
+        (lan ? 'fluxo contínuo' : `blocos de ${chunkMB} MB`) +
+        ` pelo ${lan ? `servidor LAN ${server.host}` : 'speed.cloudflare.com'}. ` +
         '"Testar apenas ping" gasta menos de 100 kB.'
     }
   }

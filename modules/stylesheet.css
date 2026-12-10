@@ -278,6 +278,36 @@
     background-color: rgba(127, 127, 127, 0.18);
 }
 
+/* Selo da escala (1000+, 2000+) ao lado de "Mbps". */
+.pad2ps-net-cap{
+    font-size: 8px;
+    font-weight: bold;
+    letter-spacing: 0.4px;
+}
+
+/* Escolha de servidor (Cloudflare | Personalizado / LAN) e os botões −/+. */
+.pad2ps-net-choice{
+    border-radius: 8px;
+    padding: 4px 8px;
+    background-color: rgba(127, 127, 127, 0.12);
+}
+
+.pad2ps-net-choice:hover{
+    background-color: rgba(127, 127, 127, 0.22);
+}
+
+.pad2ps-net-choice-active,
+.pad2ps-net-choice-active:hover{
+    background-color: rgba(127, 127, 127, 0.34);
+}
+
+.pad2ps-net-entry{
+    border-radius: 8px;
+    padding: 3px 8px;
+    background-color: rgba(127, 127, 127, 0.12);
+    color: inherit;
+}
+
 .pad2ps-net-hist-line{
     border-radius: 8px;
     padding: 4px 6px;

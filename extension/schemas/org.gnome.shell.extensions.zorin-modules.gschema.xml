@@ -375,6 +375,19 @@
       <range min="1" max="50"/>
       <summary>Tamanho do bloco de download do teste de velocidade, em MB (o Cloudflare limita a 5 MB em paralelo)</summary>
     </key>
+    <key type="s" name="netmon-server-mode">
+      <default>'cloudflare'</default>
+      <summary>Destino do teste de velocidade: cloudflare (público) ou custom (servidor próprio na LAN)</summary>
+    </key>
+    <key type="s" name="netmon-server-url">
+      <default>''</default>
+      <summary>URL do servidor personalizado, com /downloading e /upload (ex.: http://192.168.1.10:3000)</summary>
+    </key>
+    <key type="i" name="netmon-server-streams">
+      <default>6</default>
+      <range min="1" max="16"/>
+      <summary>Conexões paralelas no servidor personalizado (só vale no modo custom)</summary>
+    </key>
 
     <!-- 13. Lançador de comandos -->
     <key type="b" name="launcher-enabled">
