@@ -15,10 +15,9 @@ export class ConnectScreenModule extends ConnectModule {
     return 'connect-screen'
   }
 
-  static get requiresPhone() {
-    return true
-  }
-
+  // Sem `requiresPhone`: o espelhamento é do adb (cabo ou Wi‑Fi pareado),
+  // não da sessão do Connect. Exigir o app aberto no celular deixava o
+  // módulo apagado e inacessível justamente no cabo.
   static get iconName() {
     return 'video-display-symbolic'
   }
@@ -66,10 +65,24 @@ export class ConnectScreenModule extends ConnectModule {
   }
 
   onMenuOpen() {
-    // O `adb devices` é uma consulta curta: relê ao abrir, como o app do
-    // celular relê os pareados, em vez de a cada redesenho.
+    // O `adb devices` é uma consulta curta: relê ao abrir e, com o popover
+    // aberto, de tempos em tempos — assim o cabo ligado depois de abrir
+    // também aparece, sem precisar fechar e abrir de novo.
+    this._lastDevicesAt = Date.now()
     this.screen?.refreshDevices?.()
     super.onMenuOpen()
+  }
+
+  _onTick() {
+    if (this._menu?.isOpen && !this._focusedEntry()) {
+      const now = Date.now()
+      if (now - (this._lastDevicesAt ?? 0) > 4000) {
+        this._lastDevicesAt = now
+        this.screen?.refreshDevices?.()
+      }
+    }
+
+    super._onTick()
   }
 
   _renderBody() {
@@ -116,12 +129,26 @@ export class ConnectScreenModule extends ConnectModule {
     const devices = screen.adbDevices
     const ready = devices.filter((device) => device.state === 'device')
     const unauthorized = devices.filter((device) => device.state === 'unauthorized')
+    const denied = devices.filter((device) => device.state === 'no-permissions')
 
     if (!ready.length && !unauthorized.length) {
-      this._addNote(
-        'Nenhum aparelho no adb: ligue o cabo USB (e autorize a depuração no ' +
-          'celular) ou pareie por Wi‑Fi logo abaixo.'
-      )
+      if (denied.length) {
+        // O adb vê o celular no cabo, mas o /dev/bus/usb é do root: sem as
+        // regras udev do Android o usuário não abre o aparelho. Não é o cabo
+        // nem a depuração — e é isso que o popover precisa dizer.
+        this._addNote(
+          'O celular está no cabo, mas o sistema não libera o USB para o adb ' +
+            '(faltam as regras udev do Android para o seu usuário). Isso precisa ' +
+            'de root uma vez; sem isso, use o Wi‑Fi logo abaixo.'
+        )
+      } else {
+        this._addNote(
+          'Nenhum aparelho no adb: ligue o cabo USB (e autorize a depuração no ' +
+            'celular) ou pareie por Wi‑Fi logo abaixo.'
+        )
+      }
+
+      if (screen.adbError) this._addNote(`adb: ${screen.adbError}`)
       return
     }
 
@@ -151,6 +178,15 @@ export class ConnectScreenModule extends ConnectModule {
           'dele (pode marcar “Sempre permitir”).'
       )
     }
+
+    if (denied.length) {
+      this._addNote(
+        'O adb vê o celular no cabo, mas não tem permissão de abrir o USB ' +
+          '(faltam as regras udev do Android para o seu usuário).'
+      )
+    }
+
+    if (screen.adbError) this._addNote(`adb: ${screen.adbError}`)
   }
 
   /*
@@ -171,7 +207,9 @@ export class ConnectScreenModule extends ConnectModule {
     const code = this._entry('adb-code', 'código', { width: 96 })
     pinRow.add_child(address)
     pinRow.add_child(code)
-    this._addBox(pinRow)
+    // Item reativo: sem isso o clique no campo atravessa o popover e fecha
+    // (ou tira o foco) em vez de deixar digitar.
+    this._addBox(pinRow, { reactive: true, canFocus: false })
 
     const pairRow = layout({ x_expand: true, spacing: 8 })
     pairRow.add_child(this._chip('Parear', () => {
@@ -189,7 +227,7 @@ export class ConnectScreenModule extends ConnectModule {
       screen.connectWireless(wireless.get_text())
       this._render()
     }))
-    this._addBox(connectRow)
+    this._addBox(connectRow, { reactive: true, canFocus: false })
 
     if (screen.status) this._addNote(screen.status)
   }

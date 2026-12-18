@@ -133,6 +133,10 @@ export function scrcpyArgs(offer, { maxSize = 1280, bitrate = 4, title = null, b
  * O USB aparece pelo número de série; o Wi‑Fi pelos `ip:porta` conectados. O
  * `unauthorized` é o celular que ainda não aceitou a chave deste PC — o
  * popover usa esse estado para pedir o "Permitir depuração USB".
+ *
+ * `no permissions` é o caso do celular no cabo sem regra udev do Android: o
+ * adb enxerga o aparelho, mas o sistema não deixa abrir o USB. Sem esse
+ * estado o popover diria "nenhum aparelho", escondendo a causa.
  */
 export function parseAdbDevices(text) {
   const devices = []
@@ -149,8 +153,17 @@ export function parseAdbDevices(text) {
     const line = raw.trim()
     if (!line || line.startsWith('List of devices') || line.startsWith('*')) continue
 
-    const [serial, state] = line.split(/\s+/)
-    if (!serial || !states.includes(state)) continue
+    // A linha é `serial<TAB>estado<resto>`; no caso sem permissão o próprio
+    // estado vem com uma explicação entre parênteses.
+    const match = line.match(/^(\S+)\s+(.+)$/)
+    if (!match) continue
+
+    const [, serial, rest] = match
+    const first = rest.split(/\s+/)[0]
+    const state = states.includes(first)
+      ? first
+      : (/no permissions/i.test(rest) ? 'no-permissions' : '')
+    if (!state) continue
 
     const model = line.match(/model:(\S+)/)?.[1]?.replace(/_/g, ' ') ?? ''
     devices.push({ serial, state, model })
@@ -178,6 +191,9 @@ export class ScrcpyRunner {
     this.scrcpy = null
     this.adb = null
     this._process = null
+    // Última falha do `adb devices` que não é "lista vazia": o popover
+    // mostra isso em vez de fingir que não há aparelho.
+    this.lastDevicesError = ''
     this.refresh()
   }
 
@@ -238,7 +254,12 @@ export class ScrcpyRunner {
     }
 
     this.command([this.adb, 'devices', '-l'], (result) => {
-      onDone(result.ok ? parseAdbDevices(result.output) : [])
+      const text = String(result.output ?? '')
+      const lines = text.split('\n').map((line) => line.trim()).filter(Boolean)
+      this.lastDevicesError = /List of devices attached/.test(text)
+        ? ''
+        : (lines[lines.length - 1] ?? '').slice(0, 140)
+      onDone(result.ok ? parseAdbDevices(text) : [])
     })
   }
 
@@ -825,6 +846,11 @@ export class PhoneScreenMirrorService {
   /** Aparelhos que o adb está vendo (cabo e Wi‑Fi pareados). */
   get adbDevices() {
     return [...this._adbDevices]
+  }
+
+  /** Falha do `adb devices` (servidor incompatível, permissão…), se houver. */
+  get adbError() {
+    return this._runner?.lastDevicesError ?? ''
   }
 
   /** IP do celular que acabou de parear (o popover já deixa o campo pronto). */

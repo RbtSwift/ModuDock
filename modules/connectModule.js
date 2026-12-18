@@ -153,17 +153,47 @@ export class ConnectModule extends BaseModule {
 
     // O redesenho recria os campos: com um deles em foco, espera sair para
     // não apagar o que está sendo digitado (código de pareamento, caminho…).
-    if (this._entries.some(({ entry }) => entry?.has_key_focus?.())) return
+    if (this._focusedEntry()) return
 
     this._scheduleRender()
   }
 
+  /**
+   * Campo de texto com o foco de teclado agora.
+   *
+   * O foco de um `St.Entry` fica no `ClutterText` de dentro, então olhar só
+   * o `St.Entry` deixava passar o redesenho que apagava o campo no meio da
+   * digitação.
+   */
+  _focusedEntry() {
+    return (this._entries ?? []).find(({ entry }) => {
+      try {
+        return Boolean(entry?.clutter_text?.has_key_focus?.() || entry?.has_key_focus?.())
+      } catch {
+        return false
+      }
+    }) ?? null
+  }
+
+  /**
+   * Redesenho adiado. Com um campo em foco ele é adiado de novo: qualquer
+   * evento do celular (ou a resposta do `adb devices`) recria o popover, e
+   * recriar o campo com o cursor dentro era o que fazia o foco "sair" do
+   * nada. Como o texto também é guardado em `_drafts`, nada se perde.
+   */
   _scheduleRender() {
     if (this._renderId) return
 
     this._renderId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 200, () => {
       this._renderId = 0
-      if (this._menu?.isOpen) this._render()
+      if (!this._menu?.isOpen) return GLib.SOURCE_REMOVE
+
+      if (this._focusedEntry()) {
+        this._scheduleRender()
+        return GLib.SOURCE_REMOVE
+      }
+
+      this._render()
       return GLib.SOURCE_REMOVE
     })
   }
@@ -212,10 +242,10 @@ export class ConnectModule extends BaseModule {
     return item
   }
 
-  _addBox(box, { reactive = false, activate = null } = {}) {
+  _addBox(box, { reactive = false, activate = null, canFocus = null } = {}) {
     const item = new PopupMenu.PopupBaseMenuItem({
       reactive,
-      can_focus: reactive,
+      can_focus: canFocus ?? reactive,
     })
     item.add_child(box)
     if (activate) item.connect('activate', activate)
